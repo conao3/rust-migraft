@@ -150,18 +150,21 @@ The schema IR, the diff, the transition semantics `applyOp` / `applyPlan`, and t
 | `applyPlan_diffSchema` | `WellFormed a → WellFormed b → applyPlan a (diffSchema a b online) = .ok b` |
 | `diffSchema_self_empty` | `WellFormed s → diffSchema s s online = []` |
 | `diffSchema_ordered` | `((diffSchema a b online).map opPhase).Pairwise (· ≤ ·)`: drops, then enum drops, schema and enum creation, table changes, index creation, schema drops |
+| `diffSchema_drops_foreign_keys_first` | `(diffSchema a b online).take (dropForeignKeyOps a b).length = dropForeignKeyOps a b`: foreign keys are dropped before the indexes and keys they depend on |
 | `planMigration_spec` | `(planMigration a b online).map PlannedStep.op = diffSchema a b online ∧ planMigration a b online = (diffSchema a b online).map classifyOp` |
 | `destructive_op_flagged` | `isDestructiveOp op = true → (classifyOp op).hazards ≠ []` |
+| `isDestructiveOp_iff_drop_phase` | `isDestructiveOp op = true ↔ (opPhase op ≤ 1 ∨ opPhase op = 6)`: exactly the drop operations are destructive |
 | `concurrent_op_nontransactional` | `isConcurrentOp op = true → (classifyOp op).transactional = false` |
 | `normalizeSchema_wellFormed` | `WellFormed (normalizeSchema s)` |
 | `normalizeSchema_of_wellFormed` | `WellFormed s → normalizeSchema s = s` |
 | `normalizeSchema_idem` | `normalizeSchema (normalizeSchema s) = normalizeSchema s` |
 | `maxLockLevel_upper` | `∀ st ∈ steps, lockRank st.lockLevel ≤ lockRank (maxLockLevel steps)` |
+| `maxLockLevel_upper_all` | `(steps.all fun st => decide (lockRank st.lockLevel ≤ lockRank (maxLockLevel steps))) = true` |
 | `maxLockLevel_attained` | `steps ≠ [] → ∃ st ∈ steps, lockRank st.lockLevel = lockRank (maxLockLevel steps)` |
 | `maxLockLevel_nil` | `maxLockLevel [] = .accessShare` |
 | `classifyOp_op` | `(classifyOp op).op = op` |
 
-`make audit` runs [leanassay](https://github.com/conao3/lean-leanassay) `#assay` on every Lean function the Rust side calls, checking that the theorems reject mutated function bodies.
+`make audit` runs [leanassay](https://github.com/conao3/lean-leanassay) `#assay` on every Lean function the Rust side calls (`normalizeSchema`, `diffSchema`, `planMigration`, `isDestructiveOp`, `maxLockLevel`, `applyOp`, `applyPlan`) and fails on any mutated function body that the theorems do not reject.
 
 Trusted computing base and assumptions:
 

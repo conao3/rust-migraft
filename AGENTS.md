@@ -27,18 +27,32 @@ All in the `lean!` block of `src/model.rs`, with no `sorry`:
 - `applyPlan_diffSchema`: `WellFormed a → WellFormed b → applyPlan a (diffSchema a b online) = .ok b`
 - `diffSchema_self_empty`: `WellFormed s → diffSchema s s online = []`
 - `diffSchema_ordered`: `((diffSchema a b online).map opPhase).Pairwise (· ≤ ·)`
+- `diffSchema_drops_foreign_keys_first`: `(diffSchema a b online).take (dropForeignKeyOps a b).length = dropForeignKeyOps a b` (PostgreSQL refuses to drop a unique index or key that a foreign key depends on)
 - `planMigration_spec`, `planMigration_ops`: `planMigration` is `diffSchema` mapped through `classifyOp`
 - `destructive_op_flagged`: `isDestructiveOp op = true → (classifyOp op).hazards ≠ []`
+- `isDestructiveOp_iff_drop_phase`: `isDestructiveOp op = true ↔ (opPhase op ≤ 1 ∨ opPhase op = 6)`
 - `concurrent_op_nontransactional`: `isConcurrentOp op = true → (classifyOp op).transactional = false`
 - `classifyOp_op`: `(classifyOp op).op = op`
 - `normalizeSchema_wellFormed`, `normalizeSchema_of_wellFormed`, `normalizeSchema_idem`
-- `maxLockLevel_upper`, `maxLockLevel_attained`, `maxLockLevel_nil`
+- `maxLockLevel_upper`, `maxLockLevel_upper_all` (the same bound as a `List.all` check), `maxLockLevel_attained`, `maxLockLevel_nil`
 
 ## Audit
 
-- `audit/Audit/Model.lean` runs `#assay` on every Lean function Rust calls: `normalizeSchema`, `diffSchema`, `planMigration`, `classifyOp`, `isDestructiveOp`, `maxLockLevel`, `opPhase`, `applyOp`, `applyPlan`.
+- One file per function in `audit/Audit/` runs `#assay f using <theorems>` on every Lean function Rust calls, against the theorems that specify it:
+
+  | Function | Theorems |
+  |---|---|
+  | `normalizeSchema` | `normalizeSchema_wellFormed`, `normalizeSchema_of_wellFormed`, `normalizeSchema_idem` |
+  | `diffSchema` | `applyPlan_diffSchema`, `diffSchema_self_empty`, `diffSchema_ordered`, `diffSchema_drops_foreign_keys_first` |
+  | `planMigration` | `planMigration_spec` |
+  | `isDestructiveOp` | `destructive_op_flagged`, `isDestructiveOp_iff_drop_phase` |
+  | `maxLockLevel` | `maxLockLevel_upper_all`, `maxLockLevel_attained`, `maxLockLevel_nil` |
+  | `applyOp`, `applyPlan` | `applyPlan_diffSchema` |
+
+- `using` keeps each mutant to the specifying theorems; without it every helper lemma runs on every mutant and the audit takes hours. The files set `assay.maxSize 10` and `assay.timeout 60000`.
+- `classifyOp` and `opPhase` are not called from Rust and are not audited directly. `classifyOp` is a structure literal with no mutation sites and is reached through `planMigration`. `opPhase` only labels phases for `diffSchema_ordered`; any relabeling that keeps the order is equally valid, so it is a proof device and not part of the output.
 - `audit/Audit/Generators.lean` builds random schemas from small name pools and passes them through `normalizeSchema`, so generated schemas are well-formed and keys collide often.
-- Lean helpers that Rust does not call (`lookup`, `insertK`, `setK`, `normK`, `editTable`, `tableStep`, the phase op builders, `opLockLevel`, `opHazardCodes`, `opObject`, `hazardMessage`, and so on) are not audited directly; they are reached through the audited functions above. Keep Rust from calling any new Lean function without adding an `#assay` for it here.
+- Lean helpers that Rust does not call (`lookup`, `insertK`, `setK`, `normK`, `editTable`, `tableStep`, the phase op builders, `opLockLevel`, `opHazardCodes`, `opObject`, `hazardMessage`, and so on) are not audited directly either; they are reached through the audited functions above. Keep Rust from calling any new Lean function without adding an `#assay` for it here.
 
 ## Testing
 
