@@ -1,0 +1,34 @@
+[package]
+name = "migraft"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/conao3/rust-migraft"
+homepage = "https://github.com/conao3/rust-migraft"
+readme = "README.md"
+description = "Offline DDL-to-migration SQL generator with static lock/hazard checks and a Lean 4 verified diff core"
+keywords = ["postgresql", "ddl", "migration", "sql", "lean"]
+categories = ["database", "command-line-utilities"]
+include = ["/src", "/build.rs", "/.leanfran/rust/cache", "/LICENSE", "/README.md"]
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+leanfran = { version = "=0.17.0", default-features = false }
+pg_query = "18.1.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[build-dependencies]
+leanfran-build = "=0.17.0"
+
+[dev-dependencies]
+postgres = "0.19"
+proptest = "1"
+tempfile = "3"
