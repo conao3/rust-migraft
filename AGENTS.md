@@ -15,8 +15,36 @@ A CLI for PostgreSQL developers to generate safe, verified migration SQL and sta
 
 ## Lean vs Rust Boundary
 
-- **Lean 4 (`src/model.rs` via `leanfran::lean!`):** Dialect-independent `SchemaIR`, normalization, `apply(schema, ops)`, `diff(from, to, online)`, topological dependency ordering, lock-level & static hazard classification, and universal proofs (`apply_diff_eq`, `diff_self_empty`, dependency order, hazard soundness).
-- **Rust (`src/`):** CLI argument parsing (`clap`), `file://` / stdin reading, `pg_query` PostgreSQL DDL -> `SchemaIR` frontend, `SchemaIR` / `MigrationOp` -> PostgreSQL SQL renderer, JSON/text/table output formatting, and real PostgreSQL differential/property-based integration tests.
+- **Lean 4 (`src/model.rs` via `leanfran::lean!`):** The dialect-independent schema IR (`Schema`, `TableDef`, `ColumnDef`, `ConstraintDef`, `IndexDef`, `EnumDef`), `MigrationOp`, `LockLevel`, `HazardSeverity`, `HazardCode`, `Hazard`, `PlannedStep`, and the functions `normalizeSchema`, `diffSchema`, `applyOp`, `applyPlan`, `classifyOp`, `planMigration`, `isDestructiveOp`, `maxLockLevel` and `opPhase`.
+- **Rust (`src/`):** CLI (`cli.rs`, clap), `file://` and stdin loading, the `pg_query` DDL frontend (`parser.rs`, which returns `normalizeSchema` of its result), the PostgreSQL 17 SQL renderer (`render.rs`), plan assembly with a run-time `applyPlan` replay check (`plan.rs`), JSON/text/table output (`output.rs`), and exit codes (`error.rs`).
+- Every keyed list in the IR is strictly sorted by its key (`keyLt` on `List String`). Columns are keyed by name, so column order is not modeled.
+- `diffSchema` emits operations in `opPhase` order: 0 drops of constraints, indexes, tables and columns; 1 enum drops; 2 schema creation; 3 enum creation and `addEnumValue`; 4 table creation, column changes, constraint adds and validation; 5 index creation; 6 schema drops. Foreign keys are added after every table exists.
+
+## Theorems
+
+All in the `lean!` block of `src/model.rs`, with no `sorry`:
+
+- `applyPlan_diffSchema`: `WellFormed a → WellFormed b → applyPlan a (diffSchema a b online) = .ok b`
+- `diffSchema_self_empty`: `WellFormed s → diffSchema s s online = []`
+- `diffSchema_ordered`: `((diffSchema a b online).map opPhase).Pairwise (· ≤ ·)`
+- `planMigration_spec`, `planMigration_ops`: `planMigration` is `diffSchema` mapped through `classifyOp`
+- `destructive_op_flagged`: `isDestructiveOp op = true → (classifyOp op).hazards ≠ []`
+- `concurrent_op_nontransactional`: `isConcurrentOp op = true → (classifyOp op).transactional = false`
+- `classifyOp_op`: `(classifyOp op).op = op`
+- `normalizeSchema_wellFormed`, `normalizeSchema_of_wellFormed`, `normalizeSchema_idem`
+- `maxLockLevel_upper`, `maxLockLevel_attained`, `maxLockLevel_nil`
+
+## Audit
+
+- `audit/Audit/Model.lean` runs `#assay` on every Lean function Rust calls: `normalizeSchema`, `diffSchema`, `planMigration`, `classifyOp`, `isDestructiveOp`, `maxLockLevel`, `opPhase`, `applyOp`, `applyPlan`.
+- `audit/Audit/Generators.lean` builds random schemas from small name pools and passes them through `normalizeSchema`, so generated schemas are well-formed and keys collide often.
+- Lean helpers that Rust does not call (`lookup`, `insertK`, `setK`, `normK`, `editTable`, `tableStep`, the phase op builders, `opLockLevel`, `opHazardCodes`, `opObject`, `hazardMessage`, and so on) are not audited directly; they are reached through the audited functions above. Keep Rust from calling any new Lean function without adding an `#assay` for it here.
+
+## Testing
+
+- `tests/cli.rs`: help at every level, `--version`, exit codes 0/252/254/255, `file://`, `file:///dev/stdin`, json/text/table output, `--online`/`--no-online`, `--debug`.
+- `tests/parser_render.rs`: type canonicalization, default names and schema, unsupported statements, identifier quoting, rendering of online patterns.
+- `tests/postgres_integration.rs`: with `MIGRAFT_POSTGRES` set (by `tools/with-postgres.sh`), applies every plan to temporary databases in both online modes, runs non-transactional steps in autocommit, compares `pg_catalog` against a fresh build of the target and checks that a second diff is empty. Includes randomized schema pairs (32 cases).
 
 ## Commands
 

@@ -89,9 +89,8 @@ pub fn trace_plan(before: &Schema, ops: &[MigrationOp]) -> Vec<String> {
         match model::apply_op(state.clone(), op.clone()) {
             Ok(next) => {
                 lines.push(format!(
-                    "step {} applies: {} (lock {})",
+                    "step {} applies: {op:?} (lock {})",
                     i + 1,
-                    model::op_object(op.clone()),
                     lock_level_name(step.lock_level)
                 ));
                 state = next;
