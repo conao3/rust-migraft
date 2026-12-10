@@ -68,6 +68,8 @@ Exit codes: `0` success, `252` command-line grammar error, `254` DDL syntax erro
 
 Supported DDL: `CREATE SCHEMA`, `CREATE TYPE ... AS ENUM`, `CREATE TABLE` (columns, defaults, `NOT NULL`, primary key, unique, foreign key and check constraints), `ALTER TABLE ... ADD CONSTRAINT` / `ADD COLUMN` / `ALTER COLUMN ... SET DEFAULT | SET NOT NULL | DROP NOT NULL`, and `CREATE [UNIQUE] INDEX [CONCURRENTLY]` with expressions and partial predicates. Unnamed objects get PostgreSQL's default names, and names without a schema go to `public`.
 
+Statement order follows PostgreSQL's dependencies: foreign keys are dropped first and added after every table exists, and an enum that is removed is dropped only after columns stop using it. Some unchanged objects are dropped and added again so that PostgreSQL accepts the migration and the result matches a fresh build: a foreign key whose referenced table drops or changes a primary key, unique constraint or unique index, and the check constraints and non-unique indexes of a table whose column types change. These steps carry the usual drop hazards, so such plans are reported as destructive.
+
 ### Before and after
 
 `before.sql`
@@ -149,11 +151,11 @@ The schema IR, the diff, the transition semantics `applyOp` / `applyPlan`, and t
 |---|---|
 | `applyPlan_diffSchema` | `WellFormed a → WellFormed b → applyPlan a (diffSchema a b online) = .ok b` |
 | `diffSchema_self_empty` | `WellFormed s → diffSchema s s online = []` |
-| `diffSchema_ordered` | `((diffSchema a b online).map opPhase).Pairwise (· ≤ ·)`: drops, then enum drops, schema and enum creation, table changes, index creation, schema drops |
+| `diffSchema_ordered` | `((diffSchema a b online).map opPhase).Pairwise (· ≤ ·)`: drops, then drops of enums that are recreated, schema and enum creation, table changes, index creation, drops of removed enums, schema drops |
 | `diffSchema_drops_foreign_keys_first` | `(diffSchema a b online).take (dropForeignKeyOps a b).length = dropForeignKeyOps a b`: foreign keys are dropped before the indexes and keys they depend on |
 | `planMigration_spec` | `(planMigration a b online).map PlannedStep.op = diffSchema a b online ∧ planMigration a b online = (diffSchema a b online).map classifyOp` |
 | `destructive_op_flagged` | `isDestructiveOp op = true → (classifyOp op).hazards ≠ []` |
-| `isDestructiveOp_iff_drop_phase` | `isDestructiveOp op = true ↔ (opPhase op ≤ 1 ∨ opPhase op = 6)`: exactly the drop operations are destructive |
+| `isDestructiveOp_iff_drop_phase` | `isDestructiveOp op = true ↔ (opPhase op ≤ 1 ∨ 6 ≤ opPhase op)`: exactly the drop operations are destructive |
 | `concurrent_op_nontransactional` | `isConcurrentOp op = true → (classifyOp op).transactional = false` |
 | `normalizeSchema_wellFormed` | `WellFormed (normalizeSchema s)` |
 | `normalizeSchema_of_wellFormed` | `WellFormed s → normalizeSchema s = s` |
@@ -177,9 +179,8 @@ Trusted computing base and assumptions:
 Known limitations:
 
 - Removing or reordering enum values recreates the enum (hazard `EnumRecreationRequired`); PostgreSQL rejects this while a column still uses the enum.
-- A column changed away from an enum type that is dropped in the same migration fails, because enum drops run before column changes.
-- Dropping a primary key or unique constraint that a kept foreign key depends on fails in PostgreSQL.
-- After a column type change, PostgreSQL rewrites dependent check constraints and index predicates with casts; `migraft` keeps them, so the catalog text can differ from a fresh build even though the constraint is the same.
+- A unique index (as opposed to a constraint) is built after foreign keys are added, so a foreign key that depends on a unique index created or replaced in the same migration fails.
+- Unique indexes on a table whose column types change are kept and rebuilt by PostgreSQL; an expression or predicate in such an index can be rewritten with casts and differ from a fresh build.
 - Triggers, functions, views, policies, sequences other than `serial`, partitioning, `EXCLUDE`, deferrable and `NOT VALID` constraints in the input are rejected with exit code 254.
 
 ## Development
