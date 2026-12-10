@@ -30,7 +30,9 @@ fn constraint<'a>(t: &'a TableDef, name: &str) -> &'a ConstraintDef {
 fn types_are_canonical() {
     let s = schema(
         "CREATE TABLE t (a int, b int8, c varchar(10), d bool, e timestamptz, f float8, \
-         g numeric(10, 2), h int[], i double precision, j char(3), k serial, l timestamp)",
+         g numeric(10, 2), h int[], i double precision, j char(3), k serial, l timestamp, \
+         m interval, n interval(3), o interval YEAR, p interval YEAR TO MONTH, \
+         q interval DAY TO SECOND, r interval DAY TO SECOND(3), s interval MINUTE TO SECOND(2))",
     );
     let types: Vec<(&str, &str)> = table(&s, "public", "t")
         .columns
@@ -52,6 +54,13 @@ fn types_are_canonical() {
             ("j", "character(3)"),
             ("k", "serial"),
             ("l", "timestamp without time zone"),
+            ("m", "interval"),
+            ("n", "interval(3)"),
+            ("o", "interval year"),
+            ("p", "interval year to month"),
+            ("q", "interval day to second"),
+            ("r", "interval day to second(3)"),
+            ("s", "interval minute to second(2)"),
         ]
     );
 }
@@ -129,6 +138,50 @@ fn unsupported_statements_are_named() {
         ),
         ("CREATE POLICY p ON x USING (true);", "CREATE POLICY"),
         ("CREATE VIEW v AS SELECT 1;", "CREATE VIEW"),
+        (
+            "CREATE TABLE t (a int) WITH (fillfactor = 50);",
+            "CREATE TABLE ... WITH",
+        ),
+        (
+            "CREATE TABLE t (a int) TABLESPACE ts;",
+            "CREATE TABLE ... TABLESPACE",
+        ),
+        (
+            "CREATE TABLE t (a int) USING heap;",
+            "CREATE TABLE ... USING",
+        ),
+        (
+            "CREATE TABLE t (a int) ON COMMIT DELETE ROWS;",
+            "CREATE TABLE ... ON COMMIT",
+        ),
+        (
+            "CREATE TABLE t (a text COMPRESSION pglz);",
+            "column COMPRESSION",
+        ),
+        (
+            "CREATE TABLE t (a text STORAGE EXTERNAL);",
+            "column STORAGE",
+        ),
+        (
+            "CREATE TABLE t (a int, CHECK (a > 0) NOT ENFORCED);",
+            "NOT ENFORCED",
+        ),
+        (
+            "CREATE TABLE p (id int PRIMARY KEY); CREATE TABLE t (a int, FOREIGN KEY (a) REFERENCES p(id) NOT ENFORCED);",
+            "NOT ENFORCED",
+        ),
+        (
+            "CREATE TABLE t (a int, b daterange, PRIMARY KEY (a, b WITHOUT OVERLAPS));",
+            "WITHOUT OVERLAPS",
+        ),
+        (
+            "CREATE TABLE p (id int, r daterange); CREATE TABLE t (a int, b daterange, FOREIGN KEY (a, PERIOD b) REFERENCES p (id, PERIOD r));",
+            "PERIOD",
+        ),
+        (
+            "CREATE TABLE t (a int PRIMARY KEY USING INDEX TABLESPACE ts);",
+            "USING INDEX TABLESPACE",
+        ),
     ] {
         match parse_schema(sql) {
             Err(e @ Error::Unsupported(_)) => {
@@ -233,4 +286,73 @@ fn diff_of_identical_schemas_is_empty() {
                 .is_empty()
         );
     }
+}
+
+#[test]
+fn search_path_is_honored_or_rejected() {
+    for rejected in [
+        "CREATE SCHEMA app; SET search_path TO app; CREATE TABLE t (a int);",
+        "CREATE SCHEMA app; SET search_path = app, public; CREATE TABLE t (a int);",
+        "CREATE SCHEMA app; SET search_path = public, app; CREATE TABLE t (a int);",
+        "SET search_path = ''; CREATE TABLE t (a int);",
+        "SET search_path = pg_catalog; CREATE TABLE t (a int);",
+        "SET search_path = \"$user\"; CREATE TABLE t (a int);",
+    ] {
+        match parse_schema(rejected) {
+            Err(e @ Error::Unsupported(_)) => {
+                assert_eq!(e.exit_code(), 254);
+            }
+            other => panic!("{rejected}: {other:?}"),
+        }
+    }
+
+    for accepted in [
+        "SET search_path TO public; CREATE TABLE t (a int);",
+        "SET search_path = pg_catalog, public; CREATE TABLE t (a int);",
+        "SET search_path = \"$user\", public; CREATE TABLE t (a int);",
+        "SET search_path TO DEFAULT; CREATE TABLE t (a int);",
+        "RESET search_path; CREATE TABLE t (a int);",
+        "SET client_encoding = 'UTF8'; CREATE TABLE t (a int);",
+    ] {
+        let s = schema(accepted);
+        table(&s, "public", "t");
+    }
+}
+
+#[test]
+fn unnamed_expression_index_default_names() {
+    let s = schema(
+        "CREATE TABLE u (email text, a int, b int);\
+         CREATE INDEX ON u (lower(email));\
+         CREATE INDEX ON u ((email::text));\
+         CREATE INDEX ON u ((a + b));",
+    );
+    let names: Vec<&str> = s.indexes.iter().map(|i| i.name.as_str()).collect();
+    assert!(names.contains(&"u_lower_idx"), "{names:?}");
+    assert!(names.contains(&"u_email_idx"), "{names:?}");
+    assert!(names.contains(&"u_expr_idx"), "{names:?}");
+}
+
+#[test]
+fn ordinary_constraints_parse() {
+    let s = schema(
+        "CREATE TABLE p (id int PRIMARY KEY, code text UNIQUE);\
+         CREATE TABLE c (\
+           id int,\
+           p_id int,\
+           qty int,\
+           PRIMARY KEY (id),\
+           UNIQUE (p_id, qty),\
+           CHECK (qty > 0),\
+           FOREIGN KEY (p_id) REFERENCES p (id)\
+         );",
+    );
+    let p = table(&s, "public", "p");
+    constraint(p, "p_pkey");
+    constraint(p, "p_code_key");
+    let c = table(&s, "public", "c");
+    constraint(c, "c_pkey");
+    constraint(c, "c_p_id_qty_key");
+    constraint(c, "c_qty_check");
+    constraint(c, "c_p_id_fkey");
 }
