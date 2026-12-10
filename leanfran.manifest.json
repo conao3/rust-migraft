@@ -1,0 +1,20 @@
+{
+  "format": "leanfran-manifest",
+  "version": 1,
+  "languages": {
+    "rust": {
+      "compiler": "8/4.35.0",
+      "require": [],
+      "inputs": "",
+      "blocks": [
+        {
+          "name": "migraft::model::model",
+          "source": "src/model.rs",
+          "hash": "132f374ca9f295b4e60339d267f532dabf246bfba186f9eba639d1b90d44f98e",
+          "files": [".leanfran/rust/cache/132f374ca9f295b4e60339d267f532dabf246bfba186f9eba639d1b90d44f98e.rs"]
+        }
+      ],
+      "files": []
+    }
+  }
+}
