@@ -581,10 +581,15 @@ leanfran::lean! {
       | none => false
       | some t => lookup constraintKey [c.name] t.constraints == some c && !rebuildConstraint a b (tableKey t) c
 
-    /-- An unchanged index is kept unless it is a non-unique index on a table whose column types change.
-        Unique indexes stay, because a kept foreign key may depend on them and PostgreSQL rebuilds them itself. -/
+    /-- A unique index without a predicate or expression items, which a foreign key can reference.
+        Expression items are rendered in parentheses. -/
+    def foreignKeyTarget (i : IndexDef) : Bool :=
+      i.unique && i.whereClause.isNone && i.items.all fun x => !x.startsWith "("
+
+    /-- An unchanged index is kept unless it is on a table whose column types change. A possible foreign key
+        target stays, because a kept foreign key may depend on it and PostgreSQL rebuilds it itself. -/
     def keptIndex (a b : Schema) (other : List IndexDef) (i : IndexDef) : Bool :=
-      lookup indexKey (indexKey i) other == some i && !(retypedTable a b [i.schema, i.table] && !i.unique)
+      lookup indexKey (indexKey i) other == some i && !(retypedTable a b [i.schema, i.table] && !foreignKeyTarget i)
 
     def enumKept (b : Schema) (e : EnumDef) : Bool :=
       match lookup enumKey (enumKey e) b.enums with

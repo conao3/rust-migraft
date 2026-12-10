@@ -68,7 +68,7 @@ Exit codes: `0` success, `252` command-line grammar error, `254` DDL syntax erro
 
 Supported DDL: `CREATE SCHEMA`, `CREATE TYPE ... AS ENUM`, `CREATE TABLE` (columns, defaults, `NOT NULL`, primary key, unique, foreign key and check constraints), `ALTER TABLE ... ADD CONSTRAINT` / `ADD COLUMN` / `ALTER COLUMN ... SET DEFAULT | SET NOT NULL | DROP NOT NULL`, and `CREATE [UNIQUE] INDEX [CONCURRENTLY]` with expressions and partial predicates. Unnamed objects get PostgreSQL's default names, and names without a schema go to `public`.
 
-Statement order follows PostgreSQL's dependencies: foreign keys are dropped first and added after every table exists, and an enum that is removed is dropped only after columns stop using it. Some unchanged objects are dropped and added again so that PostgreSQL accepts the migration and the result matches a fresh build: a foreign key whose referenced table drops or changes a primary key, unique constraint or unique index, and the check constraints and non-unique indexes of a table whose column types change. These steps carry the usual drop hazards, so such plans are reported as destructive.
+Statement order follows PostgreSQL's dependencies: foreign keys are dropped first and added after every table exists, and an enum that is removed is dropped only after columns stop using it. Some unchanged objects are dropped and added again so that PostgreSQL accepts the migration and the result matches a fresh build: a foreign key whose referenced table drops or changes a primary key, unique constraint or unique index, and the check constraints and indexes of a table whose column types change, except unique indexes without expressions or a predicate, which a foreign key can reference and PostgreSQL rebuilds itself. These steps carry the usual drop hazards, so such plans are reported as destructive.
 
 ### Before and after
 
@@ -180,7 +180,6 @@ Known limitations:
 
 - Removing or reordering enum values recreates the enum (hazard `EnumRecreationRequired`); PostgreSQL rejects this while a column still uses the enum.
 - A unique index (as opposed to a constraint) is built after foreign keys are added, so a foreign key that depends on a unique index created or replaced in the same migration fails.
-- Unique indexes on a table whose column types change are kept and rebuilt by PostgreSQL; an expression or predicate in such an index can be rewritten with casts and differ from a fresh build.
 - Triggers, functions, views, policies, sequences other than `serial`, partitioning, `EXCLUDE`, deferrable and `NOT VALID` constraints in the input are rejected with exit code 254.
 
 ## Development

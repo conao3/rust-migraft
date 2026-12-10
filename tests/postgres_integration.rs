@@ -417,6 +417,36 @@ CREATE UNIQUE INDEX t_note_key ON t (note);
 }
 
 #[test]
+fn unique_indexes_on_retyped_tables() {
+    let referenced = |ty: &str| {
+        format!(
+            r#"
+CREATE TABLE p (id int PRIMARY KEY, code {ty});
+CREATE UNIQUE INDEX p_code_uidx ON p (code);
+CREATE TABLE c (id int PRIMARY KEY, p_code {ty} REFERENCES p(code));
+"#
+        )
+    };
+    let partial = |ty: &str| {
+        format!(
+            r#"
+CREATE TABLE t (id int PRIMARY KEY, qty {ty}, note text);
+CREATE UNIQUE INDEX t_note_uq ON t (note) WHERE qty > 0;
+CREATE UNIQUE INDEX t_qty_uq ON t ((qty * 2));
+"#
+        )
+    };
+    for (from, to) in [("varchar(20)", "text"), ("integer", "bigint")] {
+        check_pair(&referenced(from), &referenced(to));
+        check_pair(&referenced(to), &referenced(from));
+    }
+    for (from, to) in [("numeric(10,2)", "integer"), ("integer", "bigint")] {
+        check_pair(&partial(from), &partial(to));
+        check_pair(&partial(to), &partial(from));
+    }
+}
+
+#[test]
 fn quoted_identifiers() {
     check_pair(
         "",
