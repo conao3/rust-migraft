@@ -15,11 +15,28 @@ A CLI for PostgreSQL developers to generate safe, verified migration SQL and sta
 
 ## Lean vs Rust Boundary
 
-- **Lean 4 (`src/model.rs` via `leanfran::lean!`):** The dialect-independent schema IR (`Schema`, `TableDef`, `ColumnDef`, `ConstraintDef`, `IndexDef`, `EnumDef`), `MigrationOp`, `LockLevel`, `HazardSeverity`, `HazardCode`, `Hazard`, `PlannedStep`, and the functions `normalizeSchema`, `diffSchema`, `applyOp`, `applyPlan`, `classifyOp`, `planMigration`, `isDestructiveOp`, `maxLockLevel` and `opPhase`.
+- **Lean 4 (`src/model.rs` via `leanfran::lean!`):** The dialect-independent schema IR (`Schema`, `TableDef`, `ColumnDef`, `ConstraintDef`, `IndexDef`, `EnumDef`, `SequenceDef`, `FunctionDef`, `ViewDef`, `TriggerDef`), `MigrationOp`, `LockLevel`, `HazardSeverity`, `HazardCode`, `Hazard`, `PlannedStep`, and the functions `normalizeSchema`, `diffSchema`, `applyOp`, `applyPlan`, `classifyOp`, `planMigration`, `isDestructiveOp`, `maxLockLevel` and `opPhase`.
 - **Rust (`src/`):** CLI (`cli.rs`, clap), `file://` and stdin loading, the `pg_query` DDL frontend (`parser.rs`, which returns `normalizeSchema` of its result), the PostgreSQL 17 SQL renderer (`render.rs`), plan assembly with a run-time `applyPlan` replay check (`plan.rs`), JSON/text/table output (`output.rs`), and exit codes (`error.rs`).
 - Every keyed list in the IR is strictly sorted by its key (`keyLt` on `List String`). Columns are keyed by name, so column order is not modeled.
-- `diffSchema` emits operations in `opPhase` order: 0 drops of constraints, indexes, tables and columns (foreign keys first); 1 drops of enums that are recreated (`dropEnum _ _ true`); 2 schema creation; 3 enum creation and `addEnumValue`; 4 table creation, column changes, constraint adds and validation; 5 index creation; 6 drops of removed enums (`dropEnum _ _ false`); 7 schema drops. Foreign keys are added after every table exists.
-- `keptConstraint a b` and `keptIndex a b` decide which unchanged objects stay. An unchanged object is still dropped in phase 0 and added again when PostgreSQL would reject or rewrite it: a foreign key whose referenced table drops or changes a primary key, unique constraint or unique index (`keysChanged`), and the check constraints and indexes of a table whose column types change (`retypedTable`). Unique indexes without expressions or a predicate (`foreignKeyTarget`) stay, because a kept foreign key may depend on them and PostgreSQL rebuilds them itself.
+- `diffSchema` concatenates 22 op lists in `opPhase` order:
+  - 0: drops of foreign keys (first), triggers, views, early-dropped functions (`dropFunction _ _ _ false`), indexes, constraints, `dropColumnExpression`, columns and tables.
+  - 1: `recreateEnum` (rename, create, cast columns through text, drop the old type).
+  - 2: schema creation.
+  - 3: enum creation, `addEnumValue`, sequences and functions with `afterTables = false`.
+  - 4: table creation, column changes (`setColumnExpression` included) and non-foreign-key constraints.
+  - 5: index creation.
+  - 6: foreign keys.
+  - 7: `validateConstraint`.
+  - 8: functions with `afterTables = true`, views (in `rank` order) and triggers.
+  - 9: late `dropFunction _ _ _ true`, `dropSequence`, `dropEnum`.
+  - 10: schema drops.
+- `keptConstraint`, `keptIndex`, `keptView`, `keptTrigger` and `functionDropped` decide which unchanged objects stay. An unchanged object is still dropped in phase 0 and added again when PostgreSQL would reject or rewrite it:
+  - A foreign key whose referenced table drops or changes a primary key, unique constraint or unique index (`keysChanged`).
+  - The check constraints and indexes of a table whose column types change or whose enum is swapped (`retypedTable`). Unique indexes without expressions or a predicate (`foreignKeyTarget`) stay, because a kept foreign key may depend on them and PostgreSQL rebuilds them itself.
+  - All views when `viewsDisturbed` (a view changes, a table is touched or widened, an enum is swapped, a sequence or function is dropped).
+  - Functions with `afterTables` when `lateDisturbed` (a table is touched or an enum is swapped), and triggers whose table is touched or whose function is dropped.
+  - Generated columns for which `colReplaced` holds (the column was plain, the table changes per `tableChanged`, or another plain column becomes generated per `gainsGenerated`), together with every key, constraint and index of the table (`replacedTable`).
+- The parser computes `FunctionDef.afterTables` (a type in the signature names a table, or a `BEGIN ATOMIC` / `RETURN` body reads a relation), `ViewDef.rank` (dependency depth, cycles rejected) and rejects functions that read views, so the phase order is a valid dependency order.
 
 ## Theorems
 
@@ -31,7 +48,7 @@ All in the `lean!` block of `src/model.rs`, with no `sorry`:
 - `diffSchema_drops_foreign_keys_first`: `(diffSchema a b online).take (dropForeignKeyOps a b).length = dropForeignKeyOps a b` (PostgreSQL refuses to drop a unique index or key that a foreign key depends on)
 - `planMigration_spec`, `planMigration_ops`: `planMigration` is `diffSchema` mapped through `classifyOp`
 - `destructive_op_flagged`: `isDestructiveOp op = true → (classifyOp op).hazards ≠ []`
-- `isDestructiveOp_iff_drop_phase`: `isDestructiveOp op = true ↔ (opPhase op ≤ 1 ∨ 6 ≤ opPhase op)`
+- `isDestructiveOp_iff_drop_phase`: `isDestructiveOp op = true ↔ (opPhase op ≤ 1 ∨ 9 ≤ opPhase op)`
 - `concurrent_op_nontransactional`: `isConcurrentOp op = true → (classifyOp op).transactional = false`
 - `classifyOp_op`: `(classifyOp op).op = op`
 - `normalizeSchema_wellFormed`, `normalizeSchema_of_wellFormed`, `normalizeSchema_idem`
@@ -53,13 +70,13 @@ All in the `lean!` block of `src/model.rs`, with no `sorry`:
 - `using` keeps each mutant to the specifying theorems; without it every helper lemma runs on every mutant and the audit takes hours. The files set `assay.maxSize 10` and `assay.timeout 60000`.
 - `classifyOp` and `opPhase` are not called from Rust and are not audited directly. `classifyOp` is a structure literal with no mutation sites and is reached through `planMigration`. `opPhase` only labels phases for `diffSchema_ordered`; any relabeling that keeps the order is equally valid, so it is a proof device and not part of the output.
 - `audit/Audit/Generators.lean` builds random schemas from small name pools and passes them through `normalizeSchema`, so generated schemas are well-formed and keys collide often.
-- Lean helpers that Rust does not call (`lookup`, `insertK`, `setK`, `normK`, `editTable`, `tableStep`, the phase op builders, `keptConstraint`, `keptIndex`, `retypedTable`, `keysChanged`, `rebuildConstraint`, `foreignKeyTarget`, `opLockLevel`, `opHazardCodes`, `opObject`, `hazardMessage`, and so on) are not audited directly either; they are reached through the audited functions above. Keep Rust from calling any new Lean function without adding an `#assay` for it here.
+- Lean helpers that Rust does not call (`lookup`, `insertK`, `setK`, `normK`, `editTable`, `tableStep`, the phase op builders, `keptConstraint`, `keptIndex`, `keptView`, `keptTrigger`, `functionDropped`, `retypedTable`, `keysChanged`, `rebuildConstraint`, `foreignKeyTarget`, `colReplaced`, `midColumn`, `opLockLevel`, `opHazardCodes`, `opObject`, `hazardMessage`, and so on) are not audited directly either; they are reached through the audited functions above. Keep Rust from calling any new Lean function without adding an `#assay` for it here.
 
 ## Testing
 
 - `tests/cli.rs`: help at every level, `--version`, exit codes 0/252/254/255, `file://`, `file:///dev/stdin`, json/text/table output, `--online`/`--no-online`, `--debug`.
-- `tests/parser_render.rs`: type canonicalization, default names and schema, unsupported statements, identifier quoting, rendering of online patterns.
-- `tests/postgres_integration.rs`: with `MIGRAFT_POSTGRES` set (by `tools/with-postgres.sh`), applies every plan to temporary databases in both online modes, runs non-transactional steps in autocommit, compares `pg_catalog` against a fresh build of the target and checks that a second diff is empty. Covers a column leaving an enum that is dropped, primary keys and unique constraints replaced under kept foreign keys, column type changes under check constraints and partial or expression indexes, and unique indexes on retyped tables. Includes randomized schema pairs (32 cases) that also change those column types, enum types and primary key names.
+- `tests/parser_render.rs`: type canonicalization, default names and schema, unsupported statements, identifier quoting, rendering of online patterns, sequence option resolution, function/view/trigger deparsing and ordering, generated columns.
+- `tests/postgres_integration.rs`: with `MIGRAFT_POSTGRES` set (by `tools/with-postgres.sh`), applies every plan to temporary databases in both online modes, runs non-transactional steps in autocommit, compares `pg_catalog` against a fresh build of the target and checks that a second diff is empty. Covers a column leaving an enum that is dropped, primary keys and unique constraints replaced under kept foreign keys, column type changes under check constraints and partial or expression indexes, unique indexes on retyped tables, foreign keys on unique indexes created in the same migration, enum labels removed or reordered with rows, sequences, functions, views and triggers (including `SELECT *` views over widened tables and `BEGIN ATOMIC` functions over changed columns), and generated columns (expression changes, plain to generated and back, dropped and retyped base columns, recreated enums). Seeded tests also check that row data survives. Includes randomized schema pairs (32 cases) that also change those column types, enum types and primary key names.
 
 ## Commands
 

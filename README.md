@@ -68,11 +68,42 @@ pg_dump --schema-only mydb | migraft migration compute-diff --from file:///dev/s
 | `--debug` | Print the parsed schemas and the replayed plan to standard error |
 | `help` / `--help` | Help at every level, for example `migraft migration compute-diff help` |
 
-Exit codes: `0` success, `252` command-line grammar error, `254` DDL syntax error, unsupported DDL (named in the message, such as `CREATE TRIGGER`) or unknown dialect, `255` I/O error.
+Exit codes: `0` success, `252` command-line grammar error, `254` DDL syntax error, unsupported DDL (named in the message, such as `CREATE POLICY`) or unknown dialect, `255` I/O error.
 
-Supported DDL: `CREATE SCHEMA`, `CREATE TYPE ... AS ENUM`, `CREATE TABLE` (columns, defaults, `NOT NULL`, primary key, unique, foreign key and check constraints), `ALTER TABLE ... ADD CONSTRAINT` / `ADD COLUMN` / `ALTER COLUMN ... SET DEFAULT | SET NOT NULL | DROP NOT NULL`, and `CREATE [UNIQUE] INDEX [CONCURRENTLY]` with expressions and partial predicates. Unnamed objects get PostgreSQL's default names, and names without a schema go to `public`.
+Supported DDL:
 
-Statement order follows PostgreSQL's dependencies: foreign keys are dropped first and added after every table exists, and an enum that is removed is dropped only after columns stop using it. Some unchanged objects are dropped and added again so that PostgreSQL accepts the migration and the result matches a fresh build: a foreign key whose referenced table drops or changes a primary key, unique constraint or unique index, and the check constraints and indexes of a table whose column types change, except unique indexes without expressions or a predicate, which a foreign key can reference and PostgreSQL rebuilds itself. These steps carry the usual drop hazards, so such plans are reported as destructive.
+- `CREATE SCHEMA` and `CREATE TYPE ... AS ENUM`.
+- `CREATE TABLE` with columns, defaults, `NOT NULL`, `GENERATED ALWAYS AS (...) STORED`, and primary key, unique, foreign key and check constraints.
+- `ALTER TABLE ... ADD CONSTRAINT` / `ADD COLUMN` / `ALTER COLUMN ... SET DEFAULT | SET NOT NULL | DROP NOT NULL`.
+- `CREATE [UNIQUE] INDEX [CONCURRENTLY]` with expressions and partial predicates.
+- `CREATE SEQUENCE` (every option is resolved to its value, so omitted and explicit defaults compare equal).
+- `CREATE [OR REPLACE] FUNCTION`, `CREATE [OR REPLACE] VIEW` and `CREATE TRIGGER` on tables.
+
+Unnamed objects get PostgreSQL's default names, and names without a schema go to `public`.
+
+Statements run in this order:
+
+| Phase | Statements |
+|---|---|
+| 0 | Drops: foreign keys first, then triggers, views, functions that must be dropped before the tables change, indexes, constraints, `DROP EXPRESSION`, columns and tables |
+| 1 | Enums that lose or reorder labels are swapped: the old type is renamed, the new one is created, every column that uses it is cast through `text`, and the old type is dropped |
+| 2-3 | Schemas, enums, added enum labels, sequences, and functions that do not read tables |
+| 4 | Tables, column changes (including `SET EXPRESSION`) and non-foreign-key constraints |
+| 5 | Indexes |
+| 6-7 | Foreign keys, then `VALIDATE CONSTRAINT` for `NOT VALID` steps (`--online`) |
+| 8 | Functions whose signature or SQL body reads a table, views, triggers |
+| 9-10 | Removed functions, sequences and enums, then schemas |
+
+Some unchanged objects are dropped and added again so that PostgreSQL accepts the migration and the result matches a fresh build:
+
+- A foreign key whose referenced table drops or changes a primary key, unique constraint or unique index.
+- The check constraints and indexes of a table whose column types change or whose enum is swapped. Unique indexes without expressions or a predicate stay, because a foreign key can reference them and PostgreSQL rebuilds them itself.
+- Every view, when any view changes, a table changes or gains a column, an enum is swapped, or a sequence or function it may use is dropped.
+- Functions that read a table, when any table changes or an enum is swapped.
+- Triggers whose table changes or whose function is dropped.
+- A generated column whose table changes or gains another generated column from a plain one, together with the keys, constraints and indexes of its table. A generated column whose expression changes on an otherwise unchanged table uses `SET EXPRESSION`, and one that becomes a plain column uses `DROP EXPRESSION` and keeps its values.
+
+These steps carry the usual drop hazards, so such plans are reported as destructive.
 
 ### Before and after
 
@@ -155,11 +186,11 @@ The schema IR, the diff, the transition semantics `applyOp` / `applyPlan`, and t
 |---|---|
 | `applyPlan_diffSchema` | `WellFormed a → WellFormed b → applyPlan a (diffSchema a b online) = .ok b` |
 | `diffSchema_self_empty` | `WellFormed s → diffSchema s s online = []` |
-| `diffSchema_ordered` | `((diffSchema a b online).map opPhase).Pairwise (· ≤ ·)`: drops, then drops of enums that are recreated, schema and enum creation, table changes, index creation, drops of removed enums, schema drops |
+| `diffSchema_ordered` | `((diffSchema a b online).map opPhase).Pairwise (· ≤ ·)`: the phases in the table above |
 | `diffSchema_drops_foreign_keys_first` | `(diffSchema a b online).take (dropForeignKeyOps a b).length = dropForeignKeyOps a b`: foreign keys are dropped before the indexes and keys they depend on |
 | `planMigration_spec` | `(planMigration a b online).map PlannedStep.op = diffSchema a b online ∧ planMigration a b online = (diffSchema a b online).map classifyOp` |
 | `destructive_op_flagged` | `isDestructiveOp op = true → (classifyOp op).hazards ≠ []` |
-| `isDestructiveOp_iff_drop_phase` | `isDestructiveOp op = true ↔ (opPhase op ≤ 1 ∨ 6 ≤ opPhase op)`: exactly the drop operations are destructive |
+| `isDestructiveOp_iff_drop_phase` | `isDestructiveOp op = true ↔ (opPhase op ≤ 1 ∨ 9 ≤ opPhase op)`: exactly the drop and enum swap operations are destructive |
 | `concurrent_op_nontransactional` | `isConcurrentOp op = true → (classifyOp op).transactional = false` |
 | `normalizeSchema_wellFormed` | `WellFormed (normalizeSchema s)` |
 | `normalizeSchema_of_wellFormed` | `WellFormed s → normalizeSchema s = s` |
@@ -182,9 +213,11 @@ Trusted computing base and assumptions:
 
 Known limitations:
 
-- Removing or reordering enum values recreates the enum (hazard `EnumRecreationRequired`); PostgreSQL rejects this while a column still uses the enum.
-- A unique index (as opposed to a constraint) is built after foreign keys are added, so a foreign key that depends on a unique index created or replaced in the same migration fails.
-- Triggers, functions, views, policies, sequences other than `serial`, partitioning, `EXCLUDE`, deferrable and `NOT VALID` constraints in the input are rejected with exit code 254.
+- Function bodies, view queries and generated expressions are compared as deparsed text; their dependencies are inferred, not resolved against the catalog. A function whose signature changes, or a removed function, still fails while a default, check constraint or index uses it.
+- An enum that a function signature uses cannot be swapped (removing or reordering its labels fails).
+- A view that depends on a primary key through `GROUP BY` is not tracked; changing that key fails.
+- Rebuilds are coarse: any touched table rebuilds every view and every table-reading function, plain indexes on swapped or retyped tables are rebuilt, an enum swap rewrites the table once per column, and generated columns are dropped and added again whenever their table changes.
+- Policies, materialized views, procedures, constraint triggers, triggers on views, `VIRTUAL` generated columns, identity columns, `OWNED BY` sequences, temporary objects, functions that read views, partitioning, `EXCLUDE`, deferrable and `NOT VALID` constraints in the input are rejected with exit code 254.
 
 ## Development
 
