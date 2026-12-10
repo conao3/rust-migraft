@@ -57,6 +57,10 @@ struct Catalog {
     columns: Vec<String>,
     constraints: Vec<String>,
     indexes: Vec<String>,
+    sequences: Vec<String>,
+    functions: Vec<String>,
+    views: Vec<String>,
+    triggers: Vec<String>,
 }
 
 fn catalog(client: &mut Client) -> Catalog {
@@ -107,6 +111,38 @@ fn catalog(client: &mut Client) -> Catalog {
                  WHERE {USER_SCHEMA} ORDER BY 1"
             ),
         ),
+        sequences: rows(
+            client,
+            &format!(
+                "SELECT n.nspname || '.' || c.relname || ' ' || format_type(s.seqtypid, NULL) || ' start=' || s.seqstart \
+                 || ' increment=' || s.seqincrement || ' min=' || s.seqmin || ' max=' || s.seqmax \
+                 || ' cache=' || s.seqcache || ' cycle=' || s.seqcycle \
+                 FROM pg_sequence s JOIN pg_class c ON c.oid = s.seqrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+                 WHERE {USER_SCHEMA} ORDER BY 1"
+            ),
+        ),
+        functions: rows(
+            client,
+            &format!(
+                "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace \
+                 WHERE p.prokind = 'f' AND {USER_SCHEMA} ORDER BY 1"
+            ),
+        ),
+        views: rows(
+            client,
+            &format!(
+                "SELECT n.nspname || '.' || c.relname || ' ' || pg_get_viewdef(c.oid) \
+                 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+                 WHERE c.relkind = 'v' AND {USER_SCHEMA} ORDER BY 1"
+            ),
+        ),
+        triggers: rows(
+            client,
+            &format!(
+                "SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid \
+                 JOIN pg_namespace n ON n.oid = c.relnamespace WHERE NOT t.tgisinternal AND {USER_SCHEMA} ORDER BY 1"
+            ),
+        ),
     }
 }
 
@@ -118,6 +154,10 @@ fn differences(migrated: &Catalog, target: &Catalog) -> String {
         ("columns", &migrated.columns, &target.columns),
         ("constraints", &migrated.constraints, &target.constraints),
         ("indexes", &migrated.indexes, &target.indexes),
+        ("sequences", &migrated.sequences, &target.sequences),
+        ("functions", &migrated.functions, &target.functions),
+        ("views", &migrated.views, &target.views),
+        ("triggers", &migrated.triggers, &target.triggers),
     ];
     let mut out = Vec::new();
     for (name, m, t) in fields {
@@ -575,6 +615,100 @@ fn enum_labels_removed_or_reordered_with_rows() {
         "INSERT INTO t VALUES (1, 'a'), (2, 'b');",
         Some("SELECT string_agg(id || '=' || v, ',' ORDER BY id) FROM t"),
     );
+}
+
+const SEQ_V1: &str = r#"
+CREATE SEQUENCE ticket START 10;
+CREATE SEQUENCE retired;
+CREATE TABLE t (id bigint PRIMARY KEY DEFAULT nextval('ticket'), old bigint DEFAULT nextval('retired'));
+"#;
+
+const SEQ_V2: &str = r#"
+CREATE SCHEMA s;
+CREATE SEQUENCE ticket AS integer INCREMENT 5 START 10 CACHE 2 CYCLE;
+CREATE SEQUENCE s.fresh INCREMENT -1;
+CREATE TABLE t (id bigint PRIMARY KEY DEFAULT nextval('ticket'), down bigint DEFAULT nextval('s.fresh'));
+"#;
+
+#[test]
+fn sequences_are_created_altered_and_dropped() {
+    check_pair(SEQ_V1, SEQ_V2);
+    check_pair(SEQ_V2, SEQ_V1);
+    check_pair("", SEQ_V2);
+    check_pair(SEQ_V2, "");
+}
+
+const CODE_V1: &str = r#"
+CREATE TABLE t (id integer PRIMARY KEY, n integer NOT NULL, note text);
+CREATE FUNCTION double_it(x integer) RETURNS integer LANGUAGE sql IMMUTABLE RETURN x * 2;
+CREATE INDEX t_double ON t ((double_it(n)));
+CREATE FUNCTION positive(x integer) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ select x >= 0 $$;
+ALTER TABLE t ADD CONSTRAINT t_n_positive CHECK (positive(n));
+CREATE FUNCTION touch() RETURNS trigger LANGUAGE plpgsql AS $$ begin new.note := 'v1'; return new; end $$;
+CREATE TRIGGER t_touch BEFORE INSERT ON t FOR EACH ROW EXECUTE FUNCTION touch();
+CREATE FUNCTION total() RETURNS bigint LANGUAGE sql BEGIN ATOMIC SELECT sum(n) FROM t; END;
+CREATE FUNCTION rows_over(m integer) RETURNS SETOF t LANGUAGE sql STABLE AS $$ select * from t where n > m $$;
+CREATE VIEW big AS SELECT id, n FROM t WHERE n > 10;
+CREATE VIEW bigger AS SELECT id FROM big WHERE n > 100;
+CREATE FUNCTION old_helper() RETURNS integer LANGUAGE sql AS 'select 1';
+"#;
+
+const CODE_V2: &str = r#"
+CREATE TABLE t (id integer PRIMARY KEY, n integer NOT NULL, label text);
+CREATE FUNCTION double_it(x integer) RETURNS integer LANGUAGE sql IMMUTABLE RETURN x * 2;
+CREATE INDEX t_double ON t ((double_it(n)));
+CREATE FUNCTION positive(x integer) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ select x > 0 $$;
+ALTER TABLE t ADD CONSTRAINT t_n_positive CHECK (positive(n));
+CREATE FUNCTION touch() RETURNS trigger LANGUAGE plpgsql AS $$ begin new.label := 'v2'; return new; end $$;
+CREATE TRIGGER t_touch BEFORE INSERT OR UPDATE ON t FOR EACH ROW EXECUTE FUNCTION touch();
+CREATE FUNCTION total() RETURNS numeric LANGUAGE sql BEGIN ATOMIC SELECT sum(n) FROM t; END;
+CREATE FUNCTION rows_over(m integer) RETURNS SETOF t LANGUAGE sql STABLE AS $$ select * from t where n >= m $$;
+CREATE VIEW big AS SELECT id, n, label FROM t WHERE n > 10;
+CREATE VIEW bigger AS SELECT id, label FROM big WHERE n > 100;
+CREATE VIEW totals AS SELECT total() AS total;
+CREATE FUNCTION new_helper(a text, b text DEFAULT 'x') RETURNS text LANGUAGE sql AS 'select a || b';
+"#;
+
+#[test]
+fn functions_views_and_triggers() {
+    check_pair_seeded(
+        CODE_V1,
+        CODE_V2,
+        "INSERT INTO t (id, n) VALUES (1, 5), (2, 50), (3, 500);",
+        Some("SELECT string_agg(id || ':' || n, ',' ORDER BY id) FROM t"),
+    );
+    check_pair(CODE_V2, CODE_V1);
+    check_pair("", CODE_V2);
+    check_pair(CODE_V2, "");
+    check_pair("", CODE_V1);
+    check_pair(CODE_V1, "");
+}
+
+const VIEW_ENUM_V1: &str = r#"
+CREATE TYPE mood AS ENUM ('a', 'b', 'c');
+CREATE TABLE t (id integer PRIMARY KEY, m mood NOT NULL DEFAULT 'a');
+CREATE VIEW moods AS SELECT id, m FROM t WHERE m <> 'b';
+CREATE FUNCTION stamp() RETURNS trigger LANGUAGE plpgsql AS $$ begin return new; end $$;
+CREATE TRIGGER t_stamp AFTER UPDATE OF m ON t FOR EACH ROW EXECUTE FUNCTION stamp();
+"#;
+
+const VIEW_ENUM_V2: &str = r#"
+CREATE TYPE mood AS ENUM ('c', 'a');
+CREATE TABLE t (id integer PRIMARY KEY, m mood NOT NULL DEFAULT 'a');
+CREATE VIEW moods AS SELECT id, m FROM t WHERE m <> 'c';
+CREATE FUNCTION stamp() RETURNS trigger LANGUAGE plpgsql AS $$ begin return new; end $$;
+CREATE TRIGGER t_stamp AFTER UPDATE OF m ON t FOR EACH ROW EXECUTE FUNCTION stamp();
+"#;
+
+#[test]
+fn views_and_triggers_around_a_recreated_enum() {
+    check_pair_seeded(
+        VIEW_ENUM_V1,
+        VIEW_ENUM_V2,
+        "INSERT INTO t VALUES (1, 'a'), (2, 'c');",
+        Some("SELECT string_agg(id || ':' || m, ',' ORDER BY id) FROM t"),
+    );
+    check_pair(VIEW_ENUM_V2, VIEW_ENUM_V1);
 }
 
 #[test]

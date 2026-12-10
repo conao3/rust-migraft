@@ -10,8 +10,8 @@
         {
           "name": "migraft::model::model",
           "source": "src/model.rs",
-          "hash": "8c4f0b9c3e980c7efb5e472cc4ef35ae40142e003016e00c656d7203b289476a",
-          "files": [".leanfran/rust/cache/8c4f0b9c3e980c7efb5e472cc4ef35ae40142e003016e00c656d7203b289476a.rs"]
+          "hash": "f5b4a7612f2106413ac477aac6447b99289d4424a4fcdc867936c59624389b3c",
+          "files": [".leanfran/rust/cache/f5b4a7612f2106413ac477aac6447b99289d4424a4fcdc867936c59624389b3c.rs"]
         }
       ],
       "files": []

@@ -390,11 +390,51 @@ leanfran::lean! {
       whereClause : Option String
       deriving DecidableEq, Repr
 
+    /-- A standalone sequence; `options` is the full option clause, valid in `CREATE SEQUENCE` and `ALTER SEQUENCE`. -/
+    structure SequenceDef where
+      schema : String
+      name : String
+      options : String
+      deriving DecidableEq, Repr
+
+    /-- A function identified by its argument types `args`. `signature` holds what `CREATE OR REPLACE` cannot
+        change (parameters and result type), `definition` the whole `CREATE FUNCTION` statement. A function
+        whose signature names a table, or whose SQL body reads one, is created after the tables (`afterTables`). -/
+    structure FunctionDef where
+      schema : String
+      name : String
+      args : String
+      signature : String
+      definition : String
+      afterTables : Bool
+      deriving DecidableEq, Repr
+
+    /-- A view; `rank` orders views after the views they read, `definition` is the `CREATE VIEW` statement. -/
+    structure ViewDef where
+      rank : String
+      schema : String
+      name : String
+      definition : String
+      deriving DecidableEq, Repr
+
+    /-- A trigger on a table; `function` is the key of the function it executes. -/
+    structure TriggerDef where
+      schema : String
+      table : String
+      name : String
+      function : List String
+      definition : String
+      deriving DecidableEq, Repr
+
     structure Schema where
       schemas : List String
       enums : List EnumDef
+      sequences : List SequenceDef
       tables : List TableDef
       indexes : List IndexDef
+      functions : List FunctionDef
+      views : List ViewDef
+      triggers : List TriggerDef
       deriving DecidableEq, Repr
 
     /-- A column converted while its enum is created again: cast through `text` to `dataType`, after dropping
@@ -415,6 +455,9 @@ leanfran::lean! {
       | addEnumValue (schema name value : String)
       | recreateEnum (enum : EnumDef) (columns : List EnumColumn)
       | dropEnum (schema name : String)
+      | createSequence (sequence : SequenceDef)
+      | alterSequence (sequence : SequenceDef)
+      | dropSequence (schema name : String)
       | createTable (table : TableDef)
       | dropTable (schema name : String)
       | addColumn (schema table : String) (column : ColumnDef)
@@ -429,6 +472,13 @@ leanfran::lean! {
       | dropConstraint (schema table name : String)
       | createIndex (index : IndexDef) (concurrently : Bool)
       | dropIndex (schema name : String) (concurrently : Bool)
+      | createFunction (function : FunctionDef)
+      | replaceFunction (function : FunctionDef)
+      | dropFunction (schema name args : String) (late : Bool)
+      | createView (view : ViewDef)
+      | dropViews (views : List ViewDef)
+      | createTrigger (trigger : TriggerDef)
+      | dropTrigger (schema table name : String)
       deriving DecidableEq, Repr
 
     def nameKey (n : String) : List String := [n]
@@ -437,6 +487,10 @@ leanfran::lean! {
     def constraintKey (c : ConstraintDef) : List String := [c.name]
     def tableKey (t : TableDef) : List String := [t.schema, t.name]
     def indexKey (i : IndexDef) : List String := [i.schema, i.name]
+    def sequenceKey (q : SequenceDef) : List String := [q.schema, q.name]
+    def functionKey (f : FunctionDef) : List String := [f.schema, f.name, f.args]
+    def viewKey (v : ViewDef) : List String := [v.rank, v.schema, v.name]
+    def triggerKey (t : TriggerDef) : List String := [t.schema, t.table, t.name]
 
     def nodupB : List String → Bool
       | [] => true
@@ -447,7 +501,9 @@ leanfran::lean! {
 
     def wellFormed (s : Schema) : Bool :=
       sortedK nameKey s.schemas && sortedK enumKey s.enums && s.enums.all (fun e => nodupB e.values) &&
-        sortedK tableKey s.tables && s.tables.all tableWellFormed && sortedK indexKey s.indexes
+        sortedK tableKey s.tables && s.tables.all tableWellFormed && sortedK indexKey s.indexes &&
+        sortedK sequenceKey s.sequences && sortedK functionKey s.functions && sortedK viewKey s.views &&
+        sortedK triggerKey s.triggers
 
     def WellFormed (s : Schema) : Prop := wellFormed s = true
 
@@ -465,8 +521,12 @@ leanfran::lean! {
     def normalizeSchema (s : Schema) : Schema :=
       { schemas := normK nameKey s.schemas
         enums := normK enumKey (s.enums.map normalizeEnum)
+        sequences := normK sequenceKey s.sequences
         tables := normK tableKey (s.tables.map normalizeTable)
-        indexes := normK indexKey s.indexes }
+        indexes := normK indexKey s.indexes
+        functions := normK functionKey s.functions
+        views := normK viewKey s.views
+        triggers := normK triggerKey s.triggers }
 
     def editColumn (t : TableDef) (column : String) (f : ColumnDef → ColumnDef) : Except String TableDef :=
       match lookup columnKey [column] t.columns with
@@ -524,6 +584,38 @@ leanfran::lean! {
       | .dropEnum sc n =>
         if (lookup enumKey [sc, n] s.enums).isSome then .ok { s with enums := setK enumKey [sc, n] none s.enums }
         else .error "type does not exist"
+      | .createSequence q =>
+        if (lookup sequenceKey (sequenceKey q) s.sequences).isSome then .error "relation already exists"
+        else .ok { s with sequences := setK sequenceKey (sequenceKey q) (some q) s.sequences }
+      | .alterSequence q =>
+        if (lookup sequenceKey (sequenceKey q) s.sequences).isSome then
+          .ok { s with sequences := setK sequenceKey (sequenceKey q) (some q) s.sequences }
+        else .error "sequence does not exist"
+      | .dropSequence sc n =>
+        if (lookup sequenceKey [sc, n] s.sequences).isSome then .ok { s with sequences := setK sequenceKey [sc, n] none s.sequences }
+        else .error "sequence does not exist"
+      | .createFunction f =>
+        if (lookup functionKey (functionKey f) s.functions).isSome then .error "function already exists"
+        else .ok { s with functions := setK functionKey (functionKey f) (some f) s.functions }
+      | .replaceFunction f =>
+        if (lookup functionKey (functionKey f) s.functions).isSome then
+          .ok { s with functions := setK functionKey (functionKey f) (some f) s.functions }
+        else .error "function does not exist"
+      | .dropFunction sc n args _ =>
+        if (lookup functionKey [sc, n, args] s.functions).isSome then
+          .ok { s with functions := setK functionKey [sc, n, args] none s.functions }
+        else .error "function does not exist"
+      | .createView v =>
+        if (lookup viewKey (viewKey v) s.views).isSome then .error "relation already exists"
+        else .ok { s with views := setK viewKey (viewKey v) (some v) s.views }
+      | .dropViews vs =>
+        if s.views == vs then .ok { s with views := [] } else .error "views do not match"
+      | .createTrigger t =>
+        if (lookup triggerKey (triggerKey t) s.triggers).isSome then .error "trigger already exists"
+        else .ok { s with triggers := setK triggerKey (triggerKey t) (some t) s.triggers }
+      | .dropTrigger sc t n =>
+        if (lookup triggerKey [sc, t, n] s.triggers).isSome then .ok { s with triggers := setK triggerKey [sc, t, n] none s.triggers }
+        else .error "trigger does not exist"
       | .createTable t =>
         if (lookup tableKey (tableKey t) s.tables).isSome then .error "relation already exists"
         else .ok { s with tables := setK tableKey (tableKey t) (some t) s.tables }
@@ -631,6 +723,44 @@ leanfran::lean! {
     def keptIndex (a b : Schema) (other : List IndexDef) (i : IndexDef) : Bool :=
       lookup indexKey (indexKey i) other == some i && !(retypedTable a b [i.schema, i.table] && !foreignKeyTarget i)
 
+    /-- The table at key `k` is dropped, loses a column or changes a column type, so views and triggers
+        on it are dropped first and created again. -/
+    def tableTouched (a b : Schema) (k : List String) : Bool :=
+      match lookup tableKey k a.tables with
+      | none => false
+      | some ta =>
+        match lookup tableKey k b.tables with
+        | none => true
+        | some tb => ta.columns.any (fun c => (lookup columnKey [c.name] tb.columns).isNone) || retypedTable a b k
+
+    /-- The function `f` of `a` is removed in `b` or changes its signature, so it is dropped. -/
+    def functionDropped (b : Schema) (f : FunctionDef) : Bool :=
+      match lookup functionKey (functionKey f) b.functions with
+      | some g => g.signature != f.signature
+      | none => true
+
+    def triggerFunctionDropped (a b : Schema) (t : TriggerDef) : Bool :=
+      match lookup functionKey t.function a.functions with
+      | some f => functionDropped b f
+      | none => false
+
+    /-- An unchanged trigger is kept unless its table is touched or its function is dropped. -/
+    def keptTrigger (a b : Schema) (other : List TriggerDef) (t : TriggerDef) : Bool :=
+      lookup triggerKey (triggerKey t) other == some t &&
+        !(tableTouched a b [t.schema, t.table] || triggerFunctionDropped a b t)
+
+    /-- Something a view may depend on changes: a view changes or goes, a table is touched, an enum is
+        created again or dropped, a sequence or a function is dropped. Then every view is dropped and created again. -/
+    def viewsDisturbed (a b : Schema) : Bool :=
+      a.views.any (fun v => lookup viewKey (viewKey v) b.views != some v) ||
+        a.tables.any (fun t => tableTouched a b (tableKey t)) ||
+        a.enums.any (fun e => !enumKept b e) ||
+        a.sequences.any (fun q => (lookup sequenceKey (sequenceKey q) b.sequences).isNone) ||
+        a.functions.any (functionDropped b)
+
+    def keptView (a b : Schema) (other : List ViewDef) (v : ViewDef) : Bool :=
+      lookup viewKey (viewKey v) other == some v && !viewsDisturbed a b
+
     def addConstraintOps (schema table : String) (c : ConstraintDef) (notValid : Bool) : List MigrationOp :=
       [.addConstraint schema table c notValid]
 
@@ -651,6 +781,19 @@ leanfran::lean! {
       a.tables.flatMap fun t =>
         (t.constraints.filter fun c => isForeignKey c.kind && !keptConstraint a b (lookup tableKey (tableKey t) b.tables) c).map
           fun c => .dropConstraint t.schema t.name c.name
+
+    def dropTriggerOps (a b : Schema) : List MigrationOp :=
+      (a.triggers.filter fun t => !keptTrigger a b b.triggers t).map fun t => .dropTrigger t.schema t.table t.name
+
+    def dropViewOps (a b : Schema) : List MigrationOp :=
+      if viewsDisturbed a b && !a.views.isEmpty then [.dropViews a.views] else []
+
+    /-- Functions dropped before the tables change: those whose signature changes, and removed functions
+        created after the tables. Other removed functions are dropped at the end. -/
+    def dropFunctionOps (a b : Schema) : List MigrationOp :=
+      (a.functions.filter fun f =>
+          functionDropped b f && ((lookup functionKey (functionKey f) b.functions).isSome || f.afterTables)).map
+        fun f => .dropFunction f.schema f.name f.args false
 
     def dropIndexOps (a b : Schema) (online : Bool) : List MigrationOp :=
       (a.indexes.filter fun i => !keptIndex a b b.indexes i).map
@@ -704,6 +847,37 @@ leanfran::lean! {
           else []
         | none => [.createEnum e]
 
+    def createSequenceOps (a b : Schema) : List MigrationOp :=
+      b.sequences.flatMap fun q =>
+        match lookup sequenceKey (sequenceKey q) a.sequences with
+        | some p => if p == q then [] else [.alterSequence q]
+        | none => [.createSequence q]
+
+    def functionOps (a : Schema) (f : FunctionDef) : List MigrationOp :=
+      match lookup functionKey (functionKey f) a.functions with
+      | some g => if g == f then [] else if g.signature == f.signature then [.replaceFunction f] else [.createFunction f]
+      | none => [.createFunction f]
+
+    def createEarlyFunctionOps (a b : Schema) : List MigrationOp :=
+      (b.functions.filter fun f => !f.afterTables).flatMap (functionOps a)
+
+    def createLateFunctionOps (a b : Schema) : List MigrationOp :=
+      (b.functions.filter fun f => f.afterTables).flatMap (functionOps a)
+
+    def createViewOps (a b : Schema) : List MigrationOp :=
+      (b.views.filter fun v => !keptView a b a.views v).map .createView
+
+    def createTriggerOps (a b : Schema) : List MigrationOp :=
+      (b.triggers.filter fun t => !keptTrigger a b a.triggers t).map .createTrigger
+
+    def dropRemovedFunctionOps (a b : Schema) : List MigrationOp :=
+      (a.functions.filter fun f => (lookup functionKey (functionKey f) b.functions).isNone && !f.afterTables).map
+        fun f => .dropFunction f.schema f.name f.args true
+
+    def dropSequenceOps (a b : Schema) : List MigrationOp :=
+      (a.sequences.filter fun q => (lookup sequenceKey (sequenceKey q) b.sequences).isNone).map
+        fun q => .dropSequence q.schema q.name
+
     def createTableOps (a b : Schema) (online : Bool) : List MigrationOp :=
       b.tables.flatMap fun t =>
         match lookup tableKey (tableKey t) a.tables with
@@ -740,9 +914,12 @@ leanfran::lean! {
       (a.schemas.filter fun n => (lookup nameKey [n] b.schemas).isNone).map .dropSchema
 
     def diffSchema (a b : Schema) (online : Bool) : List MigrationOp :=
-      dropForeignKeyOps a b ++ dropIndexOps a b online ++ dropTableOps a b ++ recreateEnumOps a b ++
-        createSchemaOps a b ++ createEnumOps a b ++ createTableOps a b online ++ createIndexOps a b online ++
-        addForeignKeyOps a b online ++ validateOps a b online ++ dropRemovedEnumOps a b ++ dropSchemaOps a b
+      dropForeignKeyOps a b ++ dropTriggerOps a b ++ dropViewOps a b ++ dropFunctionOps a b ++ dropIndexOps a b online ++
+        dropTableOps a b ++ recreateEnumOps a b ++ createSchemaOps a b ++ createEnumOps a b ++ createSequenceOps a b ++
+        createEarlyFunctionOps a b ++ createTableOps a b online ++ createIndexOps a b online ++
+        addForeignKeyOps a b online ++ validateOps a b online ++ createLateFunctionOps a b ++ createViewOps a b ++
+        createTriggerOps a b ++ dropRemovedFunctionOps a b ++ dropSequenceOps a b ++ dropRemovedEnumOps a b ++
+        dropSchemaOps a b
 
     inductive LockLevel where
       | accessShare
@@ -775,6 +952,10 @@ leanfran::lean! {
       | blockingIndexBuild
       | blockingIndexDrop
       | enumRecreationRequired
+      | dropSequence
+      | dropFunction
+      | dropView
+      | dropTrigger
       deriving DecidableEq, Repr
 
     structure Hazard where
@@ -820,6 +1001,10 @@ leanfran::lean! {
       | .blockingIndexBuild => .warning
       | .blockingIndexDrop => .warning
       | .enumRecreationRequired => .danger
+      | .dropSequence => .danger
+      | .dropFunction => .warning
+      | .dropView => .warning
+      | .dropTrigger => .warning
 
     def hazardMessage : HazardCode → String
       | .dropSchema => "Drops the schema."
@@ -835,6 +1020,10 @@ leanfran::lean! {
       | .blockingIndexBuild => "Builds the index while blocking writes; use --online for CREATE INDEX CONCURRENTLY."
       | .blockingIndexDrop => "Drops the index under ACCESS EXCLUSIVE; use --online for DROP INDEX CONCURRENTLY."
       | .enumRecreationRequired => "The enum lost or reordered labels, so it is renamed, created again and every column that uses it is cast through text; rows that hold a removed label make the cast fail."
+      | .dropSequence => "Drops the sequence and its current value."
+      | .dropFunction => "Drops the function; callers fail until it is created again."
+      | .dropView => "Drops the views; queries that use them fail until they are created again."
+      | .dropTrigger => "Drops the trigger; it does not fire until it is created again."
 
     def qualify (schema name : String) : String := schema ++ "." ++ name
 
@@ -845,6 +1034,16 @@ leanfran::lean! {
       | .addEnumValue s n _ => qualify s n
       | .recreateEnum e _ => qualify e.schema e.name
       | .dropEnum s n => qualify s n
+      | .createSequence q => qualify q.schema q.name
+      | .alterSequence q => qualify q.schema q.name
+      | .dropSequence s n => qualify s n
+      | .createFunction f => qualify f.schema f.name ++ "(" ++ f.args ++ ")"
+      | .replaceFunction f => qualify f.schema f.name ++ "(" ++ f.args ++ ")"
+      | .dropFunction s n args _ => qualify s n ++ "(" ++ args ++ ")"
+      | .createView v => qualify v.schema v.name
+      | .dropViews vs => String.intercalate ", " (vs.map fun v => qualify v.schema v.name)
+      | .createTrigger t => qualify (qualify t.schema t.table) t.name
+      | .dropTrigger s t n => qualify (qualify s t) n
       | .createTable t => qualify t.schema t.name
       | .dropTable s n => qualify s n
       | .addColumn s t c => qualify (qualify s t) c.name
@@ -864,6 +1063,10 @@ leanfran::lean! {
       | .dropSchema _ => [.dropSchema]
       | .recreateEnum _ columns => if columns.isEmpty then [.enumRecreationRequired] else [.enumRecreationRequired, .columnTypeRewrite]
       | .dropEnum _ _ => [.dropEnum]
+      | .dropSequence _ _ => [.dropSequence]
+      | .dropFunction _ _ _ _ => [.dropFunction]
+      | .dropViews _ => [.dropView]
+      | .dropTrigger _ _ _ => [.dropTrigger]
       | .dropTable _ _ => [.dropTable]
       | .addColumn _ _ c => if !c.nullable && c.defaultExpr.isNone then [.notNullWithoutDefault] else []
       | .dropColumn _ _ _ => [.dropColumn]
@@ -883,6 +1086,12 @@ leanfran::lean! {
       | .createSchema _ => .accessShare
       | .createEnum _ => .accessShare
       | .createTable _ => .accessShare
+      | .createSequence _ => .accessShare
+      | .alterSequence _ => .shareRowExclusive
+      | .createFunction _ => .accessShare
+      | .replaceFunction _ => .accessShare
+      | .createView _ => .accessShare
+      | .createTrigger _ => .shareRowExclusive
       | .addEnumValue _ _ _ => .exclusive
       | .addConstraint _ _ c _ => if isForeignKey c.kind then .shareRowExclusive else .accessExclusive
       | .validateConstraint _ _ _ => .shareUpdateExclusive
@@ -906,6 +1115,10 @@ leanfran::lean! {
       | .dropSchema _ => true
       | .recreateEnum _ _ => true
       | .dropEnum _ _ => true
+      | .dropSequence _ _ => true
+      | .dropFunction _ _ _ _ => true
+      | .dropViews _ => true
+      | .dropTrigger _ _ _ => true
       | .dropTable _ _ => true
       | .dropColumn _ _ _ => true
       | .dropConstraint _ _ _ => true
@@ -932,9 +1145,19 @@ leanfran::lean! {
       | .addEnumValue _ _ _ => 3
       | .createIndex _ _ => 5
       | .addConstraint _ _ c _ => if isForeignKey c.kind then 6 else 4
+      | .dropTrigger _ _ _ => 0
+      | .dropViews _ => 0
+      | .dropFunction _ _ _ late => if late then 9 else 0
+      | .createSequence _ => 3
+      | .alterSequence _ => 3
+      | .createFunction f => if f.afterTables then 8 else 3
+      | .replaceFunction f => if f.afterTables then 8 else 3
       | .validateConstraint _ _ _ => 7
-      | .dropEnum _ _ => 8
-      | .dropSchema _ => 9
+      | .createView _ => 8
+      | .createTrigger _ => 8
+      | .dropSequence _ _ => 9
+      | .dropEnum _ _ => 9
+      | .dropSchema _ => 10
       | _ => 4
 
     theorem plan_lens {σ α β : Type} (run1 : σ → β → Except String σ) (key : α → List String)
@@ -1084,13 +1307,18 @@ leanfran::lean! {
       columns : ∀ t ∈ s.tables, Sorted columnKey t.columns
       constraints : ∀ t ∈ s.tables, Sorted constraintKey t.constraints
       indexes : Sorted indexKey s.indexes
+      sequences : Sorted sequenceKey s.sequences
+      functions : Sorted functionKey s.functions
+      views : Sorted viewKey s.views
+      triggers : Sorted triggerKey s.triggers
 
     theorem wf_of_wellFormed {s : Schema} (h : WellFormed s) : WF s := by
       unfold WellFormed wellFormed at h
       simp only [Bool.and_eq_true, List.all_eq_true, tableWellFormed] at h
-      obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩ := h
       exact ⟨sortedK_iff.mp h1, sortedK_iff.mp h2, h3, sortedK_iff.mp h4,
-        fun t ht => sortedK_iff.mp (h5 t ht).1, fun t ht => sortedK_iff.mp (h5 t ht).2, sortedK_iff.mp h6⟩
+        fun t ht => sortedK_iff.mp (h5 t ht).1, fun t ht => sortedK_iff.mp (h5 t ht).2, sortedK_iff.mp h6,
+        sortedK_iff.mp h7, sortedK_iff.mp h8, sortedK_iff.mp h9, sortedK_iff.mp h10⟩
 
     theorem filter_ext_lookup {α : Type} {key : α → List String} {l L : List α} (p : α → Bool) (hl : Sorted key l) (hL : Sorted key L)
         (h : ∀ k, lookup key k L = match lookup key k (l.filter p) with | some _ => none | none => lookup key k l) :
@@ -2042,6 +2270,346 @@ leanfran::lean! {
           setK_lookup_self hst hl]
       · rfl
 
+    theorem lens_drop {α : Type} (key : α → List String) (get : Schema → List α) (set : Schema → List α → Schema)
+        (hgs : ∀ s l, get (set s l) = l) (hss : ∀ s l l', set (set s l) l' = set s l') (hsg : ∀ s, set s (get s) = s)
+        (mk : α → MigrationOp)
+        (hrun : ∀ x s, lookup key (key x) (get s) = some x → applyOp s (mk x) = .ok (set s (setK key (key x) none (get s))))
+        (l : List α) (hl : Sorted key l) (s : Schema) (hs : Sorted key (get s))
+        (hin : ∀ x ∈ l, lookup key (key x) (get s) = some x) :
+        ∃ L, applyPlan s (l.map mk) = .ok (set s L) ∧ Sorted key L ∧
+          ∀ k, lookup key k L = match lookup key k l with | some _ => none | none => lookup key k (get s) := by
+      obtain ⟨L, hL, hLs, hLk⟩ := plan_lens applyOp key get set hgs hss hsg (fun x => [mk x]) some (fun _ => none)
+        (by intro _ _ e; cases e) l hl
+        (by intro x _ s' _ h; simp only [List.foldlM_cons, List.foldlM_nil, hrun x s' h]; rfl)
+        s hs hin
+      refine ⟨L, by rw [map_as_flatMap]; exact hL, hLs, fun k => ?_⟩
+      rw [hLk k]
+
+    /-- Objects of `B` that are not kept from `A` are created into a state that holds exactly the objects
+        of `A` kept for `B`; the result holds `B`. -/
+    theorem lens_kept_create {α : Type} (key : α → List String) (get : Schema → List α) (set : Schema → List α → Schema)
+        (hgs : ∀ s l, get (set s l) = l) (hss : ∀ s l l', set (set s l) l' = set s l') (hsg : ∀ s, set s (get s) = s)
+        (mk : α → MigrationOp)
+        (hrun : ∀ x s, lookup key (key x) (get s) = none → applyOp s (mk x) = .ok (set s (setK key (key x) (some x) (get s))))
+        (A B : List α) (hB : Sorted key B) (q : α → Bool) (kA kB : α → Bool)
+        (hkA : ∀ x, kA x = true ↔ lookup key (key x) A = some x ∧ q x = true)
+        (hkB : ∀ x, kB x = true ↔ lookup key (key x) B = some x ∧ q x = true)
+        (s : Schema) (hs : Sorted key (get s)) (hmid : ∀ k, lookup key k (get s) = (lookup key k A).filter kB) :
+        applyPlan s ((B.filter fun x => !kA x).map mk) = .ok (set s B) := by
+      obtain ⟨L, hL, hLs, hLk⟩ := plan_lens applyOp key get set hgs hss hsg (fun x => [mk x]) (fun _ => none) some
+        (by intro _ _ e; cases e; rfl) (B.filter fun x => !kA x) (sorted_filter _ hB)
+        (by intro x _ s' _ h; simp only [List.foldlM_cons, List.foldlM_nil, hrun x s' h]; rfl)
+        s hs (by
+          intro x hx
+          have hxB := lookup_sorted_mem hB (List.mem_filter.mp hx).1
+          have hnk : kA x = false := by simpa using (List.mem_filter.mp hx).2
+          rw [hmid]
+          cases ha : lookup key (key x) A with
+          | none => rfl
+          | some y =>
+            have hy : key y = key x := lookup_key ha
+            cases hky : kB y with
+            | false => simp [Option.filter, hky]
+            | true =>
+              obtain ⟨h1, h2⟩ := (hkB y).mp hky
+              rw [hy, hxB] at h1
+              have hxy : x = y := Option.some.inj h1
+              rw [← hxy] at ha h2
+              have := (hkA x).mpr ⟨ha, h2⟩
+              rw [hnk] at this; cases this)
+      have e : L = B := by
+        apply sorted_ext hLs hB
+        intro k
+        rw [hLk k, lookup_filter _ _ hB, hmid]
+        cases hb : lookup key k B with
+        | some x =>
+          have hx : key x = k := lookup_key hb
+          cases hka : kA x with
+          | false => simp [Option.filter, hka]
+          | true =>
+            obtain ⟨h1, h2⟩ := (hkA x).mp hka
+            have hkb : kB x = true := (hkB x).mpr ⟨by rw [hx, hb], h2⟩
+            rw [hx] at h1
+            simp [Option.filter, hka, h1, hkb]
+        | none =>
+          simp only [Option.filter]
+          cases ha : lookup key k A with
+          | none => rfl
+          | some y =>
+            have hy : key y = k := lookup_key ha
+            cases hky : kB y with
+            | false => simp [hky]
+            | true =>
+              have := ((hkB y).mp hky).1
+              rw [hy, hb] at this; cases this
+      rw [e] at hL; rw [map_as_flatMap]; exact hL
+
+    theorem phase_dropTriggers (a b : Schema) (ha : WF a) (s : Schema) (hs : s.triggers = a.triggers) :
+        ∃ L, applyPlan s (dropTriggerOps a b) = .ok { s with triggers := L } ∧ Sorted triggerKey L ∧
+          ∀ k, lookup triggerKey k L = (lookup triggerKey k a.triggers).filter (keptTrigger a b b.triggers) := by
+      obtain ⟨L, hL, hLs, hLk⟩ := lens_drop triggerKey Schema.triggers (fun s l => { s with triggers := l })
+        (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl) (fun t => .dropTrigger t.schema t.table t.name)
+        (by
+          intro x s' h
+          have : (lookup triggerKey [x.schema, x.table, x.name] s'.triggers).isSome = true := by
+            show (lookup triggerKey (triggerKey x) s'.triggers).isSome = true
+            rw [h]; rfl
+          simp only [applyOp, this]; rfl)
+        (a.triggers.filter fun t => !keptTrigger a b b.triggers t) (sorted_filter _ ha.triggers) s (hs ▸ ha.triggers)
+        (by intro x hx; rw [hs]; exact lookup_sorted_mem ha.triggers (List.mem_filter.mp hx).1)
+      refine ⟨L, hL, hLs, fun k => ?_⟩
+      rw [hLk k, hs, drop_lookup _ ha.triggers k]
+      simp
+
+    theorem phase_createTriggers (a b : Schema) (hb : WF b) (s : Schema) (hs : Sorted triggerKey s.triggers)
+        (hk : ∀ k, lookup triggerKey k s.triggers = (lookup triggerKey k a.triggers).filter (keptTrigger a b b.triggers)) :
+        applyPlan s (createTriggerOps a b) = .ok { s with triggers := b.triggers } :=
+      lens_kept_create triggerKey Schema.triggers (fun s l => { s with triggers := l })
+        (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl) MigrationOp.createTrigger
+        (by intro x s' h; simp only [applyOp, h]; rfl)
+        a.triggers b.triggers hb.triggers (fun t => !(tableTouched a b [t.schema, t.table] || triggerFunctionDropped a b t))
+        (keptTrigger a b a.triggers) (keptTrigger a b b.triggers)
+        (by intro x; simp [keptTrigger]) (by intro x; simp [keptTrigger]) s hs hk
+
+    theorem with_views_self {s : Schema} {l : List ViewDef} (h : s.views = l) : { s with views := l } = s := by
+      cases s; cases h; rfl
+
+    theorem phase_dropViews (a b : Schema) (ha : WF a) (s : Schema) (hs : s.views = a.views) :
+        ∃ L, applyPlan s (dropViewOps a b) = .ok { s with views := L } ∧ Sorted viewKey L ∧
+          ∀ k, lookup viewKey k L = (lookup viewKey k a.views).filter (keptView a b b.views) := by
+      unfold dropViewOps
+      cases hd : viewsDisturbed a b with
+      | true =>
+        refine ⟨[], ?_, List.Pairwise.nil, fun k => ?_⟩
+        · cases he : a.views.isEmpty with
+          | true =>
+            have e : a.views = [] := List.isEmpty_iff.mp he
+            show Except.ok s = _
+            rw [with_views_self (hs.trans e)]
+          | false =>
+            have hb : (s.views == a.views) = true := by rw [hs]; exact beq_self_eq_true _
+            show (applyOp s (.dropViews a.views)).bind (fun s => applyPlan s []) = _
+            simp only [applyOp, hb, ite_true]; rfl
+        · (cases lookup viewKey k a.views <;> simp [Option.filter, keptView, hd]) <;> rfl
+      | false =>
+        refine ⟨a.views, ?_, ha.views, fun k => ?_⟩
+        · show Except.ok s = _
+          rw [with_views_self hs]
+        · cases ho : lookup viewKey k a.views with
+          | none => rfl
+          | some x =>
+            have hx : x ∈ a.views := lookup_mem ho
+            have h1 : lookup viewKey (viewKey x) b.views = some x := by
+              unfold viewsDisturbed at hd
+              simp only [Bool.or_eq_false_iff, List.any_eq_false] at hd
+              simpa using hd.1.1.1.1 x hx
+            simp [Option.filter, keptView, h1, hd]
+
+    theorem phase_createViews (a b : Schema) (hb : WF b) (s : Schema) (hs : Sorted viewKey s.views)
+        (hk : ∀ k, lookup viewKey k s.views = (lookup viewKey k a.views).filter (keptView a b b.views)) :
+        applyPlan s (createViewOps a b) = .ok { s with views := b.views } :=
+      lens_kept_create viewKey Schema.views (fun s l => { s with views := l })
+        (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl) MigrationOp.createView
+        (by intro x s' h; simp only [applyOp, h]; rfl)
+        a.views b.views hb.views (fun _ => !viewsDisturbed a b)
+        (keptView a b a.views) (keptView a b b.views)
+        (by intro x; simp [keptView]) (by intro x; simp [keptView]) s hs hk
+
+    theorem phase_sequences (a b : Schema) (ha : WF a) (hb : WF b) (s : Schema) (hs : s.sequences = a.sequences) :
+        ∃ L, applyPlan s (createSequenceOps a b) = .ok { s with sequences := L } ∧ Sorted sequenceKey L ∧
+          ∀ k, lookup sequenceKey k L = match lookup sequenceKey k b.sequences with
+            | some q => some q
+            | none => lookup sequenceKey k a.sequences := by
+      obtain ⟨L, hL, hLs, hLk⟩ := plan_lens applyOp sequenceKey Schema.sequences (fun s l => { s with sequences := l })
+        (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
+        (fun q => match lookup sequenceKey (sequenceKey q) a.sequences with
+          | some p => if p == q then [] else [.alterSequence q]
+          | none => [.createSequence q])
+        (fun q => lookup sequenceKey (sequenceKey q) a.sequences) some (by intro _ _ e; cases e; rfl)
+        b.sequences hb.sequences
+        (by
+          intro q _ s' hs' hl'
+          cases hp : lookup sequenceKey (sequenceKey q) a.sequences with
+          | none =>
+            rw [hp] at hl'
+            simp only [List.foldlM_cons, List.foldlM_nil, applyOp, hl']; rfl
+          | some p =>
+            rw [hp] at hl'
+            by_cases e : p = q
+            · subst e
+              simp only [beq_self_eq_true, ite_true, List.foldlM_nil]
+              rw [setK_lookup_self hs' hl']; rfl
+            · have hne : (p == q) = false := by simpa using e
+              simp only [hne, Bool.false_eq_true, ite_false, List.foldlM_cons, List.foldlM_nil, applyOp, hl']; rfl)
+        s (hs ▸ ha.sequences) (by intro q _; rw [hs])
+      refine ⟨L, hL, hLs, fun k => ?_⟩
+      rw [hLk k, hs]
+      cases lookup sequenceKey k b.sequences <;> rfl
+
+    theorem phase_dropSequences (a b : Schema) (ha : WF a) (hb : WF b) (s : Schema) (hs : Sorted sequenceKey s.sequences)
+        (hk : ∀ k, lookup sequenceKey k s.sequences = match lookup sequenceKey k b.sequences with
+            | some q => some q
+            | none => lookup sequenceKey k a.sequences) :
+        applyPlan s (dropSequenceOps a b) = .ok { s with sequences := b.sequences } := by
+      obtain ⟨L, hL, hLs, hLk⟩ := lens_drop sequenceKey Schema.sequences (fun s l => { s with sequences := l })
+        (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl) (fun q => .dropSequence q.schema q.name)
+        (by
+          intro x s' h
+          have : (lookup sequenceKey [x.schema, x.name] s'.sequences).isSome = true := by
+            show (lookup sequenceKey (sequenceKey x) s'.sequences).isSome = true
+            rw [h]; rfl
+          simp only [applyOp, this]; rfl)
+        (a.sequences.filter fun q => (lookup sequenceKey (sequenceKey q) b.sequences).isNone)
+        (sorted_filter _ ha.sequences) s hs
+        (by
+          intro x hx
+          have hn : lookup sequenceKey (sequenceKey x) b.sequences = none := by simpa using (List.mem_filter.mp hx).2
+          rw [hk, hn]; exact lookup_sorted_mem ha.sequences (List.mem_filter.mp hx).1)
+      have e : L = b.sequences := by
+        apply sorted_ext hLs hb.sequences
+        intro k
+        rw [hLk k, lookup_filter _ _ ha.sequences, hk]
+        cases hbk : lookup sequenceKey k b.sequences with
+        | some q =>
+          cases hak : lookup sequenceKey k a.sequences with
+          | none => rfl
+          | some p =>
+            have hp : sequenceKey p = k := lookup_key hak
+            simp [Option.filter, hp, hbk]
+        | none =>
+          cases hak : lookup sequenceKey k a.sequences with
+          | none => rfl
+          | some p =>
+            have hp : sequenceKey p = k := lookup_key hak
+            simp [Option.filter, hp, hbk]
+      rw [← e]; exact hL
+
+    /-- The function of `a` left at the key of `f` once the functions with a changed signature are dropped. -/
+    def fnMid (a : Schema) (f : FunctionDef) : Option FunctionDef :=
+      match lookup functionKey (functionKey f) a.functions with
+      | some g => if g.signature == f.signature then some g else none
+      | none => none
+
+    theorem phase_dropFunctions (a b : Schema) (ha : WF a) (s : Schema) (hs : s.functions = a.functions) :
+        ∃ L, applyPlan s (dropFunctionOps a b) = .ok { s with functions := L } ∧ Sorted functionKey L ∧
+          ∀ k, lookup functionKey k L = (lookup functionKey k a.functions).filter fun f =>
+            !(functionDropped b f && ((lookup functionKey (functionKey f) b.functions).isSome || f.afterTables)) := by
+      obtain ⟨L, hL, hLs, hLk⟩ := lens_drop functionKey Schema.functions (fun s l => { s with functions := l })
+        (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl) (fun f => .dropFunction f.schema f.name f.args false)
+        (by
+          intro x s' h
+          have : (lookup functionKey [x.schema, x.name, x.args] s'.functions).isSome = true := by
+            show (lookup functionKey (functionKey x) s'.functions).isSome = true
+            rw [h]; rfl
+          simp only [applyOp, this]; rfl)
+        (a.functions.filter fun f =>
+          functionDropped b f && ((lookup functionKey (functionKey f) b.functions).isSome || f.afterTables))
+        (sorted_filter _ ha.functions) s (hs ▸ ha.functions)
+        (by intro x hx; rw [hs]; exact lookup_sorted_mem ha.functions (List.mem_filter.mp hx).1)
+      refine ⟨L, hL, hLs, fun k => ?_⟩
+      rw [hLk k, hs, drop_lookup _ ha.functions k]
+
+    theorem phase_functions (a b : Schema) (hb : WF b) (p : FunctionDef → Bool) (s : Schema)
+        (hs : Sorted functionKey s.functions)
+        (hin : ∀ f ∈ b.functions.filter p, lookup functionKey (functionKey f) s.functions = fnMid a f) :
+        ∃ L, applyPlan s ((b.functions.filter p).flatMap (functionOps a)) = .ok { s with functions := L } ∧
+          Sorted functionKey L ∧
+          ∀ k, lookup functionKey k L = match lookup functionKey k (b.functions.filter p) with
+            | some f => some f
+            | none => lookup functionKey k s.functions := by
+      obtain ⟨L, hL, hLs, hLk⟩ := plan_lens applyOp functionKey Schema.functions (fun s l => { s with functions := l })
+        (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
+        (functionOps a) (fnMid a) some (by intro _ _ e; cases e; rfl)
+        (b.functions.filter p) (sorted_filter _ hb.functions)
+        (by
+          intro f _ s' hs' hl'
+          unfold functionOps
+          unfold fnMid at hl'
+          cases hg : lookup functionKey (functionKey f) a.functions with
+          | none =>
+            rw [hg] at hl'
+            simp only [List.foldlM_cons, List.foldlM_nil, applyOp, hl']; rfl
+          | some g =>
+            rw [hg] at hl'
+            by_cases e : g = f
+            · subst e
+              simp only [beq_self_eq_true, ite_true, List.foldlM_nil] at hl' ⊢
+              rw [setK_lookup_self hs' hl']; rfl
+            · have hne : (g == f) = false := by simpa using e
+              by_cases hsig : g.signature = f.signature
+              · have hsb : (g.signature == f.signature) = true := by simpa using hsig
+                simp only [hsb, ite_true] at hl'
+                simp only [hne, hsb, Bool.false_eq_true, ite_false, ite_true, List.foldlM_cons, List.foldlM_nil, applyOp, hl']
+                rfl
+              · have hsb : (g.signature == f.signature) = false := by simpa using hsig
+                simp only [hsb, Bool.false_eq_true, ite_false] at hl'
+                simp only [hne, hsb, Bool.false_eq_true, ite_false, List.foldlM_cons, List.foldlM_nil, applyOp, hl']
+                rfl)
+        s hs hin
+      refine ⟨L, hL, hLs, fun k => ?_⟩
+      rw [hLk k]
+      cases lookup functionKey k (b.functions.filter p) <;> rfl
+
+    theorem fnMid_eq (a b : Schema) (hb : WF b) (f : FunctionDef) (hf : f ∈ b.functions) :
+        (lookup functionKey (functionKey f) a.functions).filter (fun g =>
+          !(functionDropped b g && ((lookup functionKey (functionKey g) b.functions).isSome || g.afterTables))) = fnMid a f := by
+      have hbf := lookup_sorted_mem hb.functions hf
+      unfold fnMid
+      cases hg : lookup functionKey (functionKey f) a.functions with
+      | none => rfl
+      | some g =>
+        have hk : functionKey g = functionKey f := lookup_key hg
+        by_cases e : g.signature = f.signature
+        · simp [Option.filter, functionDropped, hk, hbf, e]
+        · have e' : f.signature ≠ g.signature := Ne.symm e
+          simp [Option.filter, functionDropped, hk, hbf, e, e']
+
+    theorem phase_dropRemovedFunctions (a b : Schema) (ha : WF a) (hb : WF b) (s : Schema)
+        (hs : Sorted functionKey s.functions)
+        (hk : ∀ k, lookup functionKey k s.functions =
+          match lookup functionKey k (b.functions.filter fun f => f.afterTables) with
+          | some f => some f
+          | none => match lookup functionKey k (b.functions.filter fun f => !f.afterTables) with
+            | some f => some f
+            | none => (lookup functionKey k a.functions).filter fun f =>
+                !(functionDropped b f && ((lookup functionKey (functionKey f) b.functions).isSome || f.afterTables))) :
+        applyPlan s (dropRemovedFunctionOps a b) = .ok { s with functions := b.functions } := by
+      obtain ⟨L, hL, hLs, hLk⟩ := lens_drop functionKey Schema.functions (fun s l => { s with functions := l })
+        (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl) (fun f => .dropFunction f.schema f.name f.args true)
+        (by
+          intro x s' h
+          have : (lookup functionKey [x.schema, x.name, x.args] s'.functions).isSome = true := by
+            show (lookup functionKey (functionKey x) s'.functions).isSome = true
+            rw [h]; rfl
+          simp only [applyOp, this]; rfl)
+        (a.functions.filter fun f => (lookup functionKey (functionKey f) b.functions).isNone && !f.afterTables)
+        (sorted_filter _ ha.functions) s hs
+        (by
+          intro x hx
+          have hxa := (List.mem_filter.mp hx).1
+          have hp := (List.mem_filter.mp hx).2
+          simp only [Bool.and_eq_true, Option.isNone_iff_eq_none, Bool.not_eq_true'] at hp
+          rw [hk, lookup_filter _ _ hb.functions, lookup_filter _ _ hb.functions, hp.1, lookup_sorted_mem ha.functions hxa]
+          simp [Option.filter, functionDropped, hp.1, hp.2])
+      have e : L = b.functions := by
+        apply sorted_ext hLs hb.functions
+        intro k
+        rw [hLk k, lookup_filter _ _ ha.functions, hk, lookup_filter _ _ hb.functions, lookup_filter _ _ hb.functions]
+        cases hbk : lookup functionKey k b.functions with
+        | some f =>
+          cases hak : lookup functionKey k a.functions with
+          | none => cases hft : f.afterTables <;> simp [Option.filter, hft]
+          | some g =>
+            have hg : functionKey g = k := lookup_key hak
+            cases hft : f.afterTables <;> simp [Option.filter, hft, hg, hbk]
+        | none =>
+          cases hak : lookup functionKey k a.functions with
+          | none => rfl
+          | some g =>
+            have hg : functionKey g = k := lookup_key hak
+            cases hgt : g.afterTables <;> simp [Option.filter, hgt, hg, hbk, functionDropped]
+      rw [e] at hL; exact hL
+
     theorem applyPlan_append_ok {s s' : Schema} {xs : List MigrationOp} (h : applyPlan s xs = .ok s') (ys : List MigrationOp) :
         applyPlan s (xs ++ ys) = applyPlan s' ys := by
       rw [applyPlan_append, h]; rfl
@@ -2050,41 +2618,86 @@ leanfran::lean! {
         applyPlan a (diffSchema a b online) = .ok b := by
       let p2 : EnumDef → Bool := fun e => (lookup enumKey (enumKey e) b.enums).isNone
       obtain ⟨T0, h0, hT0s, hT0k⟩ := phase0 a b ha
-      obtain ⟨I1, h1, hI1s, hI1k⟩ := phase1 a b ha online ⟨a.schemas, a.enums, T0, a.indexes⟩ rfl
-      obtain ⟨T2, h2, hT2s, hT2k⟩ := phase2 a b ha ⟨a.schemas, a.enums, T0, I1⟩ hT0s hT0k
-      obtain ⟨E3, h3, hE3s, hE3k⟩ := phase_recreate a b ha hb ⟨a.schemas, a.enums, T2, I1⟩ rfl
-      obtain ⟨S4, h4, hS4s, hS4k⟩ := phase4 a b ha hb ⟨a.schemas, E3, T2, I1⟩ rfl
-      obtain ⟨E5, h5, hE5s, hE5k⟩ := phase5 a b hb ⟨S4, E3, T2, I1⟩ hE3s (by
+      obtain ⟨R1, hr1, hR1s, hR1k⟩ := phase_dropTriggers a b ha
+        ⟨a.schemas, a.enums, a.sequences, T0, a.indexes, a.functions, a.views, a.triggers⟩ rfl
+      obtain ⟨V1, hw1, hV1s, hV1k⟩ := phase_dropViews a b ha
+        ⟨a.schemas, a.enums, a.sequences, T0, a.indexes, a.functions, a.views, R1⟩ rfl
+      obtain ⟨F1, hf1, hF1s, hF1k⟩ := phase_dropFunctions a b ha
+        ⟨a.schemas, a.enums, a.sequences, T0, a.indexes, a.functions, V1, R1⟩ rfl
+      obtain ⟨I1, h1, hI1s, hI1k⟩ := phase1 a b ha online
+        ⟨a.schemas, a.enums, a.sequences, T0, a.indexes, F1, V1, R1⟩ rfl
+      obtain ⟨T2, h2, hT2s, hT2k⟩ := phase2 a b ha ⟨a.schemas, a.enums, a.sequences, T0, I1, F1, V1, R1⟩ hT0s hT0k
+      obtain ⟨E3, h3, hE3s, hE3k⟩ := phase_recreate a b ha hb ⟨a.schemas, a.enums, a.sequences, T2, I1, F1, V1, R1⟩ rfl
+      obtain ⟨S4, h4, hS4s, hS4k⟩ := phase4 a b ha hb ⟨a.schemas, E3, a.sequences, T2, I1, F1, V1, R1⟩ rfl
+      obtain ⟨E5, h5, hE5s, hE5k⟩ := phase5 a b hb ⟨S4, E3, a.sequences, T2, I1, F1, V1, R1⟩ hE3s (by
         intro e he
         show lookup enumKey (enumKey e) E3 = _
         rw [hE3k, lookup_sorted_mem hb.enums he])
-      obtain ⟨T6, h6, hT6s, hT6k⟩ := phase6 a b ha hb online ⟨S4, E5, T2, I1⟩ hT2s hT2k
-      obtain ⟨I8, h8, hI8s, hI8k⟩ := phase8 a b hb online ⟨S4, E5, T6, I1⟩ hI1s hI1k
-      obtain ⟨T7, h7, hT7s, hT7k⟩ := phase7 a b hb online ⟨S4, E5, T6, I8⟩ hT6s hT6k
+      obtain ⟨Q5, hq5, hQ5s, hQ5k⟩ := phase_sequences a b ha hb ⟨S4, E5, a.sequences, T2, I1, F1, V1, R1⟩ rfl
+      obtain ⟨F5, hf5, hF5s, hF5k⟩ := phase_functions a b hb (fun f => !f.afterTables)
+        ⟨S4, E5, Q5, T2, I1, F1, V1, R1⟩ hF1s (by
+          intro f hf
+          show lookup functionKey (functionKey f) F1 = _
+          rw [hF1k]; exact fnMid_eq a b hb f (List.mem_filter.mp hf).1)
+      obtain ⟨T6, h6, hT6s, hT6k⟩ := phase6 a b ha hb online ⟨S4, E5, Q5, T2, I1, F5, V1, R1⟩ hT2s hT2k
+      obtain ⟨I8, h8, hI8s, hI8k⟩ := phase8 a b hb online ⟨S4, E5, Q5, T6, I1, F5, V1, R1⟩ hI1s hI1k
+      obtain ⟨T7, h7, hT7s, hT7k⟩ := phase7 a b hb online ⟨S4, E5, Q5, T6, I8, F5, V1, R1⟩ hT6s hT6k
       have eT : T7 = b.tables := sorted_ext hT7s hb.tables hT7k
-      have hv := phase_validate a b hb online ⟨S4, E5, T7, I8⟩ eT
-      obtain ⟨E9, h9, hE9s, hE9k⟩ := phase3 a ha p2 ⟨S4, E5, T7, I8⟩ hE5s (by
+      have hv := phase_validate a b hb online ⟨S4, E5, Q5, T7, I8, F5, V1, R1⟩ eT
+      obtain ⟨F8, hf8, hF8s, hF8k⟩ := phase_functions a b hb (fun f => f.afterTables)
+        ⟨S4, E5, Q5, T7, I8, F5, V1, R1⟩ hF5s (by
+          intro f hf
+          have hft : f.afterTables = true := (List.mem_filter.mp hf).2
+          show lookup functionKey (functionKey f) F5 = _
+          rw [hF5k, lookup_filter _ _ hb.functions, lookup_sorted_mem hb.functions (List.mem_filter.mp hf).1]
+          simp only [Option.filter, hft, Bool.not_true, Bool.false_eq_true, ite_false]
+          show lookup functionKey (functionKey f) F1 = _
+          rw [hF1k]; exact fnMid_eq a b hb f (List.mem_filter.mp hf).1)
+      have hw8 := phase_createViews a b hb ⟨S4, E5, Q5, T7, I8, F8, V1, R1⟩ hV1s hV1k
+      have hr8 := phase_createTriggers a b hb ⟨S4, E5, Q5, T7, I8, F8, b.views, R1⟩ hR1s hR1k
+      have hf9 := phase_dropRemovedFunctions a b ha hb ⟨S4, E5, Q5, T7, I8, F8, b.views, b.triggers⟩ hF8s (by
+        intro k
+        show lookup functionKey k F8 = _
+        have h5k := hF5k k
+        have h1k := hF1k k
+        simp only at h5k
+        rw [hF8k]
+        simp only
+        rw [h5k, h1k])
+      have hq9 := phase_dropSequences a b ha hb ⟨S4, E5, Q5, T7, I8, b.functions, b.views, b.triggers⟩ hQ5s hQ5k
+      obtain ⟨E9, h9, hE9s, hE9k⟩ := phase3 a ha p2 ⟨S4, E5, b.sequences, T7, I8, b.functions, b.views, b.triggers⟩ hE5s (by
         intro e he hp
         have hbn : lookup enumKey (enumKey e) b.enums = none := by simpa [p2] using hp
         show lookup enumKey (enumKey e) E5 = _
         rw [hE5k, hbn]
         show lookup enumKey (enumKey e) E3 = _
         rw [hE3k, hbn, lookup_sorted_mem ha.enums he])
-      obtain ⟨S10, h10, hS10s, hS10k⟩ := phase9 a b ha hb ⟨S4, E9, T7, I8⟩ hS4s hS4k
-      have c0 : applyPlan a (dropForeignKeyOps a b) = .ok ⟨a.schemas, a.enums, T0, a.indexes⟩ := h0
-      have c1 := (applyPlan_append_ok c0 (dropIndexOps a b online)).trans h1
-      have c2 := (applyPlan_append_ok c1 (dropTableOps a b)).trans h2
-      have c3 := (applyPlan_append_ok c2 (recreateEnumOps a b)).trans h3
-      have c4 := (applyPlan_append_ok c3 (createSchemaOps a b)).trans h4
-      have c5 := (applyPlan_append_ok c4 (createEnumOps a b)).trans h5
-      have c6 := (applyPlan_append_ok c5 (createTableOps a b online)).trans h6
-      have c8 := (applyPlan_append_ok c6 (createIndexOps a b online)).trans h8
-      have c7 := (applyPlan_append_ok c8 (addForeignKeyOps a b online)).trans h7
-      have cv := (applyPlan_append_ok c7 (validateOps a b online)).trans hv
-      have c9 := (applyPlan_append_ok cv (dropRemovedEnumOps a b)).trans h9
-      have c10 := (applyPlan_append_ok c9 (dropSchemaOps a b)).trans h10
+      obtain ⟨S10, h10, hS10s, hS10k⟩ := phase9 a b ha hb ⟨S4, E9, b.sequences, T7, I8, b.functions, b.views, b.triggers⟩ hS4s hS4k
+      have c0 : applyPlan a (dropForeignKeyOps a b) =
+          .ok ⟨a.schemas, a.enums, a.sequences, T0, a.indexes, a.functions, a.views, a.triggers⟩ := h0
+      have c1 := (applyPlan_append_ok c0 (dropTriggerOps a b)).trans hr1
+      have c2 := (applyPlan_append_ok c1 (dropViewOps a b)).trans hw1
+      have c3 := (applyPlan_append_ok c2 (dropFunctionOps a b)).trans hf1
+      have c4 := (applyPlan_append_ok c3 (dropIndexOps a b online)).trans h1
+      have c5 := (applyPlan_append_ok c4 (dropTableOps a b)).trans h2
+      have c6 := (applyPlan_append_ok c5 (recreateEnumOps a b)).trans h3
+      have c7 := (applyPlan_append_ok c6 (createSchemaOps a b)).trans h4
+      have c8 := (applyPlan_append_ok c7 (createEnumOps a b)).trans h5
+      have c9 := (applyPlan_append_ok c8 (createSequenceOps a b)).trans hq5
+      have c10 := (applyPlan_append_ok c9 (createEarlyFunctionOps a b)).trans hf5
+      have c11 := (applyPlan_append_ok c10 (createTableOps a b online)).trans h6
+      have c12 := (applyPlan_append_ok c11 (createIndexOps a b online)).trans h8
+      have c13 := (applyPlan_append_ok c12 (addForeignKeyOps a b online)).trans h7
+      have c14 := (applyPlan_append_ok c13 (validateOps a b online)).trans hv
+      have c15 := (applyPlan_append_ok c14 (createLateFunctionOps a b)).trans hf8
+      have c16 := (applyPlan_append_ok c15 (createViewOps a b)).trans hw8
+      have c17 := (applyPlan_append_ok c16 (createTriggerOps a b)).trans hr8
+      have c18 := (applyPlan_append_ok c17 (dropRemovedFunctionOps a b)).trans hf9
+      have c19 := (applyPlan_append_ok c18 (dropSequenceOps a b)).trans hq9
+      have c20 := (applyPlan_append_ok c19 (dropRemovedEnumOps a b)).trans h9
+      have c21 := (applyPlan_append_ok c20 (dropSchemaOps a b)).trans h10
       unfold diffSchema
-      rw [c10]
+      rw [c21]
       have eS : S10 = b.schemas := sorted_ext hS10s hb.schemas hS10k
       have eI : I8 = b.indexes := sorted_ext hI8s hb.indexes hI8k
       have eE : E9 = b.enums := by
@@ -2175,6 +2788,39 @@ leanfran::lean! {
         (hc : c ∈ t.constraints) : keptConstraint s s (some t) c = true := by
       simp [keptConstraint, show [c.name] = constraintKey c from rfl, lookup_sorted_mem hs hc, rebuild_self hws]
 
+    theorem tableTouched_self {s : Schema} (hs : WF s) (k : List String) : tableTouched s s k = false := by
+      unfold tableTouched
+      cases h : lookup tableKey k s.tables with
+      | none => rfl
+      | some t =>
+        simp only [retyped_self hs, Bool.or_false, List.any_eq_false]
+        intro c hc
+        rw [show [c.name] = columnKey c from rfl, lookup_sorted_mem (hs.columns t (lookup_mem h)) hc]
+        simp
+
+    theorem functionDropped_self {s : Schema} (hs : WF s) {f : FunctionDef} (hf : f ∈ s.functions) :
+        functionDropped s f = false := by
+      simp [functionDropped, lookup_sorted_mem hs.functions hf]
+
+    theorem triggerFunctionDropped_self {s : Schema} (hs : WF s) (t : TriggerDef) : triggerFunctionDropped s s t = false := by
+      unfold triggerFunctionDropped
+      cases h : lookup functionKey t.function s.functions with
+      | none => rfl
+      | some f => exact functionDropped_self hs (lookup_mem h)
+
+    theorem enumKept_self {s : Schema} (hs : WF s) {e : EnumDef} (he : e ∈ s.enums) : enumKept s e = true := by
+      simp [enumKept, lookup_sorted_mem hs.enums he]
+
+    theorem viewsDisturbed_self {s : Schema} (hs : WF s) : viewsDisturbed s s = false := by
+      unfold viewsDisturbed
+      simp only [Bool.or_eq_false_iff, List.any_eq_false]
+      refine ⟨⟨⟨⟨fun v hv => ?_, fun t _ => ?_⟩, fun e he => ?_⟩, fun q hq => ?_⟩, fun f hf => ?_⟩
+      · simp [lookup_sorted_mem hs.views hv]
+      · simp [tableTouched_self hs]
+      · simp [enumKept_self hs he]
+      · simp [lookup_sorted_mem hs.sequences hq]
+      · simp [functionDropped_self hs hf]
+
     theorem diffSchema_self_empty_of_wf (s : Schema) (online : Bool) (hs : WF s) : diffSchema s s online = [] := by
       have hT : ∀ t ∈ s.tables, lookup tableKey (tableKey t) s.tables = some t := fun t ht => lookup_sorted_mem hs.tables ht
       have hcol : ∀ t ∈ s.tables, ∀ c ∈ t.columns, hasColumn t c = true := by
@@ -2234,7 +2880,41 @@ leanfran::lean! {
       have e12 : dropSchemaOps s s = [] := by
         simp only [dropSchemaOps, List.map_eq_nil_iff, List.filter_eq_nil_iff]
         intro n hn; simp [show [n] = nameKey n from rfl, lookup_sorted_mem hs.schemas hn]
-      simp only [diffSchema, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, List.append_nil]
+      have eR : dropTriggerOps s s = [] := by
+        simp only [dropTriggerOps, List.map_eq_nil_iff, List.filter_eq_nil_iff]
+        intro t ht
+        simp [keptTrigger, lookup_sorted_mem hs.triggers ht, tableTouched_self hs, triggerFunctionDropped_self hs]
+      have eV : dropViewOps s s = [] := by simp [dropViewOps, viewsDisturbed_self hs]
+      have eF : dropFunctionOps s s = [] := by
+        simp only [dropFunctionOps, List.map_eq_nil_iff, List.filter_eq_nil_iff]
+        intro f hf; simp [functionDropped_self hs hf]
+      have eQ : createSequenceOps s s = [] := by
+        simp only [createSequenceOps, List.flatMap_eq_nil_iff]
+        intro q hq; simp [lookup_sorted_mem hs.sequences hq]
+      have fOps : ∀ f ∈ s.functions, functionOps s f = [] := by
+        intro f hf; simp [functionOps, lookup_sorted_mem hs.functions hf]
+      have eFe : createEarlyFunctionOps s s = [] := by
+        simp only [createEarlyFunctionOps, List.flatMap_eq_nil_iff]
+        intro f hf; exact fOps f (List.mem_filter.mp hf).1
+      have eFl : createLateFunctionOps s s = [] := by
+        simp only [createLateFunctionOps, List.flatMap_eq_nil_iff]
+        intro f hf; exact fOps f (List.mem_filter.mp hf).1
+      have eVc : createViewOps s s = [] := by
+        simp only [createViewOps, List.map_eq_nil_iff, List.filter_eq_nil_iff]
+        intro v hv; simp [keptView, lookup_sorted_mem hs.views hv, viewsDisturbed_self hs]
+      have eRc : createTriggerOps s s = [] := by
+        simp only [createTriggerOps, List.map_eq_nil_iff, List.filter_eq_nil_iff]
+        intro t ht
+        simp [keptTrigger, lookup_sorted_mem hs.triggers ht, tableTouched_self hs, triggerFunctionDropped_self hs]
+      have eFd : dropRemovedFunctionOps s s = [] := by
+        simp only [dropRemovedFunctionOps, List.map_eq_nil_iff, List.filter_eq_nil_iff]
+        intro f hf; simp [lookup_sorted_mem hs.functions hf]
+      have eQd : dropSequenceOps s s = [] := by
+        simp only [dropSequenceOps, List.map_eq_nil_iff, List.filter_eq_nil_iff]
+        intro q hq; simp [lookup_sorted_mem hs.sequences hq]
+      unfold diffSchema
+      rw [e1, eR, eV, eF, e2, e3, e4, e5, e6, eQ, eFe, e7, e8, e9, e10, eFl, eVc, eRc, eFd, eQd, e11, e12]
+      rfl
 
     theorem diffSchema_self_empty (s : Schema) (online : Bool) (hs : WellFormed s) : diffSchema s s online = [] :=
       diffSchema_self_empty_of_wf s online (wf_of_wellFormed hs)
@@ -2329,12 +3009,71 @@ leanfran::lean! {
       intro op hop; simp only [createIndexOps, List.mem_map] at hop
       obtain ⟨_, _, rfl⟩ := hop; rfl
 
-    theorem phase_dropRemovedEnumOps (a b : Schema) : ∀ op ∈ dropRemovedEnumOps a b, opPhase op = 8 := by
+    theorem phase_dropRemovedEnumOps (a b : Schema) : ∀ op ∈ dropRemovedEnumOps a b, opPhase op = 9 := by
       intro op hop; simp only [dropRemovedEnumOps, List.mem_map] at hop
       obtain ⟨_, _, rfl⟩ := hop; rfl
 
-    theorem phase_dropSchemaOps (a b : Schema) : ∀ op ∈ dropSchemaOps a b, opPhase op = 9 := by
+    theorem phase_dropSchemaOps (a b : Schema) : ∀ op ∈ dropSchemaOps a b, opPhase op = 10 := by
       intro op hop; simp only [dropSchemaOps, List.mem_map] at hop
+      obtain ⟨_, _, rfl⟩ := hop; rfl
+
+    theorem phase_dropTriggerOps (a b : Schema) : ∀ op ∈ dropTriggerOps a b, opPhase op = 0 := by
+      intro op hop; simp only [dropTriggerOps, List.mem_map] at hop
+      obtain ⟨_, _, rfl⟩ := hop; rfl
+
+    theorem phase_dropViewOps (a b : Schema) : ∀ op ∈ dropViewOps a b, opPhase op = 0 := by
+      intro op hop; unfold dropViewOps at hop
+      split at hop
+      · simp only [List.mem_singleton] at hop; subst hop; rfl
+      · simp at hop
+
+    theorem phase_dropFunctionOps (a b : Schema) : ∀ op ∈ dropFunctionOps a b, opPhase op = 0 := by
+      intro op hop; simp only [dropFunctionOps, List.mem_map] at hop
+      obtain ⟨_, _, rfl⟩ := hop; rfl
+
+    theorem phase_createSequenceOps (a b : Schema) : ∀ op ∈ createSequenceOps a b, opPhase op = 3 := by
+      intro op hop; simp only [createSequenceOps, List.mem_flatMap] at hop
+      obtain ⟨q, _, h⟩ := hop
+      split at h
+      · split at h
+        · simp at h
+        · simp only [List.mem_singleton] at h; subst h; rfl
+      · simp only [List.mem_singleton] at h; subst h; rfl
+
+    theorem phase_functionOps (a : Schema) (f : FunctionDef) :
+        ∀ op ∈ functionOps a f, opPhase op = if f.afterTables then 8 else 3 := by
+      intro op hop
+      unfold functionOps at hop
+      split at hop
+      · split at hop
+        · simp at hop
+        · split at hop <;> (simp only [List.mem_singleton] at hop; subst hop; rfl)
+      · simp only [List.mem_singleton] at hop; subst hop; rfl
+
+    theorem phase_createEarlyFunctionOps (a b : Schema) : ∀ op ∈ createEarlyFunctionOps a b, opPhase op = 3 := by
+      intro op hop; simp only [createEarlyFunctionOps, List.mem_flatMap, List.mem_filter] at hop
+      obtain ⟨f, ⟨_, hf⟩, h⟩ := hop
+      rw [phase_functionOps _ _ op h]; simp at hf; simp [hf]
+
+    theorem phase_createLateFunctionOps (a b : Schema) : ∀ op ∈ createLateFunctionOps a b, opPhase op = 8 := by
+      intro op hop; simp only [createLateFunctionOps, List.mem_flatMap, List.mem_filter] at hop
+      obtain ⟨f, ⟨_, hf⟩, h⟩ := hop
+      rw [phase_functionOps _ _ op h]; simp [hf]
+
+    theorem phase_createViewOps (a b : Schema) : ∀ op ∈ createViewOps a b, opPhase op = 8 := by
+      intro op hop; simp only [createViewOps, List.mem_map] at hop
+      obtain ⟨_, _, rfl⟩ := hop; rfl
+
+    theorem phase_createTriggerOps (a b : Schema) : ∀ op ∈ createTriggerOps a b, opPhase op = 8 := by
+      intro op hop; simp only [createTriggerOps, List.mem_map] at hop
+      obtain ⟨_, _, rfl⟩ := hop; rfl
+
+    theorem phase_dropRemovedFunctionOps (a b : Schema) : ∀ op ∈ dropRemovedFunctionOps a b, opPhase op = 9 := by
+      intro op hop; simp only [dropRemovedFunctionOps, List.mem_map] at hop
+      obtain ⟨_, _, rfl⟩ := hop; rfl
+
+    theorem phase_dropSequenceOps (a b : Schema) : ∀ op ∈ dropSequenceOps a b, opPhase op = 9 := by
+      intro op hop; simp only [dropSequenceOps, List.mem_map] at hop
       obtain ⟨_, _, rfl⟩ := hop; rfl
 
     /-- A list of phases that is ordered and bounded by `p`. -/
@@ -2358,14 +3097,30 @@ leanfran::lean! {
 
     theorem diffSchema_ordered (a b : Schema) (online : Bool) :
         ((diffSchema a b online).map opPhase).Pairwise (· ≤ ·) := by
-      simp only [diffSchema, List.map_append]
-      refine (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step
-        (ordered_step (ordered_step (ordered_step (ordered_step (ordered_start (phase_dropForeignKeyOps a b))
-        (Nat.le_refl 0) (phase_dropIndexOps a b online)) (Nat.le_refl 0) (phase_dropTableOps a b))
-        (by decide) (phase_recreateEnumOps a b)) (by decide) (phase_createSchemaOps a b)) (by decide) (phase_createEnumOps a b))
-        (by decide) (phase_createTableOps a b online)) (by decide) (phase_createIndexOps a b online))
-        (by decide) (phase_addForeignKeyOps a b online)) (by decide) (phase_validateOps a b online))
-        (by decide) (phase_dropRemovedEnumOps a b)) (by decide) (phase_dropSchemaOps a b)).1
+      unfold diffSchema
+      simp only [List.map_append]
+      exact (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_start (phase_dropForeignKeyOps a b))
+        (by decide) (phase_dropTriggerOps a b))
+        (by decide) (phase_dropViewOps a b))
+        (by decide) (phase_dropFunctionOps a b))
+        (by decide) (phase_dropIndexOps a b online))
+        (by decide) (phase_dropTableOps a b))
+        (by decide) (phase_recreateEnumOps a b))
+        (by decide) (phase_createSchemaOps a b))
+        (by decide) (phase_createEnumOps a b))
+        (by decide) (phase_createSequenceOps a b))
+        (by decide) (phase_createEarlyFunctionOps a b))
+        (by decide) (phase_createTableOps a b online))
+        (by decide) (phase_createIndexOps a b online))
+        (by decide) (phase_addForeignKeyOps a b online))
+        (by decide) (phase_validateOps a b online))
+        (by decide) (phase_createLateFunctionOps a b))
+        (by decide) (phase_createViewOps a b))
+        (by decide) (phase_createTriggerOps a b))
+        (by decide) (phase_dropRemovedFunctionOps a b))
+        (by decide) (phase_dropSequenceOps a b))
+        (by decide) (phase_dropRemovedEnumOps a b))
+        (by decide) (phase_dropSchemaOps a b)).1
 
     theorem planMigration_ops (a b : Schema) (online : Bool) :
         (planMigration a b online).map PlannedStep.op = diffSchema a b online := by
@@ -2457,8 +3212,9 @@ leanfran::lean! {
 
     theorem normalizeSchema_wellFormed (s : Schema) : WellFormed (normalizeSchema s) := by
       simp only [WellFormed, wellFormed, normalizeSchema, Bool.and_eq_true, List.all_eq_true, tableWellFormed]
-      refine ⟨⟨⟨⟨⟨sortedK_iff.mpr (sorted_normK _), sortedK_iff.mpr (sorted_normK _)⟩, ?_⟩,
-        sortedK_iff.mpr (sorted_normK _)⟩, ?_⟩, sortedK_iff.mpr (sorted_normK _)⟩
+      refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨sortedK_iff.mpr (sorted_normK _), sortedK_iff.mpr (sorted_normK _)⟩, ?_⟩,
+        sortedK_iff.mpr (sorted_normK _)⟩, ?_⟩, sortedK_iff.mpr (sorted_normK _)⟩, sortedK_iff.mpr (sorted_normK _)⟩,
+        sortedK_iff.mpr (sorted_normK _)⟩, sortedK_iff.mpr (sorted_normK _)⟩, sortedK_iff.mpr (sorted_normK _)⟩
       · intro e he
         obtain ⟨e', _, rfl⟩ := List.mem_map.mp (mem_normK he)
         exact (dedupFrom_spec _ _).1
@@ -2479,10 +3235,11 @@ leanfran::lean! {
         apply List.map_congr_left
         intro t ht
         simp only [normalizeTable, id, normK_sorted (hw.columns t ht), normK_sorted (hw.constraints t ht)]
-      obtain ⟨sc, en, tb, ix⟩ := s
+      obtain ⟨sc, en, sq, tb, ix, fn, vw, tr⟩ := s
       simp only at hE hT
       simp only [normalizeSchema, hE, hT, normK_sorted hw.schemas, normK_sorted hw.enums, normK_sorted hw.tables,
-        normK_sorted hw.indexes]
+        normK_sorted hw.indexes, normK_sorted hw.sequences, normK_sorted hw.functions, normK_sorted hw.views,
+        normK_sorted hw.triggers]
 
     theorem normalizeSchema_idem (s : Schema) : normalizeSchema (normalizeSchema s) = normalizeSchema s :=
       normalizeSchema_of_wellFormed _ (normalizeSchema_wellFormed s)
@@ -2557,13 +3314,16 @@ leanfran::lean! {
       exact decide_eq_true (maxLockLevel_upper steps st h)
 
     theorem isDestructiveOp_iff_drop_phase (op : MigrationOp) :
-        isDestructiveOp op = true ↔ (opPhase op ≤ 1 ∨ 8 ≤ opPhase op) := by
+        isDestructiveOp op = true ↔ (opPhase op ≤ 1 ∨ 9 ≤ opPhase op) := by
       cases op <;> simp [isDestructiveOp, opPhase]
-      rename_i c _
-      cases isForeignKey c.kind <;> simp
+      · rename_i c _
+        cases isForeignKey c.kind <;> simp
+      all_goals (rename_i x; first | cases x.afterTables <;> simp | cases x <;> simp)
 
     theorem diffSchema_drops_foreign_keys_first (a b : Schema) (online : Bool) :
         (diffSchema a b online).take (dropForeignKeyOps a b).length = dropForeignKeyOps a b := by
-      simp [diffSchema, List.append_assoc]
+      unfold diffSchema
+      simp only [List.append_assoc]
+      exact List.take_left
     "#
 }

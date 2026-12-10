@@ -96,17 +96,25 @@ fn ddl_errors_exit_254() {
         TO,
     ]);
     assert_eq!(syntax.code, 254);
-    let trigger = run(&[
+    let policy = run(&[
         "migration",
         "inspect-schema",
         "--source",
-        "CREATE TRIGGER t BEFORE INSERT ON users FOR EACH ROW EXECUTE FUNCTION f();",
+        "CREATE POLICY p ON users USING (true);",
     ]);
-    assert_eq!(trigger.code, 254);
+    assert_eq!(policy.code, 254);
+    assert!(policy.stderr.contains("CREATE POLICY"), "{}", policy.stderr);
+    let matview = run(&[
+        "migration",
+        "inspect-schema",
+        "--source",
+        "CREATE MATERIALIZED VIEW m AS SELECT 1;",
+    ]);
+    assert_eq!(matview.code, 254);
     assert!(
-        trigger.stderr.contains("CREATE TRIGGER"),
+        matview.stderr.contains("MATERIALIZED VIEW"),
         "{}",
-        trigger.stderr
+        matview.stderr
     );
     let dialect = run(&[
         "migration",
@@ -317,6 +325,55 @@ fn inspect_schema_outputs() {
         text.stdout
     );
     assert!(v.to_string().contains("users_pkey"), "{v}");
+}
+
+#[test]
+fn inspect_schema_lists_sequences_functions_views_and_triggers() {
+    let source = "CREATE SEQUENCE q; CREATE TABLE t (id int DEFAULT nextval('q')); \
+        CREATE FUNCTION tg() RETURNS trigger LANGUAGE plpgsql AS 'begin return new; end'; \
+        CREATE VIEW v AS SELECT id FROM t; \
+        CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW EXECUTE FUNCTION tg();";
+    let out = run(&["migration", "inspect-schema", "--source", source]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    let v = json(&out.stdout);
+    assert_eq!(v["Sequences"][0]["Name"], "q");
+    assert_eq!(v["Functions"][0]["Name"], "tg");
+    assert_eq!(v["Views"][0]["Name"], "v");
+    assert_eq!(v["Triggers"][0]["Name"], "trg");
+    let text = run(&[
+        "migration",
+        "inspect-schema",
+        "--source",
+        source,
+        "--output",
+        "text",
+    ]);
+    let order: Vec<usize> = [
+        "CREATE SEQUENCE",
+        "CREATE OR REPLACE FUNCTION public.tg",
+        "CREATE TABLE",
+        "CREATE VIEW",
+        "CREATE TRIGGER",
+    ]
+    .iter()
+    .map(|k| {
+        text.stdout
+            .find(k)
+            .unwrap_or_else(|| panic!("{k}: {}", text.stdout))
+    })
+    .collect();
+    assert!(order.windows(2).all(|w| w[0] < w[1]), "{}", text.stdout);
+    let table = run(&[
+        "migration",
+        "inspect-schema",
+        "--source",
+        source,
+        "--output",
+        "table",
+    ]);
+    for kind in ["Sequence", "Function", "View", "Trigger"] {
+        assert!(table.stdout.contains(kind), "{}", table.stdout);
+    }
 }
 
 #[test]

@@ -52,14 +52,29 @@ def genIndex : Gen IndexDef := do
   pure ⟨← genSchemaName, ← genTableName, ← genOf ["i", "j"], ← genBool, ← genOf ["btree", "hash"],
     ← genList 2 (genOf ["c", "(lower(d))"]), ← genOption (genOf ["c > 0"])⟩
 
+def genSequence : Gen SequenceDef := do
+  pure ⟨← genSchemaName, ← genOf ["q", "r"], ← genOf ["CACHE 1", "CACHE 2"]⟩
+
+def genFunction : Gen FunctionDef := do
+  pure ⟨← genSchemaName, ← genOf ["f", "g"], ← genOf ["", "integer"], ← genOf ["RETURNS int", "RETURNS text"],
+    ← genOf ["body1", "body2"], ← genBool⟩
+
+def genView : Gen ViewDef := do
+  pure ⟨← genOf ["0000", "0001"], ← genSchemaName, ← genOf ["v", "w"], ← genOf ["SELECT 1", "SELECT 2"]⟩
+
+def genTrigger : Gen TriggerDef := do
+  pure ⟨← genSchemaName, ← genTableName, ← genOf ["r1", "r2"], [← genSchemaName, ← genOf ["f", "g"], ""],
+    ← genOf ["BEFORE INSERT", "AFTER UPDATE"]⟩
+
 def genSchema : Gen Schema := do
-  pure (normalizeSchema ⟨← genList 2 genSchemaName, ← genList 2 genEnum, ← genList 3 genTable, ← genList 2 genIndex⟩)
+  pure (normalizeSchema ⟨← genList 2 genSchemaName, ← genList 2 genEnum, ← genList 2 genSequence, ← genList 3 genTable,
+    ← genList 2 genIndex, ← genList 3 genFunction, ← genList 2 genView, ← genList 2 genTrigger⟩)
 
 def genOp : Gen MigrationOp := do
   let s ← genSchemaName
   let t ← genTableName
   let c ← genColumnName
-  match (← Gen.choose Nat 0 19 (by omega)).val with
+  match (← Gen.choose Nat 0 29 (by omega)).val with
   | 0 => pure (.createSchema s)
   | 1 => pure (.dropSchema s)
   | 2 => pure (.createEnum (← genEnum))
@@ -79,9 +94,19 @@ def genOp : Gen MigrationOp := do
   | 16 => pure (.dropConstraint s t (← genOf ["k1", "k2"]))
   | 17 => pure (.createIndex (← genIndex) (← genBool))
   | 18 => pure (.recreateEnum (← genEnum) [])
+  | 19 => pure (.createSequence (← genSequence))
+  | 20 => pure (.alterSequence (← genSequence))
+  | 21 => pure (.dropSequence s (← genOf ["q", "r"]))
+  | 22 => pure (.createFunction (← genFunction))
+  | 23 => pure (.replaceFunction (← genFunction))
+  | 24 => pure (.dropFunction s (← genOf ["f", "g"]) (← genOf ["", "integer"]) (← genBool))
+  | 25 => pure (.createView (← genView))
+  | 26 => pure (.dropViews (← genList 2 genView))
+  | 27 => pure (.createTrigger (← genTrigger))
+  | 28 => pure (.dropTrigger s t (← genOf ["r1", "r2"]))
   | _ => pure (.dropIndex s (← genOf ["i", "j"]) (← genBool))
 
-instance : Inhabited Schema := ⟨⟨[], [], [], []⟩⟩
+instance : Inhabited Schema := ⟨⟨[], [], [], [], [], [], [], []⟩⟩
 instance : Inhabited (Except String Schema) := ⟨.error ""⟩
 instance : Arbitrary Schema := ⟨genSchema⟩
 instance : Shrinkable Schema := ⟨fun _ => []⟩

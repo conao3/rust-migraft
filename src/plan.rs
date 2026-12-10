@@ -106,8 +106,12 @@ pub fn creation_ops(schema: &Schema) -> Vec<MigrationOp> {
     let empty = Schema {
         schemas: vec![],
         enums: vec![],
+        sequences: vec![],
         tables: vec![],
         indexes: vec![],
+        functions: vec![],
+        views: vec![],
+        triggers: vec![],
     };
     model::diff_schema(empty, schema.clone(), false)
 }
@@ -140,6 +144,10 @@ pub fn hazard_code_name(code: HazardCode) -> &'static str {
         HazardCode::BlockingIndexBuild => "BlockingIndexBuild",
         HazardCode::BlockingIndexDrop => "BlockingIndexDrop",
         HazardCode::EnumRecreationRequired => "EnumRecreationRequired",
+        HazardCode::DropSequence => "DropSequence",
+        HazardCode::DropFunction => "DropFunction",
+        HazardCode::DropView => "DropView",
+        HazardCode::DropTrigger => "DropTrigger",
     }
 }
 

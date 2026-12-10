@@ -1,5 +1,6 @@
 use crate::model::model::{
-    ColumnDef, ConstraintDef, ConstraintKind, EnumColumn, EnumDef, IndexDef, MigrationOp, TableDef,
+    ColumnDef, ConstraintDef, ConstraintKind, EnumColumn, EnumDef, FunctionDef, IndexDef,
+    MigrationOp, SequenceDef, TableDef,
 };
 use crate::parser::{make_object_name, quote_ident};
 
@@ -157,6 +158,23 @@ fn recreate_enum_sql(e: &EnumDef, columns: &[EnumColumn]) -> Vec<String> {
     }
     sql.push(format!("DROP TYPE {};", qualified(&e.schema, &retired)));
     sql
+}
+
+/// A function is created with body checks off, so an SQL body may name tables that are created later.
+fn function_sql(f: &FunctionDef) -> Vec<String> {
+    vec![
+        "SET check_function_bodies = off;".to_string(),
+        format!("{};", f.definition),
+        "RESET check_function_bodies;".to_string(),
+    ]
+}
+
+fn sequence_sql(verb: &str, q: &SequenceDef) -> String {
+    format!(
+        "{verb} SEQUENCE {} {};",
+        qualified(&q.schema, &q.name),
+        q.options
+    )
 }
 
 pub fn render_op(op: &MigrationOp) -> Vec<String> {
@@ -321,6 +339,39 @@ pub fn render_op(op: &MigrationOp) -> Vec<String> {
             "DROP INDEX {}{};",
             if *concurrently { "CONCURRENTLY " } else { "" },
             qualified(schema, name)
+        )],
+        MigrationOp::CreateSequence { sequence } => vec![sequence_sql("CREATE", sequence)],
+        MigrationOp::AlterSequence { sequence } => vec![sequence_sql("ALTER", sequence)],
+        MigrationOp::DropSequence { schema, name } => {
+            vec![format!("DROP SEQUENCE {};", qualified(schema, name))]
+        }
+        MigrationOp::CreateFunction { function } | MigrationOp::ReplaceFunction { function } => {
+            function_sql(function)
+        }
+        MigrationOp::DropFunction {
+            schema, name, args, ..
+        } => vec![format!(
+            "DROP FUNCTION {}({args});",
+            qualified(schema, name)
+        )],
+        MigrationOp::CreateView { view } => vec![format!("{};", view.definition)],
+        MigrationOp::DropViews { views } => vec![format!(
+            "DROP VIEW {};",
+            views
+                .iter()
+                .map(|v| qualified(&v.schema, &v.name))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )],
+        MigrationOp::CreateTrigger { trigger } => vec![format!("{};", trigger.definition)],
+        MigrationOp::DropTrigger {
+            schema,
+            table,
+            name,
+        } => vec![format!(
+            "DROP TRIGGER {} ON {};",
+            quote_ident(name),
+            qualified(schema, table)
         )],
     }
 }

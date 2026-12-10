@@ -1,11 +1,12 @@
 use crate::error::Error;
 use crate::model::model::{
-    ColumnDef, ConstraintDef, ConstraintKind, EnumDef, IndexDef, Schema, TableDef,
+    ColumnDef, ConstraintDef, ConstraintKind, EnumDef, FunctionDef, IndexDef, Schema, SequenceDef,
+    TableDef, TriggerDef, ViewDef,
 };
 use pg_query::NodeEnum;
 use pg_query::protobuf::{
-    self, AlterTableType, ConstrType, KeywordKind, OnCommitAction, SortByDir, SortByNulls,
-    VariableSetKind, a_const,
+    self, AlterTableType, ConstrType, FunctionParameterMode, KeywordKind, OnCommitAction,
+    SortByDir, SortByNulls, VariableSetKind, a_const,
 };
 
 const MAX_IDENTIFIER: usize = 63;
@@ -19,7 +20,23 @@ pub fn parse_schema(sql: &str) -> Result<Schema, Error> {
         };
         builder.statement(node)?;
     }
-    Ok(builder.finish())
+    builder.finish()
+}
+
+type Name = (String, String);
+
+/// A function as parsed; whether it comes after the tables is decided once every table is known.
+struct PendingFunction {
+    def: FunctionDef,
+    type_refs: Vec<Name>,
+    body_refs: Vec<Name>,
+}
+
+struct PendingView {
+    schema: String,
+    name: String,
+    definition: String,
+    refs: Vec<Name>,
 }
 
 #[derive(Default)]
@@ -28,16 +45,283 @@ struct Builder {
     enums: Vec<EnumDef>,
     tables: Vec<TableDef>,
     indexes: Vec<IndexDef>,
+    sequences: Vec<SequenceDef>,
+    functions: Vec<PendingFunction>,
+    views: Vec<PendingView>,
+    triggers: Vec<TriggerDef>,
 }
 
 impl Builder {
-    fn finish(self) -> Schema {
-        crate::model::model::normalize_schema(Schema {
+    fn finish(self) -> Result<Schema, Error> {
+        let is_table = |(schema, name): &Name| {
+            self.tables
+                .iter()
+                .any(|t| &t.schema == schema && &t.name == name)
+        };
+        let is_view = |(schema, name): &Name| {
+            self.views
+                .iter()
+                .any(|v| &v.schema == schema && &v.name == name)
+        };
+        let mut functions = Vec::new();
+        for f in &self.functions {
+            if f.type_refs.iter().any(is_view) {
+                return Err(Error::Unsupported(
+                    "a function whose parameters or result name a view".into(),
+                ));
+            }
+            if f.body_refs.iter().any(is_view) {
+                return Err(Error::Unsupported(
+                    "a function whose SQL body reads a view".into(),
+                ));
+            }
+            functions.push(FunctionDef {
+                after_tables: f.type_refs.iter().any(is_table) || !f.body_refs.is_empty(),
+                ..f.def.clone()
+            });
+        }
+        for t in &self.triggers {
+            let target = (t.schema.clone(), t.table.clone());
+            if is_view(&target) {
+                return Err(Error::Unsupported("triggers on views".into()));
+            }
+            if !is_table(&target) {
+                return Err(Error::Invalid(format!(
+                    "relation \"{}.{}\" does not exist",
+                    t.schema, t.table
+                )));
+            }
+            if !functions
+                .iter()
+                .any(|f| f.schema == t.function[0] && f.name == t.function[1] && f.args.is_empty())
+            {
+                return Err(Error::Invalid(format!(
+                    "function {}.{}() does not exist",
+                    t.function[0], t.function[1]
+                )));
+            }
+        }
+        let views = view_ranks(&self.views)?;
+        Ok(crate::model::model::normalize_schema(Schema {
             schemas: self.schemas,
             enums: self.enums,
+            sequences: self.sequences,
             tables: self.tables,
             indexes: self.indexes,
-        })
+            functions,
+            views,
+            triggers: self.triggers,
+        }))
+    }
+
+    fn relation_taken(&self, schema: &str, name: &str) -> bool {
+        self.tables
+            .iter()
+            .any(|t| t.schema == schema && t.name == name)
+            || self
+                .sequences
+                .iter()
+                .any(|q| q.schema == schema && q.name == name)
+            || self
+                .views
+                .iter()
+                .any(|v| v.schema == schema && v.name == name)
+            || self
+                .indexes
+                .iter()
+                .any(|i| i.schema == schema && i.name == name)
+    }
+
+    fn create_sequence(&mut self, stmt: &protobuf::CreateSeqStmt) -> Result<(), Error> {
+        let relation = stmt
+            .sequence
+            .as_ref()
+            .ok_or_else(|| Error::Syntax("CREATE SEQUENCE without a name".into()))?;
+        match relation.relpersistence.as_str() {
+            "p" | "" => {}
+            "t" => return Err(Error::Unsupported("CREATE TEMPORARY SEQUENCE".into())),
+            "u" => return Err(Error::Unsupported("CREATE UNLOGGED SEQUENCE".into())),
+            other => return Err(Error::Unsupported(format!("relpersistence {other}"))),
+        }
+        let (schema, name) = range_name(relation);
+        if self.relation_taken(&schema, &name) {
+            if stmt.if_not_exists {
+                return Ok(());
+            }
+            return Err(Error::Invalid(format!(
+                "relation \"{schema}.{name}\" already exists"
+            )));
+        }
+        let options = sequence_options(&stmt.options)?;
+        self.sequences.push(SequenceDef {
+            schema,
+            name,
+            options,
+        });
+        Ok(())
+    }
+
+    fn create_function(&mut self, stmt: &protobuf::CreateFunctionStmt) -> Result<(), Error> {
+        if stmt.is_procedure {
+            return Err(Error::Unsupported("CREATE PROCEDURE".into()));
+        }
+        let (schema, name) = qualified_name(&stmt.funcname)?;
+        let mut args = Vec::new();
+        let mut type_refs = Vec::new();
+        for p in &stmt.parameters {
+            let Some(NodeEnum::FunctionParameter(p)) = p.node.as_ref() else {
+                return Err(Error::Syntax("function parameter".into()));
+            };
+            let t = p
+                .arg_type
+                .as_ref()
+                .ok_or_else(|| Error::Syntax("function parameter without a type".into()))?;
+            type_refs.extend(type_ref(t));
+            let mode = FunctionParameterMode::try_from(p.mode)
+                .unwrap_or(FunctionParameterMode::FuncParamDefault);
+            if matches!(
+                mode,
+                FunctionParameterMode::FuncParamIn
+                    | FunctionParameterMode::FuncParamInout
+                    | FunctionParameterMode::FuncParamVariadic
+                    | FunctionParameterMode::FuncParamDefault
+            ) {
+                args.push(type_sql(t)?.0);
+            }
+        }
+        if let Some(t) = &stmt.return_type {
+            type_refs.extend(type_ref(t));
+        }
+        let body_refs = stmt.sql_body.as_deref().map(range_vars).unwrap_or_default();
+        let mut full = stmt.clone();
+        full.funcname = vec![name_node(&schema), name_node(&name)];
+        full.replace = true;
+        let definition = deparse(NodeEnum::CreateFunctionStmt(Box::new(full.clone())))?;
+        let mut head = full;
+        head.replace = false;
+        head.options.clear();
+        head.sql_body = None;
+        let signature = deparse(NodeEnum::CreateFunctionStmt(Box::new(head)))?;
+        let args = args.join(", ");
+        let def = FunctionDef {
+            schema,
+            name,
+            args,
+            signature,
+            definition,
+            after_tables: false,
+        };
+        let pending = PendingFunction {
+            def,
+            type_refs,
+            body_refs,
+        };
+        if let Some(i) = self.functions.iter().position(|f| {
+            f.def.schema == pending.def.schema
+                && f.def.name == pending.def.name
+                && f.def.args == pending.def.args
+        }) {
+            if !stmt.replace {
+                return Err(Error::Invalid(format!(
+                    "function {}.{}({}) already exists",
+                    pending.def.schema, pending.def.name, pending.def.args
+                )));
+            }
+            self.functions[i] = pending;
+        } else {
+            self.functions.push(pending);
+        }
+        Ok(())
+    }
+
+    fn create_view(&mut self, stmt: &protobuf::ViewStmt) -> Result<(), Error> {
+        let relation = stmt
+            .view
+            .as_ref()
+            .ok_or_else(|| Error::Syntax("CREATE VIEW without a name".into()))?;
+        match relation.relpersistence.as_str() {
+            "p" | "" => {}
+            "t" => return Err(Error::Unsupported("CREATE TEMPORARY VIEW".into())),
+            other => return Err(Error::Unsupported(format!("relpersistence {other}"))),
+        }
+        let (schema, name) = range_name(relation);
+        let mut full = stmt.clone();
+        full.replace = false;
+        full.view = Some(protobuf::RangeVar {
+            schemaname: schema.clone(),
+            ..relation.clone()
+        });
+        let definition = deparse(NodeEnum::ViewStmt(Box::new(full)))?;
+        let refs = stmt.query.as_deref().map(range_vars).unwrap_or_default();
+        let view = PendingView {
+            schema,
+            name,
+            definition,
+            refs,
+        };
+        if let Some(i) = self
+            .views
+            .iter()
+            .position(|v| v.schema == view.schema && v.name == view.name)
+        {
+            if !stmt.replace {
+                return Err(Error::Invalid(format!(
+                    "relation \"{}.{}\" already exists",
+                    view.schema, view.name
+                )));
+            }
+            self.views[i] = view;
+            return Ok(());
+        }
+        if self.relation_taken(&view.schema, &view.name) {
+            return Err(Error::Invalid(format!(
+                "relation \"{}.{}\" already exists",
+                view.schema, view.name
+            )));
+        }
+        self.views.push(view);
+        Ok(())
+    }
+
+    fn create_trigger(&mut self, stmt: &protobuf::CreateTrigStmt) -> Result<(), Error> {
+        if stmt.isconstraint {
+            return Err(Error::Unsupported("CREATE CONSTRAINT TRIGGER".into()));
+        }
+        let relation = stmt
+            .relation
+            .as_ref()
+            .ok_or_else(|| Error::Syntax("CREATE TRIGGER without a table".into()))?;
+        let (schema, table) = range_name(relation);
+        let (fschema, fname) = qualified_name(&stmt.funcname)?;
+        let mut full = stmt.clone();
+        full.replace = false;
+        full.relation = Some(protobuf::RangeVar {
+            schemaname: schema.clone(),
+            ..relation.clone()
+        });
+        full.funcname = vec![name_node(&fschema), name_node(&fname)];
+        let definition = deparse(NodeEnum::CreateTrigStmt(Box::new(full)))?;
+        let trigger = TriggerDef {
+            schema,
+            table,
+            name: stmt.trigname.clone(),
+            function: vec![fschema, fname, String::new()],
+            definition,
+        };
+        if let Some(i) = self.triggers.iter().position(|t| {
+            t.schema == trigger.schema && t.table == trigger.table && t.name == trigger.name
+        }) {
+            if !stmt.replace {
+                return Err(Error::Invalid(format!(
+                    "trigger \"{}\" for relation \"{}.{}\" already exists",
+                    trigger.name, trigger.schema, trigger.table
+                )));
+            }
+            self.triggers[i] = trigger;
+        } else {
+            self.triggers.push(trigger);
+        }
+        Ok(())
     }
 
     fn statement(&mut self, node: &NodeEnum) -> Result<(), Error> {
@@ -47,6 +331,10 @@ impl Builder {
             NodeEnum::CreateStmt(stmt) => self.create_table(stmt),
             NodeEnum::AlterTableStmt(stmt) => self.alter_table(stmt),
             NodeEnum::IndexStmt(stmt) => self.create_index(stmt),
+            NodeEnum::CreateSeqStmt(stmt) => self.create_sequence(stmt),
+            NodeEnum::CreateFunctionStmt(stmt) => self.create_function(stmt),
+            NodeEnum::ViewStmt(stmt) => self.create_view(stmt),
+            NodeEnum::CreateTrigStmt(stmt) => self.create_trigger(stmt),
             NodeEnum::VariableSetStmt(stmt) => check_variable_set(stmt),
             other => Err(Error::Unsupported(statement_name(other))),
         }
@@ -300,6 +588,165 @@ impl Builder {
         });
         Ok(())
     }
+}
+
+/// Views ranked by how deep they read other views, so a view is created after the views it reads.
+fn view_ranks(views: &[PendingView]) -> Result<Vec<ViewDef>, Error> {
+    let index = |(schema, name): &Name| {
+        views
+            .iter()
+            .position(|v| &v.schema == schema && &v.name == name)
+    };
+    let deps: Vec<Vec<usize>> = views
+        .iter()
+        .map(|v| v.refs.iter().filter_map(index).collect())
+        .collect();
+    let mut level = vec![0usize; views.len()];
+    for _ in 0..=views.len() {
+        let mut changed = false;
+        for (i, d) in deps.iter().enumerate() {
+            let l = d.iter().map(|&j| level[j] + 1).max().unwrap_or(0);
+            if l != level[i] {
+                level[i] = l;
+                changed = true;
+            }
+        }
+        if !changed {
+            return Ok(views
+                .iter()
+                .zip(level)
+                .map(|(v, l)| ViewDef {
+                    rank: format!("{l:04}"),
+                    schema: v.schema.clone(),
+                    name: v.name.clone(),
+                    definition: v.definition.clone(),
+                })
+                .collect());
+        }
+    }
+    Err(Error::Invalid(
+        "views that read each other in a cycle".into(),
+    ))
+}
+
+fn sequence_number(node: Option<&protobuf::Node>) -> Result<i128, Error> {
+    let text = match node.and_then(|n| n.node.as_ref()) {
+        Some(NodeEnum::Integer(i)) => i.ival.to_string(),
+        Some(NodeEnum::Float(f)) => f.fval.clone(),
+        _ => return Err(Error::Syntax("sequence option without a number".into())),
+    };
+    text.parse()
+        .map_err(|_| Error::Invalid(format!("invalid sequence number {text}")))
+}
+
+/// The full option clause of a sequence, with every default resolved.
+fn sequence_options(options: &[protobuf::Node]) -> Result<String, Error> {
+    let mut data_type = "bigint".to_string();
+    let mut increment: i128 = 1;
+    let mut min = None;
+    let mut max = None;
+    let mut start = None;
+    let mut cache: i128 = 1;
+    let mut cycle = false;
+    for o in options {
+        let Some(NodeEnum::DefElem(d)) = o.node.as_ref() else {
+            continue;
+        };
+        let arg = d.arg.as_deref();
+        match d.defname.as_str() {
+            "as" => match arg.and_then(|n| n.node.as_ref()) {
+                Some(NodeEnum::TypeName(t)) => data_type = type_sql(t)?.0,
+                _ => return Err(Error::Syntax("AS without a type".into())),
+            },
+            "increment" => increment = sequence_number(arg)?,
+            "minvalue" => min = arg.map(|a| sequence_number(Some(a))).transpose()?,
+            "maxvalue" => max = arg.map(|a| sequence_number(Some(a))).transpose()?,
+            "start" => start = Some(sequence_number(arg)?),
+            "cache" => cache = sequence_number(arg)?,
+            "cycle" => {
+                cycle = match arg.and_then(|n| n.node.as_ref()) {
+                    Some(NodeEnum::Boolean(b)) => b.boolval,
+                    Some(NodeEnum::Integer(i)) => i.ival != 0,
+                    _ => true,
+                }
+            }
+            "owned_by" => {
+                let none = matches!(arg.and_then(|n| n.node.as_ref()),
+                    Some(NodeEnum::List(l)) if l.items.len() == 1
+                        && string_value(&l.items[0]).is_ok_and(|v| v == "none"));
+                if !none {
+                    return Err(Error::Unsupported("CREATE SEQUENCE ... OWNED BY".into()));
+                }
+            }
+            other => {
+                return Err(Error::Unsupported(format!("CREATE SEQUENCE ... {other}")));
+            }
+        }
+    }
+    let (low, high): (i128, i128) = match data_type.as_str() {
+        "smallint" => (i16::MIN.into(), i16::MAX.into()),
+        "integer" => (i32::MIN.into(), i32::MAX.into()),
+        "bigint" => (i64::MIN.into(), i64::MAX.into()),
+        other => {
+            return Err(Error::Unsupported(format!("sequences of type {other}")));
+        }
+    };
+    if increment == 0 {
+        return Err(Error::Invalid("INCREMENT must not be zero".into()));
+    }
+    let min = min.unwrap_or(if increment > 0 { 1 } else { low });
+    let max = max.unwrap_or(if increment > 0 { high } else { -1 });
+    let start = start.unwrap_or(if increment > 0 { min } else { max });
+    if min < low || max > high || min >= max || start < min || start > max || cache < 1 {
+        return Err(Error::Invalid("sequence bounds are out of range".into()));
+    }
+    Ok(format!(
+        "AS {data_type} INCREMENT BY {increment} MINVALUE {min} MAXVALUE {max} START WITH {start} CACHE {cache} {}",
+        if cycle { "CYCLE" } else { "NO CYCLE" }
+    ))
+}
+
+fn name_node(name: &str) -> protobuf::Node {
+    protobuf::Node {
+        node: Some(NodeEnum::String(protobuf::String {
+            sval: name.to_string(),
+        })),
+    }
+}
+
+fn deparse(node: NodeEnum) -> Result<String, Error> {
+    node.deparse(Default::default())
+        .map_err(|e| Error::Unsupported(format!("statement ({e})")))
+}
+
+/// The relation a type names, if any: a table row type makes a function come after the tables.
+fn type_ref(t: &protobuf::TypeName) -> Option<Name> {
+    let names: Vec<String> = t
+        .names
+        .iter()
+        .filter_map(|n| string_value(n).ok())
+        .collect();
+    match names.as_slice() {
+        [name] => Some(("public".into(), name.clone())),
+        [schema, name] => Some((schema.clone(), name.clone())),
+        _ => None,
+    }
+}
+
+/// Every relation a statement names.
+fn range_vars(node: &protobuf::Node) -> Vec<Name> {
+    let mut out = Vec::new();
+    if let Some(inner) = node.node.as_ref() {
+        if let NodeEnum::RangeVar(r) = inner {
+            out.push(range_name(r));
+        }
+        for (child, _, _, _) in inner.nodes() {
+            if let pg_query::NodeRef::RangeVar(r) = child {
+                out.push(range_name(r));
+            }
+        }
+    }
+    out
 }
 
 fn alter_table_cmd(

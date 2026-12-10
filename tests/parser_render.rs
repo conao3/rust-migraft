@@ -128,16 +128,7 @@ fn long_names_are_truncated_like_postgres() {
 #[test]
 fn unsupported_statements_are_named() {
     for (sql, name) in [
-        (
-            "CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW EXECUTE FUNCTION f();",
-            "CREATE TRIGGER",
-        ),
-        (
-            "CREATE FUNCTION f() RETURNS int LANGUAGE sql AS 'select 1';",
-            "CREATE FUNCTION",
-        ),
         ("CREATE POLICY p ON x USING (true);", "CREATE POLICY"),
-        ("CREATE VIEW v AS SELECT 1;", "CREATE VIEW"),
         (
             "CREATE TABLE t (a int) WITH (fillfactor = 50);",
             "CREATE TABLE ... WITH",
@@ -181,6 +172,46 @@ fn unsupported_statements_are_named() {
         (
             "CREATE TABLE t (a int PRIMARY KEY USING INDEX TABLESPACE ts);",
             "USING INDEX TABLESPACE",
+        ),
+        (
+            "CREATE MATERIALIZED VIEW m AS SELECT 1;",
+            "CREATE MATERIALIZED VIEW",
+        ),
+        (
+            "CREATE PROCEDURE p() LANGUAGE sql AS 'select 1';",
+            "CREATE PROCEDURE",
+        ),
+        (
+            "CREATE TABLE x (a int); CREATE FUNCTION f() RETURNS trigger LANGUAGE plpgsql AS 'begin return null; end'; \
+             CREATE CONSTRAINT TRIGGER t AFTER INSERT ON x FOR EACH ROW EXECUTE FUNCTION f();",
+            "CREATE CONSTRAINT TRIGGER",
+        ),
+        (
+            "CREATE TABLE x (a int); CREATE VIEW v AS SELECT a FROM x; \
+             CREATE FUNCTION f() RETURNS trigger LANGUAGE plpgsql AS 'begin return null; end'; \
+             CREATE TRIGGER t INSTEAD OF INSERT ON v FOR EACH ROW EXECUTE FUNCTION f();",
+            "triggers on views",
+        ),
+        (
+            "CREATE TABLE x (a int); CREATE SEQUENCE q OWNED BY x.a;",
+            "OWNED BY",
+        ),
+        (
+            "CREATE TEMPORARY VIEW v AS SELECT 1;",
+            "CREATE TEMPORARY VIEW",
+        ),
+        (
+            "CREATE TABLE x (a int); CREATE VIEW v AS SELECT a FROM x; \
+             CREATE FUNCTION f() RETURNS bigint LANGUAGE sql BEGIN ATOMIC SELECT count(*) FROM v; END;",
+            "reads a view",
+        ),
+        (
+            "CREATE TABLE x (a int, EXCLUDE USING gist (a WITH =));",
+            "EXCLUDE",
+        ),
+        (
+            "CREATE TABLE x (a int) PARTITION BY RANGE (a);",
+            "partitioned",
         ),
     ] {
         match parse_schema(sql) {
@@ -415,4 +446,181 @@ fn removed_enum_label_recreates_the_enum_through_text() {
     assert_eq!(codes, vec!["EnumRecreationRequired", "ColumnTypeRewrite"]);
     assert!(plan.steps[1..].iter().any(|s| s.statements
         == vec!["ALTER TABLE public.t ALTER COLUMN n SET DEFAULT 'c';".to_string()]));
+}
+
+#[test]
+fn sequences_have_every_option_resolved() {
+    let s = schema(
+        "CREATE SEQUENCE a; CREATE SEQUENCE s.b AS integer INCREMENT -2 MAXVALUE 10 CACHE 3 CYCLE; \
+         CREATE SEQUENCE c START 100 OWNED BY NONE;",
+    );
+    let options: Vec<(&str, &str)> = s
+        .sequences
+        .iter()
+        .map(|q| (q.name.as_str(), q.options.as_str()))
+        .collect();
+    assert_eq!(
+        options,
+        [
+            (
+                "a",
+                "AS bigint INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1 NO CYCLE"
+            ),
+            (
+                "c",
+                "AS bigint INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 100 CACHE 1 NO CYCLE"
+            ),
+            (
+                "b",
+                "AS integer INCREMENT BY -2 MINVALUE -2147483648 MAXVALUE 10 START WITH 10 CACHE 3 CYCLE"
+            ),
+        ]
+    );
+    assert!(parse_schema("CREATE SEQUENCE q INCREMENT 0;").is_err());
+    assert!(parse_schema("CREATE SEQUENCE q START 0;").is_err());
+}
+
+#[test]
+fn functions_record_identity_arguments_and_their_phase() {
+    let s = schema(
+        "CREATE TABLE t (id int); \
+         CREATE FUNCTION f(a int, OUT b text, VARIADIC c text[]) LANGUAGE sql AS $$ select 'x' $$; \
+         CREATE FUNCTION g(x t) RETURNS int LANGUAGE sql AS $$ select 1 $$; \
+         CREATE FUNCTION h(x int) RETURNS int RETURN x * 2; \
+         CREATE FUNCTION k() RETURNS bigint LANGUAGE sql BEGIN ATOMIC SELECT count(*) FROM t; END; \
+         CREATE FUNCTION s.p() RETURNS bigint LANGUAGE sql AS 'select count(*) from t';",
+    );
+    let fs: Vec<(&str, &str, bool)> = s
+        .functions
+        .iter()
+        .map(|f| (f.name.as_str(), f.args.as_str(), f.after_tables))
+        .collect();
+    assert_eq!(
+        fs,
+        [
+            ("f", "integer, text[]", false),
+            ("g", "t", true),
+            ("h", "integer", false),
+            ("k", "", true),
+            ("p", "", false),
+        ]
+    );
+    let f = &s.functions[0];
+    assert!(
+        f.definition
+            .starts_with("CREATE OR REPLACE FUNCTION public.f("),
+        "{}",
+        f.definition
+    );
+    assert!(!f.signature.contains("LANGUAGE"), "{}", f.signature);
+}
+
+#[test]
+fn function_body_changes_replace_and_signature_changes_recreate() {
+    let from = schema("CREATE FUNCTION f(x int) RETURNS int LANGUAGE sql AS 'select x';");
+    let body = schema("CREATE FUNCTION f(x int) RETURNS int LANGUAGE sql AS 'select x + 1';");
+    let result = schema("CREATE FUNCTION f(x int) RETURNS bigint LANGUAGE sql AS 'select x';");
+    let ops = migraft::plan::plan_between(&from, &body, false).unwrap();
+    assert!(matches!(
+        ops.steps.as_slice(),
+        [s] if matches!(s.op, MigrationOp::ReplaceFunction { .. })
+    ));
+    let ops = migraft::plan::plan_between(&from, &result, false).unwrap();
+    let kinds: Vec<_> = ops
+        .steps
+        .iter()
+        .map(|s| match &s.op {
+            MigrationOp::DropFunction { late, .. } => format!("drop late={late}"),
+            MigrationOp::CreateFunction { .. } => "create".to_string(),
+            other => format!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(kinds, ["drop late=false", "create"]);
+    assert_eq!(
+        render_op(&ops.steps[0].op),
+        ["DROP FUNCTION public.f(integer);"]
+    );
+}
+
+#[test]
+fn views_are_ranked_and_rebuilt_together() {
+    let from = schema(
+        "CREATE TABLE t (id int, n int); CREATE VIEW b AS SELECT id FROM a; CREATE VIEW a AS SELECT id, n FROM t;",
+    );
+    let ranks: Vec<(&str, &str)> = from
+        .views
+        .iter()
+        .map(|v| (v.rank.as_str(), v.name.as_str()))
+        .collect();
+    assert_eq!(ranks, [("0000", "a"), ("0001", "b")]);
+    let to = schema(
+        "CREATE TABLE t (id int, n int); CREATE VIEW a AS SELECT id, n FROM t WHERE n > 0; \
+         CREATE VIEW b AS SELECT id FROM a;",
+    );
+    let plan = migraft::plan::plan_between(&from, &to, false).unwrap();
+    let sql: Vec<String> = plan
+        .steps
+        .iter()
+        .flat_map(|s| s.statements.clone())
+        .collect();
+    assert_eq!(
+        sql,
+        [
+            "DROP VIEW public.a, public.b;",
+            "CREATE VIEW public.a AS SELECT id, n FROM t WHERE n > 0;",
+            "CREATE VIEW public.b AS SELECT id FROM a;",
+        ]
+    );
+    assert!(parse_schema("CREATE VIEW v AS SELECT 1; CREATE VIEW v AS SELECT 2;").is_err());
+    assert!(
+        parse_schema("CREATE VIEW v AS SELECT 1; CREATE OR REPLACE VIEW v AS SELECT 2;").is_ok()
+    );
+}
+
+#[test]
+fn triggers_follow_their_table_and_function() {
+    let from = schema(
+        "CREATE TABLE t (id int, n int); \
+         CREATE FUNCTION tg() RETURNS trigger LANGUAGE plpgsql AS 'begin return new; end'; \
+         CREATE TRIGGER trg BEFORE UPDATE OF n ON t FOR EACH ROW EXECUTE FUNCTION tg();",
+    );
+    let tr = &from.triggers[0];
+    assert_eq!(tr.function, ["public", "tg", ""]);
+    assert_eq!(
+        tr.definition,
+        "CREATE TRIGGER trg BEFORE UPDATE OF n ON public.t FOR EACH ROW EXECUTE FUNCTION public.tg()"
+    );
+    let to = schema(
+        "CREATE TABLE t (id int, n bigint); \
+         CREATE FUNCTION tg() RETURNS trigger LANGUAGE plpgsql AS 'begin return new; end'; \
+         CREATE TRIGGER trg BEFORE UPDATE OF n ON t FOR EACH ROW EXECUTE FUNCTION tg();",
+    );
+    let plan = migraft::plan::plan_between(&from, &to, false).unwrap();
+    let first = &plan.steps[0].statements[0];
+    let last = &plan.steps.last().unwrap().statements[0];
+    assert_eq!(first, "DROP TRIGGER trg ON public.t;");
+    assert!(last.starts_with("CREATE TRIGGER trg"), "{last}");
+    assert!(
+        parse_schema("CREATE TABLE t (id int); CREATE TRIGGER x BEFORE INSERT ON t FOR EACH ROW EXECUTE FUNCTION nope();")
+            .is_err()
+    );
+}
+
+#[test]
+fn sequences_are_created_before_tables_and_dropped_after() {
+    let from = schema("CREATE TABLE t (id int);");
+    let to = schema(
+        "CREATE SEQUENCE q; CREATE TABLE t (id int DEFAULT nextval('q')); CREATE TABLE u (id int DEFAULT nextval('q'));",
+    );
+    let plan = migraft::plan::plan_between(&from, &to, false).unwrap();
+    assert!(matches!(
+        plan.steps[0].op,
+        MigrationOp::CreateSequence { .. }
+    ));
+    let back = migraft::plan::plan_between(&to, &from, false).unwrap();
+    assert!(matches!(
+        back.steps.last().unwrap().op,
+        MigrationOp::DropSequence { .. }
+    ));
+    assert!(back.destructive);
 }

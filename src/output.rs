@@ -222,8 +222,47 @@ struct SchemaJson<'a> {
     dialect: &'a str,
     schemas: Vec<String>,
     enums: Vec<EnumJson>,
+    sequences: Vec<SequenceJson>,
     tables: Vec<TableJson>,
     indexes: Vec<IndexJson>,
+    functions: Vec<FunctionJson>,
+    views: Vec<ViewJson>,
+    triggers: Vec<TriggerJson>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "PascalCase")]
+struct SequenceJson {
+    schema: String,
+    name: String,
+    options: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "PascalCase")]
+struct FunctionJson {
+    schema: String,
+    name: String,
+    arguments: String,
+    after_tables: bool,
+    definition: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "PascalCase")]
+struct ViewJson {
+    schema: String,
+    name: String,
+    definition: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "PascalCase")]
+struct TriggerJson {
+    schema: String,
+    table: String,
+    name: String,
+    definition: String,
 }
 
 #[derive(Serialize)]
@@ -298,6 +337,15 @@ pub fn schema_json(schema: &Schema) -> String {
                 schema: e.schema.clone(),
                 name: e.name.clone(),
                 values: e.values.clone(),
+            })
+            .collect(),
+        sequences: schema
+            .sequences
+            .iter()
+            .map(|q| SequenceJson {
+                schema: q.schema.clone(),
+                name: q.name.clone(),
+                options: q.options.clone(),
             })
             .collect(),
         tables: schema
@@ -378,6 +426,36 @@ pub fn schema_json(schema: &Schema) -> String {
                 r#where: i.where_clause.clone(),
             })
             .collect(),
+        functions: schema
+            .functions
+            .iter()
+            .map(|f| FunctionJson {
+                schema: f.schema.clone(),
+                name: f.name.clone(),
+                arguments: f.args.clone(),
+                after_tables: f.after_tables,
+                definition: f.definition.clone(),
+            })
+            .collect(),
+        views: schema
+            .views
+            .iter()
+            .map(|v| ViewJson {
+                schema: v.schema.clone(),
+                name: v.name.clone(),
+                definition: v.definition.clone(),
+            })
+            .collect(),
+        triggers: schema
+            .triggers
+            .iter()
+            .map(|t| TriggerJson {
+                schema: t.schema.clone(),
+                table: t.table.clone(),
+                name: t.name.clone(),
+                definition: t.definition.clone(),
+            })
+            .collect(),
     };
     let mut text = serde_json::to_string_pretty(&doc).expect("schema serializes");
     text.push('\n');
@@ -423,6 +501,38 @@ pub fn schema_table(schema: &Schema) -> String {
             "Index".to_string(),
             format!("{}.{}", i.schema, i.name),
             format!("on {}.{} using {}", i.schema, i.table, i.method),
+        ]);
+    }
+    for q in &schema.sequences {
+        rows.push(vec![
+            "Sequence".to_string(),
+            format!("{}.{}", q.schema, q.name),
+            q.options.clone(),
+        ]);
+    }
+    for f in &schema.functions {
+        rows.push(vec![
+            "Function".to_string(),
+            format!("{}.{}({})", f.schema, f.name, f.args),
+            if f.after_tables {
+                "after tables".to_string()
+            } else {
+                "before tables".to_string()
+            },
+        ]);
+    }
+    for v in &schema.views {
+        rows.push(vec![
+            "View".to_string(),
+            format!("{}.{}", v.schema, v.name),
+            "-".to_string(),
+        ]);
+    }
+    for t in &schema.triggers {
+        rows.push(vec![
+            "Trigger".to_string(),
+            format!("{}.{}", t.schema, t.name),
+            format!("on {}.{}", t.schema, t.table),
         ]);
     }
     table("InspectSchema", &["Kind", "Name", "Detail"], &rows)
