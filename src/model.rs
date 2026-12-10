@@ -2191,5 +2191,19 @@ leanfran::lean! {
       · exact ⟨st, h1, by rw [h2]⟩
 
     theorem maxLockLevel_nil : maxLockLevel [] = .accessShare := rfl
+
+    theorem maxLockLevel_upper_all (steps : List PlannedStep) :
+        (steps.all fun st => decide (lockRank st.lockLevel ≤ lockRank (maxLockLevel steps))) = true := by
+      rw [List.all_eq_true]
+      intro st h
+      exact decide_eq_true (maxLockLevel_upper steps st h)
+
+    theorem isDestructiveOp_iff_drop_phase (op : MigrationOp) :
+        isDestructiveOp op = true ↔ (opPhase op ≤ 1 ∨ opPhase op = 6) := by
+      cases op <;> simp [isDestructiveOp, opPhase]
+
+    theorem diffSchema_drops_foreign_keys_first (a b : Schema) (online : Bool) :
+        (diffSchema a b online).take (dropForeignKeyOps a b).length = dropForeignKeyOps a b := by
+      simp [diffSchema, List.append_assoc]
     "#
 }

@@ -8,7 +8,6 @@ use crate::render::render_op;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Step {
     pub order: usize,
-    pub phase: u64,
     pub op: MigrationOp,
     pub statements: Vec<String>,
     pub lock_level: LockLevel,
@@ -65,7 +64,6 @@ pub fn plan_between(before: &Schema, after: &Schema, online: bool) -> Result<Pla
         .enumerate()
         .map(|(i, s)| Step {
             order: i + 1,
-            phase: u64::try_from(model::op_phase(s.op.clone())).unwrap_or(u64::MAX),
             statements: render_op(&s.op),
             op: s.op,
             lock_level: s.lock_level,
@@ -81,11 +79,11 @@ pub fn plan_between(before: &Schema, after: &Schema, online: bool) -> Result<Pla
     })
 }
 
-pub fn trace_plan(before: &Schema, ops: &[MigrationOp]) -> Vec<String> {
+pub fn trace_plan(before: &Schema, steps: &[Step]) -> Vec<String> {
     let mut lines = Vec::new();
     let mut state = before.clone();
-    for (i, op) in ops.iter().enumerate() {
-        let step = model::classify_op(op.clone());
+    for (i, step) in steps.iter().enumerate() {
+        let op = &step.op;
         match model::apply_op(state.clone(), op.clone()) {
             Ok(next) => {
                 lines.push(format!(

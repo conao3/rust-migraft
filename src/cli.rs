@@ -211,11 +211,7 @@ fn execute(cli: &Cli, stdin: &mut dyn Read, stderr: &mut dyn Write) -> Result<St
                 );
                 let plan = plan_between(&before, &after, online)?;
                 if cli.debug {
-                    for s in &plan.steps {
-                        debug(stderr, format!("step {} phase {}", s.order, s.phase));
-                    }
-                    let ops: Vec<_> = plan.steps.iter().map(|s| s.op.clone()).collect();
-                    for line in trace_plan(&before, &ops) {
+                    for line in trace_plan(&before, &plan.steps) {
                         debug(stderr, line);
                     }
                 }
