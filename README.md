@@ -5,6 +5,7 @@
 <p align="center"><strong>Offline DDL-to-migration SQL generator with static lock/hazard checks and a Lean 4 verified diff core</strong></p>
 
 <p align="center">
+  <a href="https://crates.io/crates/migraft"><img src="https://img.shields.io/crates/v/migraft" alt="crates.io"></a>
   <a href="https://github.com/conao3/rust-migraft/actions/workflows/ci.yml"><img src="https://github.com/conao3/rust-migraft/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/rust-migraft" alt="License: Apache-2.0"></a>
   <a href="Cargo.toml"><img src="https://img.shields.io/badge/Rust-edition%202024-orange" alt="Rust edition 2024"></a>
@@ -16,7 +17,8 @@
   <a href="#install">Install</a> |
   <a href="#usage">Usage</a> |
   <a href="#what-is-proved">Proofs</a> |
-  <a href="#development">Development</a>
+  <a href="#development">Development</a> |
+  <a href="https://crates.io/crates/migraft">crates.io</a>
 </p>
 
 <h1>migraft</h1>
@@ -40,6 +42,8 @@ nix run github:conao3/rust-migraft -- migration compute-diff --from file://befor
 ## Install
 
 ```bash
+cargo install migraft
+# or run directly with Nix
 nix run github:conao3/rust-migraft -- --version
 ```
 
