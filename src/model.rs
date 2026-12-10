@@ -540,12 +540,51 @@ leanfran::lean! {
       | .check _ => true
       | _ => false
 
-    def keptConstraint (other : Option TableDef) (c : ConstraintDef) : Bool :=
+    def isKey : ConstraintKind → Bool
+      | .primaryKey _ => true
+      | .unique _ => true
+      | _ => false
+
+    def sameConstraint (other : Option TableDef) (c : ConstraintDef) : Bool :=
       match other with
       | none => false
       | some t => lookup constraintKey [c.name] t.constraints == some c
 
     def hasColumn (t : TableDef) (c : ColumnDef) : Bool := (lookup columnKey [c.name] t.columns).isSome
+
+    /-- Some column of the table at key `k` exists in `a` and `b` with a different type. -/
+    def retypedTable (a b : Schema) (k : List String) : Bool :=
+      match lookup tableKey k a.tables, lookup tableKey k b.tables with
+      | some ta, some tb => ta.columns.any fun c =>
+          match lookup columnKey [c.name] tb.columns with
+          | some bc => bc.dataType != c.dataType
+          | none => false
+      | _, _ => false
+
+    /-- A primary key, unique constraint or unique index of the table at key `k` is dropped or changed. -/
+    def keysChanged (a b : Schema) (k : List String) : Bool :=
+      (match lookup tableKey k a.tables with
+        | some ta => ta.constraints.any fun c => isKey c.kind && !sameConstraint (lookup tableKey k b.tables) c
+        | none => false) ||
+        a.indexes.any fun i => i.unique && [i.schema, i.table] == k && lookup indexKey (indexKey i) b.indexes != some i
+
+    /-- A constraint of the table at key `k` that is unchanged but still has to be dropped and added again:
+        a check on a table whose column types change, or a foreign key whose referenced key is dropped or rebuilt. -/
+    def rebuildConstraint (a b : Schema) (k : List String) (c : ConstraintDef) : Bool :=
+      match c.kind with
+      | .check _ => retypedTable a b k
+      | .foreignKey _ rs rt _ _ _ => keysChanged a b [rs, rt]
+      | _ => false
+
+    def keptConstraint (a b : Schema) (other : Option TableDef) (c : ConstraintDef) : Bool :=
+      match other with
+      | none => false
+      | some t => lookup constraintKey [c.name] t.constraints == some c && !rebuildConstraint a b (tableKey t) c
+
+    /-- An unchanged index is kept unless it is a non-unique index on a table whose column types change.
+        Unique indexes stay, because a kept foreign key may depend on them and PostgreSQL rebuilds them itself. -/
+    def keptIndex (a b : Schema) (other : List IndexDef) (i : IndexDef) : Bool :=
+      lookup indexKey (indexKey i) other == some i && !(retypedTable a b [i.schema, i.table] && !i.unique)
 
     def enumKept (b : Schema) (e : EnumDef) : Bool :=
       match lookup enumKey (enumKey e) b.enums with
@@ -571,11 +610,11 @@ leanfran::lean! {
 
     def dropForeignKeyOps (a b : Schema) : List MigrationOp :=
       a.tables.flatMap fun t =>
-        (t.constraints.filter fun c => isForeignKey c.kind && !keptConstraint (lookup tableKey (tableKey t) b.tables) c).map
+        (t.constraints.filter fun c => isForeignKey c.kind && !keptConstraint a b (lookup tableKey (tableKey t) b.tables) c).map
           fun c => .dropConstraint t.schema t.name c.name
 
     def dropIndexOps (a b : Schema) (online : Bool) : List MigrationOp :=
-      (a.indexes.filter fun i => lookup indexKey (indexKey i) b.indexes != some i).map
+      (a.indexes.filter fun i => !keptIndex a b b.indexes i).map
         fun i => .dropIndex i.schema i.name online
 
     def dropTableOps (a b : Schema) : List MigrationOp :=
@@ -583,13 +622,17 @@ leanfran::lean! {
         match lookup tableKey (tableKey t) b.tables with
         | none => [.dropTable t.schema t.name]
         | some bt =>
-          (t.constraints.filter fun c => !isForeignKey c.kind && !keptConstraint (some bt) c).map
+          (t.constraints.filter fun c => !isForeignKey c.kind && !keptConstraint a b (some bt) c).map
               (fun c => .dropConstraint t.schema t.name c.name) ++
             (t.columns.filter fun c => !hasColumn bt c).map fun c => .dropColumn t.schema t.name c.name
 
     def dropEnumOps (a b : Schema) : List MigrationOp :=
-      (a.enums.filter fun e => !enumKept b e).map
-        fun e => .dropEnum e.schema e.name (lookup enumKey (enumKey e) b.enums).isSome
+      (a.enums.filter fun e => !enumKept b e && (lookup enumKey (enumKey e) b.enums).isSome).map
+        fun e => .dropEnum e.schema e.name true
+
+    def dropRemovedEnumOps (a b : Schema) : List MigrationOp :=
+      (a.enums.filter fun e => (lookup enumKey (enumKey e) b.enums).isNone).map
+        fun e => .dropEnum e.schema e.name false
 
     def createSchemaOps (a b : Schema) : List MigrationOp :=
       (b.schemas.filter fun n => (lookup nameKey [n] a.schemas).isNone).map .createSchema
@@ -612,16 +655,16 @@ leanfran::lean! {
               match lookup columnKey [c.name] old.columns with
               | some oc => alterColumn t.schema t.name oc c online
               | none => []) ++
-            (t.constraints.filter fun c => !isForeignKey c.kind && !keptConstraint (some old) c).flatMap
+            (t.constraints.filter fun c => !isForeignKey c.kind && !keptConstraint a b (some old) c).flatMap
               fun c => addConstraintOps t.schema t.name c (online && isCheck c.kind)
 
     def addForeignKeyOps (a b : Schema) (online : Bool) : List MigrationOp :=
       b.tables.flatMap fun t =>
-        (t.constraints.filter fun c => isForeignKey c.kind && !keptConstraint (lookup tableKey (tableKey t) a.tables) c).flatMap
+        (t.constraints.filter fun c => isForeignKey c.kind && !keptConstraint a b (lookup tableKey (tableKey t) a.tables) c).flatMap
           fun c => addConstraintOps t.schema t.name c online
 
     def createIndexOps (a b : Schema) (online : Bool) : List MigrationOp :=
-      (b.indexes.filter fun i => lookup indexKey (indexKey i) a.indexes != some i).map fun i => .createIndex i online
+      (b.indexes.filter fun i => !keptIndex a b a.indexes i).map fun i => .createIndex i online
 
     def dropSchemaOps (a b : Schema) : List MigrationOp :=
       (a.schemas.filter fun n => (lookup nameKey [n] b.schemas).isNone).map .dropSchema
@@ -629,7 +672,7 @@ leanfran::lean! {
     def diffSchema (a b : Schema) (online : Bool) : List MigrationOp :=
       dropForeignKeyOps a b ++ dropIndexOps a b online ++ dropTableOps a b ++ dropEnumOps a b ++
         createSchemaOps a b ++ createEnumOps a b ++ createTableOps a b online ++ addForeignKeyOps a b online ++
-        createIndexOps a b online ++ dropSchemaOps a b
+        createIndexOps a b online ++ dropRemovedEnumOps a b ++ dropSchemaOps a b
 
     inductive LockLevel where
       | accessShare
@@ -810,12 +853,13 @@ leanfran::lean! {
       | .dropIndex _ _ _ => 0
       | .dropTable _ _ => 0
       | .dropColumn _ _ _ => 0
-      | .dropEnum _ _ _ => 1
+      | .dropEnum _ _ true => 1
       | .createSchema _ => 2
       | .createEnum _ => 3
       | .addEnumValue _ _ _ => 3
       | .createIndex _ _ => 5
-      | .dropSchema _ => 6
+      | .dropEnum _ _ false => 6
+      | .dropSchema _ => 7
       | _ => 4
 
     theorem plan_lens {σ α β : Type} (run1 : σ → β → Except String σ) (key : α → List String)
@@ -1029,9 +1073,9 @@ leanfran::lean! {
       unfold tableRun
       rw [hL, filter_ext_lookup p hs hLs hLk]
 
-    def p0Table (b : Schema) (t : TableDef) : TableDef :=
+    def p0Table (a b : Schema) (t : TableDef) : TableDef :=
       { t with constraints := t.constraints.filter fun c =>
-          !(isForeignKey c.kind && !keptConstraint (lookup tableKey (tableKey t) b.tables) c) }
+          !(isForeignKey c.kind && !keptConstraint a b (lookup tableKey (tableKey t) b.tables) c) }
 
     theorem lookup_match_some {α : Type} {key : α → List String} (k : List String) (l : List α) (f : α → α) :
         (match lookup key k l with | some t => some (f t) | none => lookup key k l) = (lookup key k l).map f := by
@@ -1039,13 +1083,13 @@ leanfran::lean! {
 
     theorem phase0 (a b : Schema) (ha : WF a) :
         ∃ L, applyPlan a (dropForeignKeyOps a b) = .ok { a with tables := L } ∧ Sorted tableKey L ∧
-          ∀ k, lookup tableKey k L = (lookup tableKey k a.tables).map (p0Table b) := by
+          ∀ k, lookup tableKey k L = (lookup tableKey k a.tables).map (p0Table a b) := by
       obtain ⟨L, hL, hLs, hLk⟩ := plan_lens applyOp tableKey Schema.tables (fun s l => { s with tables := l })
         (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
         (fun t => (t.constraints.filter fun c =>
-          isForeignKey c.kind && !keptConstraint (lookup tableKey (tableKey t) b.tables) c).map
+          isForeignKey c.kind && !keptConstraint a b (lookup tableKey (tableKey t) b.tables) c).map
             fun c => MigrationOp.dropConstraint t.schema t.name c.name)
-        some (fun t => some (p0Table b t)) (by intro t x e; cases e; rfl)
+        some (fun t => some (p0Table a b t)) (by intro t x e; cases e; rfl)
         a.tables ha.tables
         (by
           intro t ht s hs hl
@@ -1066,12 +1110,12 @@ leanfran::lean! {
 
     theorem phase1 (a b : Schema) (ha : WF a) (online : Bool) (s : Schema) (hs : s.indexes = a.indexes) :
         ∃ L, applyPlan s (dropIndexOps a b online) = .ok { s with indexes := L } ∧ Sorted indexKey L ∧
-          ∀ k, lookup indexKey k L = (lookup indexKey k a.indexes).filter fun i => lookup indexKey (indexKey i) b.indexes == some i := by
+          ∀ k, lookup indexKey k L = (lookup indexKey k a.indexes).filter (keptIndex a b b.indexes) := by
       have hsi : Sorted indexKey s.indexes := hs ▸ ha.indexes
       obtain ⟨L, hL, hLs, hLk⟩ := plan_lens applyOp indexKey Schema.indexes (fun s l => { s with indexes := l })
         (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
         (fun i => [MigrationOp.dropIndex i.schema i.name online]) some (fun _ => none) (by intro _ _ e; cases e)
-        (a.indexes.filter fun i => lookup indexKey (indexKey i) b.indexes != some i) (sorted_filter _ ha.indexes)
+        (a.indexes.filter fun i => !keptIndex a b b.indexes i) (sorted_filter _ ha.indexes)
         (by
           intro i _ s' _ hl
           have : (lookup indexKey [i.schema, i.name] s'.indexes).isSome = true := by
@@ -1083,28 +1127,28 @@ leanfran::lean! {
           rw [hs]; exact lookup_sorted_mem ha.indexes (List.mem_filter.mp hi).1)
       refine ⟨L, by unfold dropIndexOps; rw [map_as_flatMap]; exact hL, hLs, fun k => ?_⟩
       rw [hLk k, hs, drop_lookup _ ha.indexes k]
-      congr 1; funext i; simp [bne]
+      simp
 
-    def midTable (t bt : TableDef) : TableDef :=
-      { t with columns := t.columns.filter (hasColumn bt), constraints := t.constraints.filter (keptConstraint (some bt)) }
+    def midTable (a b : Schema) (t bt : TableDef) : TableDef :=
+      { t with columns := t.columns.filter (hasColumn bt), constraints := t.constraints.filter (keptConstraint a b (some bt)) }
 
     theorem tableRun_append (t : TableDef) (xs ys : List MigrationOp) :
         tableRun t (xs ++ ys) = (tableRun t xs).bind fun t' => tableRun t' ys := by
       unfold tableRun; rw [List.foldlM_append]; rfl
 
     theorem phase2 (a b : Schema) (ha : WF a) (s : Schema) (hs : Sorted tableKey s.tables)
-        (hl : ∀ k, lookup tableKey k s.tables = (lookup tableKey k a.tables).map (p0Table b)) :
+        (hl : ∀ k, lookup tableKey k s.tables = (lookup tableKey k a.tables).map (p0Table a b)) :
         ∃ L, applyPlan s (dropTableOps a b) = .ok { s with tables := L } ∧ Sorted tableKey L ∧
-          ∀ k, lookup tableKey k L = (lookup tableKey k a.tables).bind fun t => (lookup tableKey k b.tables).map (midTable t) := by
+          ∀ k, lookup tableKey k L = (lookup tableKey k a.tables).bind fun t => (lookup tableKey k b.tables).map (midTable a b t) := by
       obtain ⟨L, hL, hLs, hLk⟩ := plan_lens applyOp tableKey Schema.tables (fun s l => { s with tables := l })
         (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
         (fun t => match lookup tableKey (tableKey t) b.tables with
           | none => [MigrationOp.dropTable t.schema t.name]
           | some bt =>
-            (t.constraints.filter fun c => !isForeignKey c.kind && !keptConstraint (some bt) c).map
+            (t.constraints.filter fun c => !isForeignKey c.kind && !keptConstraint a b (some bt) c).map
                 (fun c => MigrationOp.dropConstraint t.schema t.name c.name) ++
               (t.columns.filter fun c => !hasColumn bt c).map fun c => MigrationOp.dropColumn t.schema t.name c.name)
-        (fun t => some (p0Table b t)) (fun t => (lookup tableKey (tableKey t) b.tables).map (midTable t))
+        (fun t => some (p0Table a b t)) (fun t => (lookup tableKey (tableKey t) b.tables).map (midTable a b t))
         (by intro t x e; simp only [Option.map_eq_some_iff] at e; obtain ⟨_, _, rfl⟩ := e; rfl)
         a.tables ha.tables
         (by
@@ -1121,10 +1165,10 @@ leanfran::lean! {
                 intro op hop
                 simp only [List.mem_append, List.mem_map] at hop
                 rcases hop with ⟨c, _, rfl⟩ | ⟨c, _, rfl⟩ <;> rfl)
-              s' (p0Table b t) _ hs' hl'
+              s' (p0Table a b t) _ hs' hl'
             rw [tableRun_append]
-            have hc : (t.constraints.filter fun c => !isForeignKey c.kind && !keptConstraint (some bt) c) =
-                (p0Table b t).constraints.filter fun c => !isForeignKey c.kind && !keptConstraint (some bt) c := by
+            have hc : (t.constraints.filter fun c => !isForeignKey c.kind && !keptConstraint a b (some bt) c) =
+                (p0Table a b t).constraints.filter fun c => !isForeignKey c.kind && !keptConstraint a b (some bt) c := by
               simp only [p0Table, List.filter_filter]
               apply List.filter_congr
               intro c _
@@ -1137,7 +1181,7 @@ leanfran::lean! {
             congr 2
             apply List.filter_congr
             intro c _
-            cases isForeignKey c.kind <;> cases keptConstraint (some bt) c <;> simp)
+            cases isForeignKey c.kind <;> cases keptConstraint a b (some bt) c <;> simp)
         s hs (fun t ht => by rw [hl, lookup_sorted_mem ha.tables ht]; rfl)
       refine ⟨L, hL, hLs, fun k => ?_⟩
       rw [hLk k, hl k]
@@ -1148,15 +1192,18 @@ leanfran::lean! {
         subst this
         rfl
 
-    theorem phase3 (a b : Schema) (ha : WF a) (s : Schema) (hs : s.enums = a.enums) :
-        ∃ L, applyPlan s (dropEnumOps a b) = .ok { s with enums := L } ∧ Sorted enumKey L ∧
-          ∀ k, lookup enumKey k L = (lookup enumKey k a.enums).filter (enumKept b) := by
-      have hse : Sorted enumKey s.enums := hs ▸ ha.enums
+    theorem phase3 (a : Schema) (ha : WF a) (p : EnumDef → Bool) (r : Bool) (s : Schema) (hse : Sorted enumKey s.enums)
+        (hs : ∀ e ∈ a.enums, p e = true → lookup enumKey (enumKey e) s.enums = some e) :
+        ∃ L, applyPlan s ((a.enums.filter p).map fun e => .dropEnum e.schema e.name r) = .ok { s with enums := L } ∧
+          Sorted enumKey L ∧
+          ∀ k, lookup enumKey k L = match lookup enumKey k (a.enums.filter p) with
+            | some _ => none
+            | none => lookup enumKey k s.enums := by
       obtain ⟨L, hL, hLs, hLk⟩ := plan_lens applyOp enumKey Schema.enums (fun s l => { s with enums := l })
         (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
-        (fun e => [MigrationOp.dropEnum e.schema e.name (lookup enumKey (enumKey e) b.enums).isSome]) some (fun _ => none)
+        (fun e => [MigrationOp.dropEnum e.schema e.name r]) some (fun _ => none)
         (by intro _ _ e; cases e)
-        (a.enums.filter fun e => !enumKept b e) (sorted_filter _ ha.enums)
+        (a.enums.filter p) (sorted_filter _ ha.enums)
         (by
           intro e _ s' _ hl
           have : (lookup enumKey [e.schema, e.name] s'.enums).isSome = true := by
@@ -1165,10 +1212,10 @@ leanfran::lean! {
           simp only [List.foldlM_cons, List.foldlM_nil, applyOp, this]; rfl)
         s hse (by
           intro e he
-          rw [hs]; exact lookup_sorted_mem ha.enums (List.mem_filter.mp he).1)
-      refine ⟨L, by unfold dropEnumOps; rw [map_as_flatMap]; exact hL, hLs, fun k => ?_⟩
-      rw [hLk k, hs, drop_lookup _ ha.enums k]
-      congr 1; funext e; simp
+          exact hs e (List.mem_filter.mp he).1 (List.mem_filter.mp he).2)
+      refine ⟨L, by rw [map_as_flatMap]; exact hL, hLs, fun k => ?_⟩
+      rw [hLk k]
+      cases lookup enumKey k (a.enums.filter p) <;> rfl
 
     theorem phase4 (a b : Schema) (ha : WF a) (hb : WF b) (s : Schema) (hs : s.schemas = a.schemas) :
         ∃ L, applyPlan s (createSchemaOps a b) = .ok { s with schemas := L } ∧ Sorted nameKey L ∧
@@ -1243,7 +1290,7 @@ leanfran::lean! {
       simpa [enumKey] using h
 
     theorem phase5 (a b : Schema) (hb : WF b) (s : Schema) (hs : Sorted enumKey s.enums)
-        (hl : ∀ k, lookup enumKey k s.enums = (lookup enumKey k a.enums).filter (enumKept b)) :
+        (hl : ∀ e ∈ b.enums, lookup enumKey (enumKey e) s.enums = (lookup enumKey (enumKey e) a.enums).filter (enumKept b)) :
         ∃ L, applyPlan s (createEnumOps a b) = .ok { s with enums := L } ∧ Sorted enumKey L ∧
           ∀ k, lookup enumKey k L = match lookup enumKey k b.enums with
             | some e => some e
@@ -1291,7 +1338,7 @@ leanfran::lean! {
               rw [Option.filter, hkept] at hl'
               simp only [hp, Bool.false_eq_true, ite_false] at hl'
               exact create hl')
-        s hs (fun e _ => hl (enumKey e))
+        s hs hl
       refine ⟨L, hL, hLs, fun k => ?_⟩
       rw [hLk k]
       cases lookup enumKey k b.enums <;> rfl
@@ -1413,28 +1460,39 @@ leanfran::lean! {
         rw [lookup_setK _ _ _ _ hv]; simp
       cases nv <;> simp [addConstraintOps, tableRun, tableStep, hl, bind, Except.bind, hsome] <;> rfl
 
-    def p6Table (a : Schema) (bt : TableDef) : TableDef :=
+    def p6Table (a b : Schema) (bt : TableDef) : TableDef :=
       { bt with constraints := bt.constraints.filter fun c =>
-          !isForeignKey c.kind || keptConstraint (lookup tableKey (tableKey bt) a.tables) c }
+          !isForeignKey c.kind || keptConstraint a b (lookup tableKey (tableKey bt) a.tables) c }
+
+    theorem kept_swap (a b : Schema) {t1 t2 : TableDef} (hk : tableKey t1 = tableKey t2) {c1 c2 : ConstraintDef}
+        (h1 : lookup constraintKey [c1.name] t1.constraints = some c1)
+        (h2 : lookup constraintKey [c1.name] t2.constraints = some c2) :
+        keptConstraint a b (some t2) c1 = keptConstraint a b (some t1) c2 := by
+      have hn : constraintKey c2 = [c1.name] := lookup_key h2
+      simp only [constraintKey] at hn
+      simp only [keptConstraint, h2, hn, h1, hk]
+      by_cases e : c2 = c1
+      · subst e; rfl
+      · rw [beq_false_of_ne (a := some c2) (b := some c1) (by simpa using e), beq_false_of_ne (a := some c1) (b := some c2) (by simpa using Ne.symm e)]; rfl
 
     theorem hasColumn_iff {t : TableDef} {c : ColumnDef} : hasColumn t c = true ↔ ∃ x, lookup columnKey [c.name] t.columns = some x := by
       unfold hasColumn; cases lookup columnKey [c.name] t.columns <;> simp
 
-    theorem run_p6 (a : Schema) (old bt : TableDef) (online : Bool)
+    theorem run_p6 (a b : Schema) (old bt : TableDef) (online : Bool)
         (hoc : Sorted columnKey old.columns) (hok : Sorted constraintKey old.constraints)
         (hbc : Sorted columnKey bt.columns) (hbk : Sorted constraintKey bt.constraints)
         (hla : lookup tableKey (tableKey bt) a.tables = some old) :
-        tableRun (midTable old bt)
+        tableRun (midTable a b old bt)
           ((bt.columns.filter fun c => !hasColumn old c).map (.addColumn bt.schema bt.name) ++
             (bt.columns.filter (hasColumn old)).flatMap (fun c =>
               match lookup columnKey [c.name] old.columns with
               | some oc => alterColumn bt.schema bt.name oc c online
               | none => []) ++
-            (bt.constraints.filter fun c => !isForeignKey c.kind && !keptConstraint (some old) c).flatMap
-              fun c => addConstraintOps bt.schema bt.name c (online && isCheck c.kind)) = .ok (p6Table a bt) := by
+            (bt.constraints.filter fun c => !isForeignKey c.kind && !keptConstraint a b (some old) c).flatMap
+              fun c => addConstraintOps bt.schema bt.name c (online && isCheck c.kind)) = .ok (p6Table a b bt) := by
       have hkey : tableKey old = tableKey bt := lookup_key hla
-      have hmc : Sorted columnKey (midTable old bt).columns := sorted_filter _ hoc
-      have hmk : Sorted constraintKey (midTable old bt).constraints := sorted_filter _ hok
+      have hmc : Sorted columnKey (midTable a b old bt).columns := sorted_filter _ hoc
+      have hmk : Sorted constraintKey (midTable a b old bt).constraints := sorted_filter _ hok
       -- step A: added columns
       obtain ⟨C1, hC1, hC1s, hC1k⟩ := plan_lens (fun t op => tableStep op t) columnKey TableDef.columns
         (fun t l => { t with columns := l }) (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
@@ -1446,7 +1504,7 @@ leanfran::lean! {
             show (lookup columnKey (columnKey c) s.columns).isSome = false
             rw [hl]; rfl
           simp only [List.foldlM_cons, List.foldlM_nil, tableStep, this]; rfl)
-        (midTable old bt) hmc
+        (midTable a b old bt) hmc
         (by
           intro c hc
           have hn := (List.mem_filter.mp hc).2
@@ -1470,7 +1528,7 @@ leanfran::lean! {
           simp only [hoc']
           rw [hoc'] at hl
           exact run_alter _ _ oc c online s hs hl)
-        { midTable old bt with columns := C1 } hC1s
+        { midTable a b old bt with columns := C1 } hC1s
         (by
           intro c hc
           have hcb : c ∈ bt.columns := (List.mem_filter.mp hc).1
@@ -1516,32 +1574,28 @@ leanfran::lean! {
         (fun t l => { t with constraints := l }) (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
         (fun c => addConstraintOps bt.schema bt.name c (online && isCheck c.kind)) (fun _ => none) some
         (by intro _ _ e; cases e; rfl)
-        (bt.constraints.filter fun c => !isForeignKey c.kind && !keptConstraint (some old) c) (sorted_filter _ hbk)
+        (bt.constraints.filter fun c => !isForeignKey c.kind && !keptConstraint a b (some old) c) (sorted_filter _ hbk)
         (by
           intro c _ s _ hl
           exact run_addConstraint _ _ c _ s hl)
-        { { midTable old bt with columns := C1 } with columns := C2 } hmk
+        { { midTable a b old bt with columns := C1 } with columns := C2 } hmk
         (by
           intro c hc
           have hcb : c ∈ bt.constraints := (List.mem_filter.mp hc).1
-          have hnk : keptConstraint (some old) c = false := by
+          have hnk : keptConstraint a b (some old) c = false := by
             have := (List.mem_filter.mp hc).2; simp at this; simp [this.2]
-          show lookup constraintKey [c.name] (old.constraints.filter (keptConstraint (some bt))) = none
+          show lookup constraintKey [c.name] (old.constraints.filter (keptConstraint a b (some bt))) = none
           rw [lookup_filter _ _ hok]
           cases ho : lookup constraintKey [c.name] old.constraints with
           | none => rfl
           | some oc =>
             have hko : constraintKey oc = [c.name] := lookup_key ho
             simp only [constraintKey] at hko
-            have : keptConstraint (some bt) oc = false := by
-              simp only [keptConstraint, hko]
-              have hbl : lookup constraintKey [c.name] bt.constraints = some c := lookup_sorted_mem hbk hcb
-              rw [hbl]
-              cases e : (some c == some oc)
-              · rfl
-              · simp at e; subst e; simp [keptConstraint, ho] at hnk
+            have hbl : lookup constraintKey [c.name] bt.constraints = some c := lookup_sorted_mem hbk hcb
+            have : keptConstraint a b (some bt) oc = false := by
+              rw [kept_swap a b hkey (by rw [hko]; exact ho) (by rw [hko]; exact hbl)]; exact hnk
             simp [Option.filter, this])
-      have hcons : K = (p6Table a bt).constraints := by
+      have hcons : K = (p6Table a b bt).constraints := by
         apply sorted_ext hKs (sorted_filter _ hbk)
         intro k
         rw [hKk k]
@@ -1551,37 +1605,36 @@ leanfran::lean! {
         | some c =>
           have hck : constraintKey c = k := lookup_key hk
           simp only [constraintKey] at hck
-          have hmid : lookup constraintKey k (midTable old bt).constraints =
-              if keptConstraint (some old) c then some c else none := by
-            show lookup constraintKey k (old.constraints.filter (keptConstraint (some bt))) = _
+          have hmid : lookup constraintKey k (midTable a b old bt).constraints =
+              if keptConstraint a b (some old) c then some c else none := by
+            show lookup constraintKey k (old.constraints.filter (keptConstraint a b (some bt))) = _
             rw [lookup_filter _ _ hok]
             cases ho : lookup constraintKey k old.constraints with
             | none =>
-              have : keptConstraint (some old) c = false := by simp [keptConstraint, hck, ho]
+              have : keptConstraint a b (some old) c = false := by simp [keptConstraint, hck, ho]
               simp [this]
             | some oc =>
               have hko : constraintKey oc = k := lookup_key ho
               simp only [constraintKey] at hko
-              by_cases e : oc = c
-              · subst e
-                have h1 : keptConstraint (some old) oc = true := by simp [keptConstraint, hck, ho]
-                have h2 : keptConstraint (some bt) oc = true := by simp [keptConstraint, hck, hk]
-                simp [h1, h2, Option.filter]
-              · have h1 : keptConstraint (some old) c = false := by simp [keptConstraint, hck, ho, e]
-                have h2 : keptConstraint (some bt) oc = false := by simp [keptConstraint, hko, hk, Ne.symm e]
-                simp [h1, h2, Option.filter]
+              have hsw : keptConstraint a b (some bt) oc = keptConstraint a b (some old) c :=
+                kept_swap a b hkey (by rw [hko]; exact ho) (by rw [hko]; exact hk)
+              cases hkc : keptConstraint a b (some old) c
+              · simp [Option.filter, hsw, hkc]
+              · have : oc = c := by
+                  simp [keptConstraint, hck, ho] at hkc; exact hkc.1
+                subst this; simp [Option.filter, hsw, hkc]
           rw [hmid]
-          cases hf : isForeignKey c.kind <;> cases hkc : keptConstraint (some old) c <;> simp [Option.filter, hf, hkc]
+          cases hf : isForeignKey c.kind <;> cases hkc : keptConstraint a b (some old) c <;> simp [Option.filter, hf, hkc]
         | none =>
           simp only [Option.filter]
-          show lookup constraintKey k (old.constraints.filter (keptConstraint (some bt))) = none
+          show lookup constraintKey k (old.constraints.filter (keptConstraint a b (some bt))) = none
           rw [lookup_filter _ _ hok]
           cases ho : lookup constraintKey k old.constraints with
           | none => rfl
           | some oc =>
             have hko : constraintKey oc = k := lookup_key ho
             simp only [constraintKey] at hko
-            have : keptConstraint (some bt) oc = false := by simp [keptConstraint, hko, hk]
+            have : keptConstraint a b (some bt) oc = false := by simp [keptConstraint, hko, hk]
             simp [Option.filter, this]
       rw [tableRun_append, tableRun_append, map_as_flatMap]
       unfold tableRun at *
@@ -1609,9 +1662,9 @@ leanfran::lean! {
       cases nv <;> simp [addConstraintOps] at hop <;> rcases hop with rfl | rfl <;> rfl
 
     theorem phase6 (a b : Schema) (ha : WF a) (hb : WF b) (online : Bool) (s : Schema) (hs : Sorted tableKey s.tables)
-        (hl : ∀ k, lookup tableKey k s.tables = (lookup tableKey k a.tables).bind fun t => (lookup tableKey k b.tables).map (midTable t)) :
+        (hl : ∀ k, lookup tableKey k s.tables = (lookup tableKey k a.tables).bind fun t => (lookup tableKey k b.tables).map (midTable a b t)) :
         ∃ L, applyPlan s (createTableOps a b online) = .ok { s with tables := L } ∧ Sorted tableKey L ∧
-          ∀ k, lookup tableKey k L = (lookup tableKey k b.tables).map (p6Table a) := by
+          ∀ k, lookup tableKey k L = (lookup tableKey k b.tables).map (p6Table a b) := by
       obtain ⟨L, hL, hLs, hLk⟩ := plan_lens applyOp tableKey Schema.tables (fun s l => { s with tables := l })
         (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
         (fun t => match lookup tableKey (tableKey t) a.tables with
@@ -1622,9 +1675,9 @@ leanfran::lean! {
                 match lookup columnKey [c.name] old.columns with
                 | some oc => alterColumn t.schema t.name oc c online
                 | none => []) ++
-              (t.constraints.filter fun c => !isForeignKey c.kind && !keptConstraint (some old) c).flatMap
+              (t.constraints.filter fun c => !isForeignKey c.kind && !keptConstraint a b (some old) c).flatMap
                 fun c => addConstraintOps t.schema t.name c (online && isCheck c.kind))
-        (fun bt => (lookup tableKey (tableKey bt) a.tables).map fun t => midTable t bt) (fun bt => some (p6Table a bt))
+        (fun bt => (lookup tableKey (tableKey bt) a.tables).map fun t => midTable a b t bt) (fun bt => some (p6Table a b bt))
         (by intro _ _ e; cases e; rfl)
         b.tables hb.tables
         (by
@@ -1635,7 +1688,7 @@ leanfran::lean! {
             have hn : (lookup tableKey (tableKey (stripForeignKeys bt)) s'.tables).isSome = false := by
               show (lookup tableKey (tableKey bt) s'.tables).isSome = false
               rw [hl']; rfl
-            have hp : p6Table a bt = stripForeignKeys bt := by
+            have hp : p6Table a b bt = stripForeignKeys bt := by
               simp only [p6Table, stripForeignKeys, hla, keptConstraint, Bool.or_false]
             simp only [List.foldlM_cons, List.foldlM_nil, applyOp, hn, hp]; rfl
           | some old =>
@@ -1650,8 +1703,8 @@ leanfran::lean! {
                   · exact alter_table _ _ _ _ _ op hc
                   · simp at hc
                 · exact addConstraint_table _ _ _ _ op hc)
-              s' (midTable old bt) _ hs' hl'
-            exact run_p6 a old bt online (ha.columns old hao) (ha.constraints old hao)
+              s' (midTable a b old bt) _ hs' hl'
+            exact run_p6 a b old bt online (ha.columns old hao) (ha.constraints old hao)
               (hb.columns bt hbt) (hb.constraints bt hbt) hla)
         s hs (by
           intro bt hbt
@@ -1664,15 +1717,15 @@ leanfran::lean! {
       | none => rw [hl k, hk]; cases lookup tableKey k a.tables <;> rfl
 
     theorem phase7 (a b : Schema) (hb : WF b) (online : Bool) (s : Schema) (hs : Sorted tableKey s.tables)
-        (hl : ∀ k, lookup tableKey k s.tables = (lookup tableKey k b.tables).map (p6Table a)) :
+        (hl : ∀ k, lookup tableKey k s.tables = (lookup tableKey k b.tables).map (p6Table a b)) :
         ∃ L, applyPlan s (addForeignKeyOps a b online) = .ok { s with tables := L } ∧ Sorted tableKey L ∧
           ∀ k, lookup tableKey k L = lookup tableKey k b.tables := by
       obtain ⟨L, hL, hLs, hLk⟩ := plan_lens applyOp tableKey Schema.tables (fun s l => { s with tables := l })
         (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
         (fun t => (t.constraints.filter fun c =>
-            isForeignKey c.kind && !keptConstraint (lookup tableKey (tableKey t) a.tables) c).flatMap
+            isForeignKey c.kind && !keptConstraint a b (lookup tableKey (tableKey t) a.tables) c).flatMap
           fun c => addConstraintOps t.schema t.name c online)
-        (fun bt => some (p6Table a bt)) some (by intro _ _ e; cases e; rfl)
+        (fun bt => some (p6Table a b bt)) some (by intro _ _ e; cases e; rfl)
         b.tables hb.tables
         (by
           intro bt hbt s' hs' hl'
@@ -1682,17 +1735,17 @@ leanfran::lean! {
               simp only [List.mem_flatMap] at hop
               obtain ⟨c, _, hc⟩ := hop
               exact addConstraint_table _ _ _ _ op hc)
-            s' (p6Table a bt) bt hs' hl'
+            s' (p6Table a b bt) bt hs' hl'
           obtain ⟨K, hK, hKs, hKk⟩ := plan_lens (fun t op => tableStep op t) constraintKey TableDef.constraints
             (fun t l => { t with constraints := l }) (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
             (fun c => addConstraintOps bt.schema bt.name c online) (fun _ => none) some
             (by intro _ _ e; cases e; rfl)
-            (bt.constraints.filter fun c => isForeignKey c.kind && !keptConstraint (lookup tableKey (tableKey bt) a.tables) c)
+            (bt.constraints.filter fun c => isForeignKey c.kind && !keptConstraint a b (lookup tableKey (tableKey bt) a.tables) c)
             (sorted_filter _ hbk)
             (by
               intro c _ t _ hl2
               exact run_addConstraint _ _ c _ t hl2)
-            (p6Table a bt) (sorted_filter _ hbk)
+            (p6Table a b bt) (sorted_filter _ hbk)
             (by
               intro c hc
               have hcb : c ∈ bt.constraints := (List.mem_filter.mp hc).1
@@ -1714,7 +1767,7 @@ leanfran::lean! {
               rw [lookup_filter _ _ hbk, hk]; rfl
             | some c =>
               cases hf : isForeignKey c.kind <;>
-                cases hkc : keptConstraint (lookup tableKey (tableKey bt) a.tables) c <;> simp [Option.filter, hf, hkc] <;>
+                cases hkc : keptConstraint a b (lookup tableKey (tableKey bt) a.tables) c <;> simp [Option.filter, hf, hkc] <;>
                 (show lookup constraintKey k (bt.constraints.filter _) = some c
                  rw [lookup_filter _ _ hbk, hk]; simp [Option.filter, hf, hkc])
           rw [this]; rfl)
@@ -1726,13 +1779,13 @@ leanfran::lean! {
       | none => rw [hl k, hk]; rfl
 
     theorem phase8 (a b : Schema) (hb : WF b) (online : Bool) (s : Schema) (hs : Sorted indexKey s.indexes)
-        (hl : ∀ k, lookup indexKey k s.indexes = (lookup indexKey k a.indexes).filter fun i => lookup indexKey (indexKey i) b.indexes == some i) :
+        (hl : ∀ k, lookup indexKey k s.indexes = (lookup indexKey k a.indexes).filter (keptIndex a b b.indexes)) :
         ∃ L, applyPlan s (createIndexOps a b online) = .ok { s with indexes := L } ∧ Sorted indexKey L ∧
           ∀ k, lookup indexKey k L = lookup indexKey k b.indexes := by
       obtain ⟨L, hL, hLs, hLk⟩ := plan_lens applyOp indexKey Schema.indexes (fun s l => { s with indexes := l })
         (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
         (fun i => [MigrationOp.createIndex i online]) (fun _ => none) some (by intro _ _ e; cases e; rfl)
-        (b.indexes.filter fun i => lookup indexKey (indexKey i) a.indexes != some i) (sorted_filter _ hb.indexes)
+        (b.indexes.filter fun i => !keptIndex a b a.indexes i) (sorted_filter _ hb.indexes)
         (by
           intro i _ s' _ hl'
           have hn : (lookup indexKey (indexKey i) s'.indexes).isSome = false := by rw [hl']; rfl
@@ -1746,23 +1799,24 @@ leanfran::lean! {
           | none => rfl
           | some j =>
             have hj : indexKey j = indexKey i := lookup_key ho
-            rw [ho] at hp
-            have hne : j ≠ i := by intro e; subst e; simp at hp
-            have : (lookup indexKey (indexKey j) b.indexes == some j) = false := by
-              rw [hj, lookup_sorted_mem hb.indexes hib]; simp [Ne.symm hne]
+            have : keptIndex a b b.indexes j = false := by
+              by_cases e : j = i
+              · subst e; simpa [keptIndex, ho, lookup_sorted_mem hb.indexes hib] using hp
+              · simp [keptIndex, hj, lookup_sorted_mem hb.indexes hib, Ne.symm e]
             simp [Option.filter, this])
       refine ⟨L, by unfold createIndexOps; rw [map_as_flatMap]; exact hL, hLs, fun k => ?_⟩
       rw [hLk k, lookup_filter _ _ hb.indexes]
       cases hk : lookup indexKey k b.indexes with
       | some i =>
-        cases hp : (lookup indexKey (indexKey i) a.indexes != some i)
-        · simp only [Option.filter, hp]
-          rw [hl k]
-          have hik : indexKey i = k := lookup_key hk
-          simp only [bne, Bool.not_eq_false', beq_iff_eq] at hp
-          rw [← hik, hp]
-          simp [Option.filter, hik, hk]
+        have hik : indexKey i = k := lookup_key hk
+        cases hp : keptIndex a b a.indexes i
         · simp [Option.filter, hp]
+        · simp only [Option.filter, hp, Bool.not_true, Bool.false_eq_true, ite_false]
+          rw [hl k]
+          simp only [keptIndex, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hp
+          obtain ⟨ha', hr⟩ := hp
+          rw [hik] at ha'
+          simp [Option.filter, ha', keptIndex, hik, hk, hr]
       | none =>
         simp only [Option.filter]
         rw [hl k]
@@ -1770,7 +1824,7 @@ leanfran::lean! {
         | none => rfl
         | some j =>
           have hj : indexKey j = k := lookup_key ho
-          simp [Option.filter, hj, hk]
+          simp [Option.filter, keptIndex, hj, hk]
 
     theorem phase9 (a b : Schema) (ha : WF a) (hb : WF b) (s : Schema) (hs : Sorted nameKey s.schemas)
         (hl : ∀ k, lookup nameKey k s.schemas = match lookup nameKey k (b.schemas.filter fun n => (lookup nameKey [n] a.schemas).isNone) with
@@ -1827,16 +1881,36 @@ leanfran::lean! {
 
     theorem applyPlan_diffSchema_of_wf (a b : Schema) (online : Bool) (ha : WF a) (hb : WF b) :
         applyPlan a (diffSchema a b online) = .ok b := by
+      let p1 : EnumDef → Bool := fun e => !enumKept b e && (lookup enumKey (enumKey e) b.enums).isSome
+      let p2 : EnumDef → Bool := fun e => (lookup enumKey (enumKey e) b.enums).isNone
       obtain ⟨T0, h0, hT0s, hT0k⟩ := phase0 a b ha
       obtain ⟨I1, h1, hI1s, hI1k⟩ := phase1 a b ha online ⟨a.schemas, a.enums, T0, a.indexes⟩ rfl
       obtain ⟨T2, h2, hT2s, hT2k⟩ := phase2 a b ha ⟨a.schemas, a.enums, T0, I1⟩ hT0s hT0k
-      obtain ⟨E3, h3, hE3s, hE3k⟩ := phase3 a b ha ⟨a.schemas, a.enums, T2, I1⟩ rfl
+      obtain ⟨E3, h3, hE3s, hE3k⟩ := phase3 a ha p1 true ⟨a.schemas, a.enums, T2, I1⟩ ha.enums
+        (fun e he _ => lookup_sorted_mem ha.enums he)
       obtain ⟨S4, h4, hS4s, hS4k⟩ := phase4 a b ha hb ⟨a.schemas, E3, T2, I1⟩ rfl
-      obtain ⟨E5, h5, hE5s, hE5k⟩ := phase5 a b hb ⟨S4, E3, T2, I1⟩ hE3s hE3k
+      obtain ⟨E5, h5, hE5s, hE5k⟩ := phase5 a b hb ⟨S4, E3, T2, I1⟩ hE3s (by
+        intro e he
+        show lookup enumKey (enumKey e) E3 = _
+        rw [hE3k, lookup_filter _ _ ha.enums]
+        cases ho : lookup enumKey (enumKey e) a.enums with
+        | none => rfl
+        | some x =>
+          have hx : enumKey x = enumKey e := lookup_key ho
+          have hbx : (lookup enumKey (enumKey x) b.enums).isSome = true := by rw [hx, lookup_sorted_mem hb.enums he]; rfl
+          cases hk : enumKept b x <;> simp [Option.filter, p1, hk, hbx])
       obtain ⟨T6, h6, hT6s, hT6k⟩ := phase6 a b ha hb online ⟨S4, E5, T2, I1⟩ hT2s hT2k
       obtain ⟨T7, h7, hT7s, hT7k⟩ := phase7 a b hb online ⟨S4, E5, T6, I1⟩ hT6s hT6k
       obtain ⟨I8, h8, hI8s, hI8k⟩ := phase8 a b hb online ⟨S4, E5, T7, I1⟩ hI1s hI1k
-      obtain ⟨S9, h9, hS9s, hS9k⟩ := phase9 a b ha hb ⟨S4, E5, T7, I8⟩ hS4s hS4k
+      obtain ⟨E9, h9, hE9s, hE9k⟩ := phase3 a ha p2 false ⟨S4, E5, T7, I8⟩ hE5s (by
+        intro e he hp
+        have hbn : lookup enumKey (enumKey e) b.enums = none := by simpa [p2] using hp
+        show lookup enumKey (enumKey e) E5 = _
+        rw [hE5k, hbn]
+        show lookup enumKey (enumKey e) E3 = _
+        rw [hE3k, lookup_filter _ _ ha.enums, lookup_sorted_mem ha.enums he]
+        simp [Option.filter, p1, hbn])
+      obtain ⟨S10, h10, hS10s, hS10k⟩ := phase9 a b ha hb ⟨S4, E9, T7, I8⟩ hS4s hS4k
       have c0 : applyPlan a (dropForeignKeyOps a b) = .ok ⟨a.schemas, a.enums, T0, a.indexes⟩ := h0
       have c1 := (applyPlan_append_ok c0 (dropIndexOps a b online)).trans h1
       have c2 := (applyPlan_append_ok c1 (dropTableOps a b)).trans h2
@@ -1846,27 +1920,41 @@ leanfran::lean! {
       have c6 := (applyPlan_append_ok c5 (createTableOps a b online)).trans h6
       have c7 := (applyPlan_append_ok c6 (addForeignKeyOps a b online)).trans h7
       have c8 := (applyPlan_append_ok c7 (createIndexOps a b online)).trans h8
-      have c9 := (applyPlan_append_ok c8 (dropSchemaOps a b)).trans h9
+      have c9 := (applyPlan_append_ok c8 (dropRemovedEnumOps a b)).trans h9
+      have c10 := (applyPlan_append_ok c9 (dropSchemaOps a b)).trans h10
       unfold diffSchema
-      rw [c9]
-      have eS : S9 = b.schemas := sorted_ext hS9s hb.schemas hS9k
+      rw [c10]
+      have eS : S10 = b.schemas := sorted_ext hS10s hb.schemas hS10k
       have eT : T7 = b.tables := sorted_ext hT7s hb.tables hT7k
       have eI : I8 = b.indexes := sorted_ext hI8s hb.indexes hI8k
-      have eE : E5 = b.enums := by
-        apply sorted_ext hE5s hb.enums
+      have eE : E9 = b.enums := by
+        apply sorted_ext hE9s hb.enums
         intro k
-        rw [hE5k k]
+        rw [hE9k k, lookup_filter _ _ ha.enums]
+        show _ = lookup enumKey k b.enums
         cases hk : lookup enumKey k b.enums with
-        | some e => rfl
+        | some e =>
+          show _ = some e
+          have : (lookup enumKey k a.enums).filter p2 = none := by
+            cases ho : lookup enumKey k a.enums with
+            | none => rfl
+            | some x =>
+              have hx : enumKey x = k := lookup_key ho
+              simp [Option.filter, p2, hx, hk]
+          rw [this]
+          show lookup enumKey k E5 = _
+          rw [hE5k, hk]
         | none =>
-          show lookup enumKey k E3 = none
-          rw [hE3k k]
           cases ho : lookup enumKey k a.enums with
-          | none => rfl
-          | some e =>
-            have hek : enumKey e = k := lookup_key ho
-            have : enumKept b e = false := by simp [enumKept, hek, hk]
-            simp [Option.filter, this]
+          | some x =>
+            have hx : enumKey x = k := lookup_key ho
+            simp [Option.filter, p2, hx, hk]
+          | none =>
+            show lookup enumKey k E5 = _
+            rw [hE5k, hk]
+            show lookup enumKey k E3 = _
+            rw [hE3k, lookup_filter _ _ ha.enums, ho]
+            rfl
       subst eS eT eI eE
       rfl
 
@@ -1879,9 +1967,40 @@ leanfran::lean! {
       obtain ⟨n1, t1, nl1, d1⟩ := c
       cases nl1 <;> cases d1 <;> simp [alterColumn]
 
-    theorem kept_self {t : TableDef} {c : ConstraintDef} (hs : Sorted constraintKey t.constraints) (hc : c ∈ t.constraints) :
-        keptConstraint (some t) c = true := by
-      simp [keptConstraint, show [c.name] = constraintKey c from rfl, lookup_sorted_mem hs hc]
+    theorem retyped_self {s : Schema} (hs : WF s) (k : List String) : retypedTable s s k = false := by
+      unfold retypedTable
+      cases h : lookup tableKey k s.tables with
+      | none => rfl
+      | some t =>
+        simp only [List.any_eq_false]
+        intro c hc
+        rw [show [c.name] = columnKey c from rfl, lookup_sorted_mem (hs.columns t (lookup_mem h)) hc]
+        simp
+
+    theorem keysChanged_self {s : Schema} (hs : WF s) (k : List String) : keysChanged s s k = false := by
+      unfold keysChanged
+      rw [Bool.or_eq_false_iff]
+      constructor
+      · cases h : lookup tableKey k s.tables with
+        | none => rfl
+        | some t =>
+          simp only [List.any_eq_false]
+          intro c hc
+          simp [sameConstraint, show [c.name] = constraintKey c from rfl, lookup_sorted_mem (hs.constraints t (lookup_mem h)) hc]
+      · simp only [List.any_eq_false]
+        intro i hi
+        simp [lookup_sorted_mem hs.indexes hi]
+
+    theorem rebuild_self {s : Schema} (hs : WF s) (k : List String) (c : ConstraintDef) : rebuildConstraint s s k c = false := by
+      unfold rebuildConstraint
+      split
+      · exact retyped_self hs k
+      · exact keysChanged_self hs _
+      · rfl
+
+    theorem kept_self {s : Schema} (hws : WF s) {t : TableDef} {c : ConstraintDef} (hs : Sorted constraintKey t.constraints)
+        (hc : c ∈ t.constraints) : keptConstraint s s (some t) c = true := by
+      simp [keptConstraint, show [c.name] = constraintKey c from rfl, lookup_sorted_mem hs hc, rebuild_self hws]
 
     theorem diffSchema_self_empty_of_wf (s : Schema) (online : Bool) (hs : WF s) : diffSchema s s online = [] := by
       have hT : ∀ t ∈ s.tables, lookup tableKey (tableKey t) s.tables = some t := fun t ht => lookup_sorted_mem hs.tables ht
@@ -1889,14 +2008,14 @@ leanfran::lean! {
         intro t ht c hc
         simp [hasColumn, show [c.name] = columnKey c from rfl, lookup_sorted_mem (hs.columns t ht) hc]
       simp only [diffSchema, dropForeignKeyOps, dropIndexOps, dropTableOps, dropEnumOps, createSchemaOps, createEnumOps,
-        createTableOps, addForeignKeyOps, createIndexOps, dropSchemaOps, List.append_eq_nil_iff, List.flatMap_eq_nil_iff,
-        List.map_eq_nil_iff, List.filter_eq_nil_iff]
-      refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
-      · intro t ht c hc; simp [hT t ht, kept_self (hs.constraints t ht) hc]
-      · intro i hi; simp [lookup_sorted_mem hs.indexes hi]
+        createTableOps, addForeignKeyOps, createIndexOps, dropRemovedEnumOps, dropSchemaOps, List.append_eq_nil_iff,
+        List.flatMap_eq_nil_iff, List.map_eq_nil_iff, List.filter_eq_nil_iff]
+      refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
+      · intro t ht c hc; simp [hT t ht, kept_self hs (hs.constraints t ht) hc]
+      · intro i hi; simp [keptIndex, lookup_sorted_mem hs.indexes hi, retyped_self hs]
       · intro t ht
         simp only [hT t ht, List.append_eq_nil_iff, List.map_eq_nil_iff, List.filter_eq_nil_iff]
-        exact ⟨fun c hc => by simp [kept_self (hs.constraints t ht) hc], fun c hc => by simp [hcol t ht c hc]⟩
+        exact ⟨fun c hc => by simp [kept_self hs (hs.constraints t ht) hc], fun c hc => by simp [hcol t ht c hc]⟩
       · intro e he; simp [enumKept, lookup_sorted_mem hs.enums he]
       · intro n hn; simp [show [n] = nameKey n from rfl, lookup_sorted_mem hs.schemas hn]
       · intro e he; simp [lookup_sorted_mem hs.enums he]
@@ -1905,7 +2024,7 @@ leanfran::lean! {
         refine ⟨⟨fun c hc => by simp [hcol t ht c hc], fun c hc => ?_⟩, fun c hc => by
           have h1 := (List.mem_filter.mp hc).1
           have h2 := (List.mem_filter.mp hc).2
-          simp [kept_self (hs.constraints t ht) h1] at h2⟩
+          simp [kept_self hs (hs.constraints t ht) h1] at h2⟩
         have hc' := (List.mem_filter.mp hc).1
         simp [show [c.name] = columnKey c from rfl, lookup_sorted_mem (hs.columns t ht) hc', alterColumn_self]
       · intro t ht
@@ -1913,8 +2032,9 @@ leanfran::lean! {
         intro c hc
         have hc' := (List.mem_filter.mp hc).1
         have := (List.mem_filter.mp hc).2
-        simp [kept_self (hs.constraints t ht) hc'] at this
-      · intro i hi; simp [lookup_sorted_mem hs.indexes hi]
+        simp [kept_self hs (hs.constraints t ht) hc'] at this
+      · intro i hi; simp [keptIndex, lookup_sorted_mem hs.indexes hi, retyped_self hs]
+      · intro e he; simp [lookup_sorted_mem hs.enums he]
       · intro n hn; simp [show [n] = nameKey n from rfl, lookup_sorted_mem hs.schemas hn]
 
     theorem diffSchema_self_empty (s : Schema) (online : Bool) (hs : WellFormed s) : diffSchema s s online = [] :=
@@ -1994,7 +2114,11 @@ leanfran::lean! {
       intro op hop; simp only [createIndexOps, List.mem_map] at hop
       obtain ⟨_, _, rfl⟩ := hop; rfl
 
-    theorem phase_dropSchemaOps (a b : Schema) : ∀ op ∈ dropSchemaOps a b, opPhase op = 6 := by
+    theorem phase_dropRemovedEnumOps (a b : Schema) : ∀ op ∈ dropRemovedEnumOps a b, opPhase op = 6 := by
+      intro op hop; simp only [dropRemovedEnumOps, List.mem_map] at hop
+      obtain ⟨_, _, rfl⟩ := hop; rfl
+
+    theorem phase_dropSchemaOps (a b : Schema) : ∀ op ∈ dropSchemaOps a b, opPhase op = 7 := by
       intro op hop; simp only [dropSchemaOps, List.mem_map] at hop
       obtain ⟨_, _, rfl⟩ := hop; rfl
 
@@ -2005,9 +2129,10 @@ leanfran::lean! {
         map_const_phase (phase_dropTableOps a b), map_const_phase (phase_dropEnumOps a b),
         map_const_phase (phase_createSchemaOps a b), map_const_phase (phase_createEnumOps a b),
         map_const_phase (phase_createTableOps a b online), map_const_phase (phase_addForeignKeyOps a b online),
-        map_const_phase (phase_createIndexOps a b online), map_const_phase (phase_dropSchemaOps a b)]
+        map_const_phase (phase_createIndexOps a b online), map_const_phase (phase_dropRemovedEnumOps a b),
+        map_const_phase (phase_dropSchemaOps a b)]
       simp only [List.pairwise_append, List.pairwise_replicate, List.mem_append, List.mem_replicate]
-      refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩ <;> (try simp) <;> (intros; omega)
+      refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩ <;> (try simp) <;> (intros; omega)
 
     theorem planMigration_ops (a b : Schema) (online : Bool) :
         (planMigration a b online).map PlannedStep.op = diffSchema a b online := by
@@ -2199,8 +2324,10 @@ leanfran::lean! {
       exact decide_eq_true (maxLockLevel_upper steps st h)
 
     theorem isDestructiveOp_iff_drop_phase (op : MigrationOp) :
-        isDestructiveOp op = true ↔ (opPhase op ≤ 1 ∨ opPhase op = 6) := by
+        isDestructiveOp op = true ↔ (opPhase op ≤ 1 ∨ 6 ≤ opPhase op) := by
       cases op <;> simp [isDestructiveOp, opPhase]
+      rename_i recreated
+      cases recreated <;> simp
 
     theorem diffSchema_drops_foreign_keys_first (a b : Schema) (online : Bool) :
         (diffSchema a b online).take (dropForeignKeyOps a b).length = dropForeignKeyOps a b := by

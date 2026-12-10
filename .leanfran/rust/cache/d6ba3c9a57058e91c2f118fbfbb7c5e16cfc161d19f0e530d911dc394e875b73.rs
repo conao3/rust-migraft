@@ -40,6 +40,2431 @@ pub(crate) unsafe fn l_model_isCheck(mut x_1: Obj) -> u8 {
     unused_unsafe,
     clippy::all
 )]
+pub(crate) unsafe fn l_model_keysChanged(mut x_1: Obj, mut x_2: Obj, mut x_3: Obj) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    __frame.own(x_3, 1);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: u8 = 0;
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
+    let mut x_12: u8 = 0;
+    x_4 = rt::lean_ctor_get(x_1, 2);
+    rt::lean_inc(x_4);
+    __frame.own(x_4, 1);
+    x_5 = rt::lean_ctor_get(x_1, 3);
+    rt::lean_inc(x_5);
+    __frame.own(x_5, 1);
+    __frame.transfer(x_1);
+    rt::lean_dec_ref(x_1);
+    x_6 = l_model_wellFormed___closed__0();
+    rt::check_pending_panic();
+    rt::lean_inc(x_3);
+    __frame.own(x_3, 1);
+    __frame.transfer(x_6);
+    __frame.transfer(x_3);
+    __frame.transfer(x_4);
+    x_7 = l_model_lookup___redArg(x_6, x_3, x_4);
+    __frame.own(x_7, 1);
+    rt::check_pending_panic();
+    match rt::lean_obj_tag(x_7) {
+        0 => {
+            __frame.transfer(x_2);
+            __frame.transfer(x_5);
+            x_8 = l_List_any___at___00model_keysChanged_spec__1(x_3, x_2, x_5);
+            rt::check_pending_panic();
+            __frame.transfer(x_3);
+            rt::lean_dec(x_3);
+            return x_8;
+        }
+        1 => {
+            x_9 = rt::lean_ctor_get(x_7, 0);
+            rt::lean_inc(x_9);
+            __frame.own(x_9, 1);
+            __frame.transfer(x_7);
+            rt::lean_dec_ref(x_7);
+            x_10 = rt::lean_ctor_get(x_9, 3);
+            rt::lean_inc(x_10);
+            __frame.own(x_10, 1);
+            __frame.transfer(x_9);
+            rt::lean_dec(x_9);
+            rt::lean_inc(x_3);
+            __frame.own(x_3, 1);
+            rt::lean_inc_ref(x_2);
+            __frame.own(x_2, 1);
+            __frame.transfer(x_2);
+            __frame.transfer(x_3);
+            __frame.transfer(x_10);
+            x_11 = l_List_any___at___00model_keysChanged_spec__2(x_2, x_3, x_10);
+            rt::check_pending_panic();
+            match x_11 as u32 {
+                0 => {
+                    __frame.transfer(x_2);
+                    __frame.transfer(x_5);
+                    x_12 = l_List_any___at___00model_keysChanged_spec__1(x_3, x_2, x_5);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_3);
+                    rt::lean_dec(x_3);
+                    return x_12;
+                }
+                1 => {
+                    __frame.transfer(x_5);
+                    rt::lean_dec(x_5);
+                    __frame.transfer(x_3);
+                    rt::lean_dec(x_3);
+                    __frame.transfer(x_2);
+                    rt::lean_dec_ref(x_2);
+                    return x_11;
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            }
+        }
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    clippy::all
+)]
+unsafe fn l_model_wellFormed___closed__0_init() -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    let mut x_1: Obj = rt::lean_box(0);
+    x_1 = rt::lean_alloc_closure(l_model_tableKey___boxed as *const (), 1, 0);
+    __frame.own(x_1, 1);
+    __frame.transfer(x_1);
+    return x_1;
+}
+#[allow(dead_code, non_snake_case, clippy::all)]
+pub(crate) unsafe fn l_model_wellFormed___closed__0() -> Obj {
+    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
+    if let Some(v) = CELL.with(|c| c.get().copied()) {
+        return v;
+    }
+    let v = l_model_wellFormed___closed__0_init();
+    rt::lean_mark_persistent(v);
+    CELL.with(|c| *c.get_or_init(|| v))
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_model_tableKey___boxed(mut x_1: Obj) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    let mut x_2: Obj = rt::lean_box(0);
+    x_2 = l_model_tableKey(x_1);
+    __frame.own(x_2, 1);
+    rt::check_pending_panic();
+    __frame.transfer(x_1);
+    rt::lean_dec_ref(x_1);
+    __frame.transfer(x_2);
+    return x_2;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_model_tableKey(mut x_1: Obj) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    x_2 = rt::lean_ctor_get(x_1, 0);
+    x_3 = rt::lean_ctor_get(x_1, 1);
+    x_4 = rt::lean_box(0);
+    __frame.own(x_4, 1);
+    rt::lean_inc_ref(x_3);
+    __frame.own(x_3, 1);
+    __frame.transfer(x_3);
+    __frame.transfer(x_4);
+    x_5 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+    rt::lean_ctor_set(x_5, 0, x_3);
+    rt::lean_ctor_set(x_5, 1, x_4);
+    __frame.own(x_5, 1);
+    rt::lean_inc_ref(x_2);
+    __frame.own(x_2, 1);
+    __frame.transfer(x_2);
+    __frame.transfer(x_5);
+    x_6 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+    rt::lean_ctor_set(x_6, 0, x_2);
+    rt::lean_ctor_set(x_6, 1, x_5);
+    __frame.own(x_6, 1);
+    __frame.transfer(x_6);
+    return x_6;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_model_lookup___redArg(mut x_1: Obj, mut x_2: Obj, mut x_3: Obj) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    __frame.own(x_3, 1);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: u8 = 0;
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => match rt::lean_obj_tag(x_3) {
+                0 => {
+                    __frame.transfer(x_2);
+                    rt::lean_dec(x_2);
+                    __frame.transfer(x_1);
+                    rt::lean_dec_ref(x_1);
+                    x_4 = rt::lean_box(0);
+                    __frame.own(x_4, 1);
+                    __frame.transfer(x_4);
+                    return x_4;
+                }
+                1 => {
+                    x_5 = rt::lean_ctor_get(x_3, 0);
+                    rt::lean_inc_n(x_5, 2);
+                    __frame.own(x_5, 2);
+                    x_6 = rt::lean_ctor_get(x_3, 1);
+                    rt::lean_inc(x_6);
+                    __frame.own(x_6, 1);
+                    __frame.transfer(x_3);
+                    rt::lean_dec_ref(x_3);
+                    x_7 =
+                        rt::lean_alloc_closure(l_instDecidableEqString___boxed as *const (), 2, 0);
+                    __frame.own(x_7, 1);
+                    rt::lean_inc_ref(x_1);
+                    __frame.own(x_1, 1);
+                    __frame.transfer(x_1);
+                    __frame.transfer(x_5);
+                    x_8 = rt::lean_apply_1(x_1, x_5);
+                    __frame.own(x_8, 1);
+                    rt::check_pending_panic();
+                    rt::lean_inc(x_2);
+                    __frame.own(x_2, 1);
+                    __frame.transfer(x_7);
+                    __frame.transfer(x_8);
+                    __frame.transfer(x_2);
+                    x_9 = l_instDecidableEqList___redArg(x_7, x_8, x_2);
+                    rt::check_pending_panic();
+                    match x_9 as u32 {
+                        0 => {
+                            __frame.transfer(x_5);
+                            rt::lean_dec(x_5);
+                            {
+                                let t_0 = x_1;
+                                let t_1 = x_2;
+                                let t_2 = x_6;
+                                x_1 = t_0;
+                                x_2 = t_1;
+                                x_3 = t_2;
+                            }
+                            __blk = 0;
+                            continue 'body;
+                        }
+                        1 => {
+                            __frame.transfer(x_6);
+                            rt::lean_dec(x_6);
+                            __frame.transfer(x_2);
+                            rt::lean_dec(x_2);
+                            __frame.transfer(x_1);
+                            rt::lean_dec_ref(x_1);
+                            __frame.transfer(x_5);
+                            x_11 = rt::lean_alloc_ctor(
+                                1,
+                                1,
+                                0 * core::mem::size_of::<usize>() as u32 + 0,
+                            );
+                            rt::lean_ctor_set(x_11, 0, x_5);
+                            __frame.own(x_11, 1);
+                            __frame.transfer(x_11);
+                            return x_11;
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_instDecidableEqString___boxed(mut x_1: Obj, mut x_2: Obj) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    let mut x_3: u8 = 0;
+    let mut x_4: Obj = rt::lean_box(0);
+    x_3 = l_instDecidableEqString(x_1, x_2);
+    rt::check_pending_panic();
+    __frame.transfer(x_2);
+    rt::lean_dec_ref(x_2);
+    __frame.transfer(x_1);
+    rt::lean_dec_ref(x_1);
+    x_4 = rt::lean_box(x_3 as usize);
+    __frame.own(x_4, 1);
+    __frame.transfer(x_4);
+    return x_4;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_instDecidableEqString(mut x_1: Obj, mut x_2: Obj) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    let mut x_3: u8 = 0;
+    x_3 = rt::lean_string_dec_eq(x_1, x_2);
+    rt::check_pending_panic();
+    return x_3;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_instDecidableEqList___redArg(
+    mut x_1: Obj,
+    mut x_2: Obj,
+    mut x_3: Obj,
+) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    __frame.own(x_3, 1);
+    let mut x_4: u8 = 0;
+    let mut x_5: u8 = 0;
+    let mut x_6: u8 = 0;
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: u8 = 0;
+    let mut x_13: u8 = 0;
+    let mut x_14: u8 = 0;
+    match rt::lean_obj_tag(x_2) {
+        0 => {
+            __frame.transfer(x_1);
+            rt::lean_dec_ref(x_1);
+            match rt::lean_obj_tag(x_3) {
+                0 => {
+                    x_4 = 1u8;
+                    return x_4;
+                }
+                1 => {
+                    __frame.transfer(x_3);
+                    rt::lean_dec_ref(x_3);
+                    x_5 = 0u8;
+                    return x_5;
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            }
+        }
+        1 => match rt::lean_obj_tag(x_3) {
+            0 => {
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                __frame.transfer(x_1);
+                rt::lean_dec_ref(x_1);
+                x_6 = 0u8;
+                return x_6;
+            }
+            1 => {
+                x_7 = rt::lean_ctor_get(x_2, 0);
+                rt::lean_inc(x_7);
+                __frame.own(x_7, 1);
+                x_8 = rt::lean_ctor_get(x_2, 1);
+                rt::lean_inc(x_8);
+                __frame.own(x_8, 1);
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                x_9 = rt::lean_ctor_get(x_3, 0);
+                rt::lean_inc(x_9);
+                __frame.own(x_9, 1);
+                x_10 = rt::lean_ctor_get(x_3, 1);
+                rt::lean_inc(x_10);
+                __frame.own(x_10, 1);
+                __frame.transfer(x_3);
+                rt::lean_dec_ref(x_3);
+                rt::lean_inc_ref(x_1);
+                __frame.own(x_1, 1);
+                __frame.transfer(x_1);
+                __frame.transfer(x_7);
+                __frame.transfer(x_9);
+                x_11 = rt::lean_apply_2(x_1, x_7, x_9);
+                __frame.own(x_11, 1);
+                rt::check_pending_panic();
+                x_12 = rt::lean_unbox(x_11) as u8;
+                match x_12 as u32 {
+                    0 => {
+                        __frame.transfer(x_10);
+                        rt::lean_dec(x_10);
+                        __frame.transfer(x_8);
+                        rt::lean_dec(x_8);
+                        __frame.transfer(x_1);
+                        rt::lean_dec_ref(x_1);
+                        x_13 = rt::lean_unbox(x_11) as u8;
+                        return x_13;
+                    }
+                    1 => {
+                        __frame.transfer(x_1);
+                        __frame.transfer(x_8);
+                        __frame.transfer(x_10);
+                        x_14 = l_List_hasDecEq___redArg(x_1, x_8, x_10);
+                        rt::check_pending_panic();
+                        return x_14;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        },
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_List_hasDecEq___redArg(mut x_1: Obj, mut x_2: Obj, mut x_3: Obj) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    __frame.own(x_3, 1);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: u8 = 0;
+    __frame.transfer(x_1);
+    x_4 = rt::lean_alloc_closure(
+        l_instBEqOfDecidableEq___redArg___lam__0___boxed as *const (),
+        3,
+        1,
+    );
+    rt::lean_closure_set(x_4, 0, x_1);
+    __frame.own(x_4, 1);
+    __frame.transfer(x_4);
+    __frame.transfer(x_2);
+    __frame.transfer(x_3);
+    x_5 = l_List_beq___redArg(x_4, x_2, x_3);
+    rt::check_pending_panic();
+    return x_5;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_instBEqOfDecidableEq___redArg___lam__0___boxed(
+    mut x_1: Obj,
+    mut x_2: Obj,
+    mut x_3: Obj,
+) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    __frame.own(x_3, 1);
+    let mut x_4: u8 = 0;
+    let mut x_5: Obj = rt::lean_box(0);
+    __frame.transfer(x_1);
+    __frame.transfer(x_2);
+    __frame.transfer(x_3);
+    x_4 = l_instBEqOfDecidableEq___redArg___lam__0(x_1, x_2, x_3);
+    rt::check_pending_panic();
+    x_5 = rt::lean_box(x_4 as usize);
+    __frame.own(x_5, 1);
+    __frame.transfer(x_5);
+    return x_5;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_instBEqOfDecidableEq___redArg___lam__0(
+    mut x_1: Obj,
+    mut x_2: Obj,
+    mut x_3: Obj,
+) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    __frame.own(x_3, 1);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: u8 = 0;
+    __frame.transfer(x_1);
+    __frame.transfer(x_2);
+    __frame.transfer(x_3);
+    x_4 = rt::lean_apply_2(x_1, x_2, x_3);
+    __frame.own(x_4, 1);
+    rt::check_pending_panic();
+    x_5 = rt::lean_unbox(x_4) as u8;
+    return x_5;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_List_beq___redArg(mut x_1: Obj, mut x_2: Obj, mut x_3: Obj) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    __frame.own(x_3, 1);
+    let mut x_4: u8 = 0;
+    let mut x_5: u8 = 0;
+    let mut x_6: u8 = 0;
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: u8 = 0;
+    let mut x_13: u8 = 0;
+    let mut x_14: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => match rt::lean_obj_tag(x_2) {
+                0 => {
+                    __frame.transfer(x_1);
+                    rt::lean_dec_ref(x_1);
+                    match rt::lean_obj_tag(x_3) {
+                        0 => {
+                            x_4 = 1u8;
+                            return x_4;
+                        }
+                        1 => {
+                            __frame.transfer(x_3);
+                            rt::lean_dec_ref(x_3);
+                            x_5 = 0u8;
+                            return x_5;
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                1 => match rt::lean_obj_tag(x_3) {
+                    0 => {
+                        __frame.transfer(x_2);
+                        rt::lean_dec_ref(x_2);
+                        __frame.transfer(x_1);
+                        rt::lean_dec_ref(x_1);
+                        x_6 = 0u8;
+                        return x_6;
+                    }
+                    1 => {
+                        x_7 = rt::lean_ctor_get(x_2, 0);
+                        rt::lean_inc(x_7);
+                        __frame.own(x_7, 1);
+                        x_8 = rt::lean_ctor_get(x_2, 1);
+                        rt::lean_inc(x_8);
+                        __frame.own(x_8, 1);
+                        __frame.transfer(x_2);
+                        rt::lean_dec_ref(x_2);
+                        x_9 = rt::lean_ctor_get(x_3, 0);
+                        rt::lean_inc(x_9);
+                        __frame.own(x_9, 1);
+                        x_10 = rt::lean_ctor_get(x_3, 1);
+                        rt::lean_inc(x_10);
+                        __frame.own(x_10, 1);
+                        __frame.transfer(x_3);
+                        rt::lean_dec_ref(x_3);
+                        rt::lean_inc_ref(x_1);
+                        __frame.own(x_1, 1);
+                        __frame.transfer(x_1);
+                        __frame.transfer(x_7);
+                        __frame.transfer(x_9);
+                        x_11 = rt::lean_apply_2(x_1, x_7, x_9);
+                        __frame.own(x_11, 1);
+                        rt::check_pending_panic();
+                        x_12 = rt::lean_unbox(x_11) as u8;
+                        match x_12 as u32 {
+                            0 => {
+                                __frame.transfer(x_10);
+                                rt::lean_dec(x_10);
+                                __frame.transfer(x_8);
+                                rt::lean_dec(x_8);
+                                __frame.transfer(x_1);
+                                rt::lean_dec_ref(x_1);
+                                x_13 = rt::lean_unbox(x_11) as u8;
+                                return x_13;
+                            }
+                            1 => {
+                                {
+                                    let t_0 = x_1;
+                                    let t_1 = x_8;
+                                    let t_2 = x_10;
+                                    x_1 = t_0;
+                                    x_2 = t_1;
+                                    x_3 = t_2;
+                                }
+                                __blk = 0;
+                                continue 'body;
+                            }
+                            _ => rt::lean_internal_panic_unreachable(),
+                        }
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                },
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_List_any___at___00model_keysChanged_spec__1(
+    mut x_1: Obj,
+    mut x_2: Obj,
+    mut x_3: Obj,
+) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_2, 1);
+    __frame.own(x_3, 1);
+    let mut x_4: u8 = 0;
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: u8 = 0;
+    let mut x_11: u8 = 0;
+    let mut x_12: u8 = 0;
+    let mut x_13: u8 = 0;
+    let mut x_14: u8 = 0;
+    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_16: Obj = rt::lean_box(0);
+    let mut x_17: Obj = rt::lean_box(0);
+    let mut x_19: Obj = rt::lean_box(0);
+    let mut x_20: Obj = rt::lean_box(0);
+    let mut x_21: u8 = 0;
+    let mut x_22: Obj = rt::lean_box(0);
+    let mut x_23: Obj = rt::lean_box(0);
+    let mut x_24: Obj = rt::lean_box(0);
+    let mut x_25: Obj = rt::lean_box(0);
+    let mut x_26: Obj = rt::lean_box(0);
+    let mut x_27: u8 = 0;
+    let mut x_28: u8 = 0;
+    let mut x_29: Obj = rt::lean_box(0);
+    let mut x_30: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => match rt::lean_obj_tag(x_3) {
+                0 => {
+                    __frame.transfer(x_2);
+                    rt::lean_dec_ref(x_2);
+                    x_4 = 0u8;
+                    return x_4;
+                }
+                1 => {
+                    x_5 = rt::lean_ctor_get(x_3, 0);
+                    x_6 = rt::lean_ctor_get(x_3, 1);
+                    x_30 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
+                    match x_30 as u32 {
+                        0 => {
+                            {
+                                let t_0 = x_3;
+                                let t_1 = x_30;
+                                x_8 = t_0;
+                                x_9 = t_1;
+                            }
+                            __blk = 1;
+                            continue 'body;
+                        }
+                        1 => {
+                            rt::lean_inc(x_6);
+                            __frame.own(x_6, 1);
+                            rt::lean_inc(x_5);
+                            __frame.own(x_5, 1);
+                            __frame.transfer(x_3);
+                            rt::lean_dec(x_3);
+                            {
+                                let t_0 = rt::lean_box(0);
+                                let t_1 = x_30;
+                                x_8 = t_0;
+                                x_9 = t_1;
+                            }
+                            __blk = 1;
+                            continue 'body;
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            1 => {
+                x_13 = rt::lean_ctor_get_uint8(x_5, 6 * core::mem::size_of::<usize>() as u32 + 0);
+                match x_13 as u32 {
+                    0 => {
+                        __frame.transfer(x_8);
+                        rt::lean_del_object(x_8);
+                        __frame.transfer(x_5);
+                        rt::lean_dec(x_5);
+                        {
+                            let t_0 = x_1;
+                            let t_1 = x_2;
+                            let t_2 = x_6;
+                            x_1 = t_0;
+                            x_2 = t_1;
+                            x_3 = t_2;
+                        }
+                        __blk = 0;
+                        continue 'body;
+                    }
+                    1 => {
+                        x_15 = rt::lean_ctor_get(x_5, 0);
+                        x_16 = rt::lean_ctor_get(x_5, 1);
+                        x_17 = rt::lean_box(0);
+                        __frame.own(x_17, 1);
+                        rt::lean_inc_ref(x_16);
+                        __frame.own(x_16, 1);
+                        match x_9 as u32 {
+                            0 => {
+                                __frame.transfer(x_17);
+                                rt::lean_ctor_set(x_8, 1, x_17);
+                                __frame.transfer(x_16);
+                                rt::lean_ctor_set(x_8, 0, x_16);
+                                {
+                                    let t_0 = x_8;
+                                    x_19 = t_0;
+                                }
+                                __blk = 3;
+                                continue 'body;
+                            }
+                            1 => {
+                                __frame.transfer(x_16);
+                                __frame.transfer(x_17);
+                                x_29 = rt::lean_alloc_ctor(
+                                    1,
+                                    2,
+                                    0 * core::mem::size_of::<usize>() as u32 + 0,
+                                );
+                                rt::lean_ctor_set(x_29, 0, x_16);
+                                rt::lean_ctor_set(x_29, 1, x_17);
+                                __frame.own(x_29, 1);
+                                {
+                                    let t_0 = x_29;
+                                    x_19 = t_0;
+                                }
+                                __blk = 3;
+                                continue 'body;
+                            }
+                            _ => rt::lean_internal_panic_unreachable(),
+                        }
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            2 => match x_11 as u32 {
+                0 => {
+                    {
+                        let t_0 = x_1;
+                        let t_1 = x_2;
+                        let t_2 = x_6;
+                        x_1 = t_0;
+                        x_2 = t_1;
+                        x_3 = t_2;
+                    }
+                    __blk = 0;
+                    continue 'body;
+                }
+                1 => {
+                    __frame.transfer(x_6);
+                    rt::lean_dec(x_6);
+                    __frame.transfer(x_2);
+                    rt::lean_dec_ref(x_2);
+                    return x_11;
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            3 => {
+                rt::lean_inc_ref(x_15);
+                __frame.own(x_15, 1);
+                __frame.transfer(x_15);
+                __frame.transfer(x_19);
+                x_20 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                rt::lean_ctor_set(x_20, 0, x_15);
+                rt::lean_ctor_set(x_20, 1, x_19);
+                __frame.own(x_20, 1);
+                x_21 = l_List_beq___at___00Lean_Syntax_instBEqPreresolved_beq_spec__0(x_20, x_1);
+                rt::check_pending_panic();
+                __frame.transfer(x_20);
+                rt::lean_dec_ref(x_20);
+                match x_21 as u32 {
+                    0 => {
+                        __frame.transfer(x_5);
+                        rt::lean_dec(x_5);
+                        {
+                            let t_0 = x_21;
+                            x_11 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
+                    }
+                    1 => {
+                        x_22 = rt::lean_ctor_get(x_2, 3);
+                        x_23 = l_model_wellFormed___closed__1();
+                        rt::check_pending_panic();
+                        x_24 = l_model_indexKey(x_5);
+                        __frame.own(x_24, 1);
+                        rt::check_pending_panic();
+                        rt::lean_inc(x_22);
+                        __frame.own(x_22, 1);
+                        __frame.transfer(x_23);
+                        __frame.transfer(x_24);
+                        __frame.transfer(x_22);
+                        x_25 = l_model_lookup___redArg(x_23, x_24, x_22);
+                        __frame.own(x_25, 1);
+                        rt::check_pending_panic();
+                        __frame.transfer(x_5);
+                        x_26 =
+                            rt::lean_alloc_ctor(1, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                        rt::lean_ctor_set(x_26, 0, x_5);
+                        __frame.own(x_26, 1);
+                        __frame.transfer(x_25);
+                        __frame.transfer(x_26);
+                        x_27 = l_Option_instBEq_beq___at___00model_keysChanged_spec__0(x_25, x_26);
+                        rt::check_pending_panic();
+                        match x_27 as u32 {
+                            0 => {
+                                {
+                                    let t_0 = x_21;
+                                    x_11 = t_0;
+                                }
+                                __blk = 2;
+                                continue 'body;
+                            }
+                            1 => {
+                                {
+                                    let t_0 = x_1;
+                                    let t_1 = x_2;
+                                    let t_2 = x_6;
+                                    x_1 = t_0;
+                                    x_2 = t_1;
+                                    x_3 = t_2;
+                                }
+                                __blk = 0;
+                                continue 'body;
+                            }
+                            _ => rt::lean_internal_panic_unreachable(),
+                        }
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_List_beq___at___00Lean_Syntax_instBEqPreresolved_beq_spec__0(
+    mut x_1: Obj,
+    mut x_2: Obj,
+) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    let mut x_3: u8 = 0;
+    let mut x_4: u8 = 0;
+    let mut x_5: u8 = 0;
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: u8 = 0;
+    let mut x_11: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => match rt::lean_obj_tag(x_1) {
+                0 => match rt::lean_obj_tag(x_2) {
+                    0 => {
+                        x_3 = 1u8;
+                        return x_3;
+                    }
+                    1 => {
+                        x_4 = 0u8;
+                        return x_4;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                },
+                1 => match rt::lean_obj_tag(x_2) {
+                    0 => {
+                        x_5 = 0u8;
+                        return x_5;
+                    }
+                    1 => {
+                        x_6 = rt::lean_ctor_get(x_1, 0);
+                        x_7 = rt::lean_ctor_get(x_1, 1);
+                        x_8 = rt::lean_ctor_get(x_2, 0);
+                        x_9 = rt::lean_ctor_get(x_2, 1);
+                        x_10 = rt::lean_string_dec_eq(x_6, x_8);
+                        rt::check_pending_panic();
+                        match x_10 as u32 {
+                            0 => {
+                                return x_10;
+                            }
+                            1 => {
+                                {
+                                    let t_0 = x_7;
+                                    let t_1 = x_9;
+                                    x_1 = t_0;
+                                    x_2 = t_1;
+                                }
+                                __blk = 0;
+                                continue 'body;
+                            }
+                            _ => rt::lean_internal_panic_unreachable(),
+                        }
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                },
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    clippy::all
+)]
+unsafe fn l_model_wellFormed___closed__1_init() -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    let mut x_1: Obj = rt::lean_box(0);
+    x_1 = rt::lean_alloc_closure(l_model_indexKey___boxed as *const (), 1, 0);
+    __frame.own(x_1, 1);
+    __frame.transfer(x_1);
+    return x_1;
+}
+#[allow(dead_code, non_snake_case, clippy::all)]
+pub(crate) unsafe fn l_model_wellFormed___closed__1() -> Obj {
+    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
+    if let Some(v) = CELL.with(|c| c.get().copied()) {
+        return v;
+    }
+    let v = l_model_wellFormed___closed__1_init();
+    rt::lean_mark_persistent(v);
+    CELL.with(|c| *c.get_or_init(|| v))
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_model_indexKey___boxed(mut x_1: Obj) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    let mut x_2: Obj = rt::lean_box(0);
+    x_2 = l_model_indexKey(x_1);
+    __frame.own(x_2, 1);
+    rt::check_pending_panic();
+    __frame.transfer(x_1);
+    rt::lean_dec_ref(x_1);
+    __frame.transfer(x_2);
+    return x_2;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_model_indexKey(mut x_1: Obj) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    x_2 = rt::lean_ctor_get(x_1, 0);
+    x_3 = rt::lean_ctor_get(x_1, 2);
+    x_4 = rt::lean_box(0);
+    __frame.own(x_4, 1);
+    rt::lean_inc_ref(x_3);
+    __frame.own(x_3, 1);
+    __frame.transfer(x_3);
+    __frame.transfer(x_4);
+    x_5 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+    rt::lean_ctor_set(x_5, 0, x_3);
+    rt::lean_ctor_set(x_5, 1, x_4);
+    __frame.own(x_5, 1);
+    rt::lean_inc_ref(x_2);
+    __frame.own(x_2, 1);
+    __frame.transfer(x_2);
+    __frame.transfer(x_5);
+    x_6 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+    rt::lean_ctor_set(x_6, 0, x_2);
+    rt::lean_ctor_set(x_6, 1, x_5);
+    __frame.own(x_6, 1);
+    __frame.transfer(x_6);
+    return x_6;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_Option_instBEq_beq___at___00model_keysChanged_spec__0(
+    mut x_1: Obj,
+    mut x_2: Obj,
+) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    let mut x_3: u8 = 0;
+    let mut x_4: u8 = 0;
+    let mut x_5: u8 = 0;
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: u8 = 0;
+    match rt::lean_obj_tag(x_1) {
+        0 => match rt::lean_obj_tag(x_2) {
+            0 => {
+                x_3 = 1u8;
+                return x_3;
+            }
+            1 => {
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                x_4 = 0u8;
+                return x_4;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        },
+        1 => match rt::lean_obj_tag(x_2) {
+            0 => {
+                __frame.transfer(x_1);
+                rt::lean_dec_ref(x_1);
+                x_5 = 0u8;
+                return x_5;
+            }
+            1 => {
+                x_6 = rt::lean_ctor_get(x_1, 0);
+                rt::lean_inc(x_6);
+                __frame.own(x_6, 1);
+                __frame.transfer(x_1);
+                rt::lean_dec_ref(x_1);
+                x_7 = rt::lean_ctor_get(x_2, 0);
+                rt::lean_inc(x_7);
+                __frame.own(x_7, 1);
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                __frame.transfer(x_6);
+                __frame.transfer(x_7);
+                x_8 = l_model_instDecidableEqIndexDef_decEq(x_6, x_7);
+                rt::check_pending_panic();
+                return x_8;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        },
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_model_instDecidableEqIndexDef_decEq(mut x_1: Obj, mut x_2: Obj) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: u8 = 0;
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: Obj = rt::lean_box(0);
+    let mut x_13: u8 = 0;
+    let mut x_14: Obj = rt::lean_box(0);
+    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_16: Obj = rt::lean_box(0);
+    let mut x_18: u8 = 0;
+    let mut x_19: u8 = 0;
+    let mut x_20: Obj = rt::lean_box(0);
+    let mut x_21: u8 = 0;
+    let mut x_22: u8 = 0;
+    let mut x_23: u8 = 0;
+    let mut x_24: u8 = 0;
+    let mut x_25: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => {
+                x_3 = rt::lean_ctor_get(x_1, 0);
+                rt::lean_inc_ref(x_3);
+                __frame.own(x_3, 1);
+                x_4 = rt::lean_ctor_get(x_1, 1);
+                rt::lean_inc_ref(x_4);
+                __frame.own(x_4, 1);
+                x_5 = rt::lean_ctor_get(x_1, 2);
+                rt::lean_inc_ref(x_5);
+                __frame.own(x_5, 1);
+                x_6 = rt::lean_ctor_get_uint8(x_1, 6 * core::mem::size_of::<usize>() as u32 + 0);
+                x_7 = rt::lean_ctor_get(x_1, 3);
+                rt::lean_inc_ref(x_7);
+                __frame.own(x_7, 1);
+                x_8 = rt::lean_ctor_get(x_1, 4);
+                rt::lean_inc(x_8);
+                __frame.own(x_8, 1);
+                x_9 = rt::lean_ctor_get(x_1, 5);
+                rt::lean_inc(x_9);
+                __frame.own(x_9, 1);
+                __frame.transfer(x_1);
+                rt::lean_dec_ref(x_1);
+                x_10 = rt::lean_ctor_get(x_2, 0);
+                rt::lean_inc_ref(x_10);
+                __frame.own(x_10, 1);
+                x_11 = rt::lean_ctor_get(x_2, 1);
+                rt::lean_inc_ref(x_11);
+                __frame.own(x_11, 1);
+                x_12 = rt::lean_ctor_get(x_2, 2);
+                rt::lean_inc_ref(x_12);
+                __frame.own(x_12, 1);
+                x_13 = rt::lean_ctor_get_uint8(x_2, 6 * core::mem::size_of::<usize>() as u32 + 0);
+                x_14 = rt::lean_ctor_get(x_2, 3);
+                rt::lean_inc_ref(x_14);
+                __frame.own(x_14, 1);
+                x_15 = rt::lean_ctor_get(x_2, 4);
+                rt::lean_inc(x_15);
+                __frame.own(x_15, 1);
+                x_16 = rt::lean_ctor_get(x_2, 5);
+                rt::lean_inc(x_16);
+                __frame.own(x_16, 1);
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                x_23 = rt::lean_string_dec_eq(x_3, x_10);
+                rt::check_pending_panic();
+                __frame.transfer(x_10);
+                rt::lean_dec_ref(x_10);
+                __frame.transfer(x_3);
+                rt::lean_dec_ref(x_3);
+                match x_23 as u32 {
+                    0 => {
+                        __frame.transfer(x_16);
+                        rt::lean_dec(x_16);
+                        __frame.transfer(x_15);
+                        rt::lean_dec(x_15);
+                        __frame.transfer(x_14);
+                        rt::lean_dec_ref(x_14);
+                        __frame.transfer(x_12);
+                        rt::lean_dec_ref(x_12);
+                        __frame.transfer(x_11);
+                        rt::lean_dec_ref(x_11);
+                        __frame.transfer(x_9);
+                        rt::lean_dec(x_9);
+                        __frame.transfer(x_8);
+                        rt::lean_dec(x_8);
+                        __frame.transfer(x_7);
+                        rt::lean_dec_ref(x_7);
+                        __frame.transfer(x_5);
+                        rt::lean_dec_ref(x_5);
+                        __frame.transfer(x_4);
+                        rt::lean_dec_ref(x_4);
+                        return x_23;
+                    }
+                    1 => {
+                        x_24 = rt::lean_string_dec_eq(x_4, x_11);
+                        rt::check_pending_panic();
+                        __frame.transfer(x_11);
+                        rt::lean_dec_ref(x_11);
+                        __frame.transfer(x_4);
+                        rt::lean_dec_ref(x_4);
+                        match x_24 as u32 {
+                            0 => {
+                                __frame.transfer(x_16);
+                                rt::lean_dec(x_16);
+                                __frame.transfer(x_15);
+                                rt::lean_dec(x_15);
+                                __frame.transfer(x_14);
+                                rt::lean_dec_ref(x_14);
+                                __frame.transfer(x_12);
+                                rt::lean_dec_ref(x_12);
+                                __frame.transfer(x_9);
+                                rt::lean_dec(x_9);
+                                __frame.transfer(x_8);
+                                rt::lean_dec(x_8);
+                                __frame.transfer(x_7);
+                                rt::lean_dec_ref(x_7);
+                                __frame.transfer(x_5);
+                                rt::lean_dec_ref(x_5);
+                                return x_24;
+                            }
+                            1 => {
+                                x_25 = rt::lean_string_dec_eq(x_5, x_12);
+                                rt::check_pending_panic();
+                                __frame.transfer(x_12);
+                                rt::lean_dec_ref(x_12);
+                                __frame.transfer(x_5);
+                                rt::lean_dec_ref(x_5);
+                                match x_25 as u32 {
+                                    0 => {
+                                        __frame.transfer(x_16);
+                                        rt::lean_dec(x_16);
+                                        __frame.transfer(x_15);
+                                        rt::lean_dec(x_15);
+                                        __frame.transfer(x_14);
+                                        rt::lean_dec_ref(x_14);
+                                        __frame.transfer(x_9);
+                                        rt::lean_dec(x_9);
+                                        __frame.transfer(x_8);
+                                        rt::lean_dec(x_8);
+                                        __frame.transfer(x_7);
+                                        rt::lean_dec_ref(x_7);
+                                        return x_25;
+                                    }
+                                    1 => match x_13 as u32 {
+                                        0 => match x_6 as u32 {
+                                            0 => {
+                                                {
+                                                    let t_0 = x_25;
+                                                    x_18 = t_0;
+                                                }
+                                                __blk = 1;
+                                                continue 'body;
+                                            }
+                                            1 => {
+                                                __frame.transfer(x_16);
+                                                rt::lean_dec(x_16);
+                                                __frame.transfer(x_15);
+                                                rt::lean_dec(x_15);
+                                                __frame.transfer(x_14);
+                                                rt::lean_dec_ref(x_14);
+                                                __frame.transfer(x_9);
+                                                rt::lean_dec(x_9);
+                                                __frame.transfer(x_8);
+                                                rt::lean_dec(x_8);
+                                                __frame.transfer(x_7);
+                                                rt::lean_dec_ref(x_7);
+                                                return x_13;
+                                            }
+                                            _ => rt::lean_internal_panic_unreachable(),
+                                        },
+                                        1 => {
+                                            {
+                                                let t_0 = x_6;
+                                                x_18 = t_0;
+                                            }
+                                            __blk = 1;
+                                            continue 'body;
+                                        }
+                                        _ => rt::lean_internal_panic_unreachable(),
+                                    },
+                                    _ => rt::lean_internal_panic_unreachable(),
+                                }
+                            }
+                            _ => rt::lean_internal_panic_unreachable(),
+                        }
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            1 => match x_18 as u32 {
+                0 => {
+                    __frame.transfer(x_16);
+                    rt::lean_dec(x_16);
+                    __frame.transfer(x_15);
+                    rt::lean_dec(x_15);
+                    __frame.transfer(x_14);
+                    rt::lean_dec_ref(x_14);
+                    __frame.transfer(x_9);
+                    rt::lean_dec(x_9);
+                    __frame.transfer(x_8);
+                    rt::lean_dec(x_8);
+                    __frame.transfer(x_7);
+                    rt::lean_dec_ref(x_7);
+                    return x_18;
+                }
+                1 => {
+                    x_19 = rt::lean_string_dec_eq(x_7, x_14);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_14);
+                    rt::lean_dec_ref(x_14);
+                    __frame.transfer(x_7);
+                    rt::lean_dec_ref(x_7);
+                    match x_19 as u32 {
+                        0 => {
+                            __frame.transfer(x_16);
+                            rt::lean_dec(x_16);
+                            __frame.transfer(x_15);
+                            rt::lean_dec(x_15);
+                            __frame.transfer(x_9);
+                            rt::lean_dec(x_9);
+                            __frame.transfer(x_8);
+                            rt::lean_dec(x_8);
+                            return x_19;
+                        }
+                        1 => {
+                            x_20 = rt::lean_alloc_closure(
+                                l_instDecidableEqString___boxed as *const (),
+                                2,
+                                0,
+                            );
+                            __frame.own(x_20, 1);
+                            rt::lean_inc_ref(x_20);
+                            __frame.own(x_20, 1);
+                            __frame.transfer(x_20);
+                            __frame.transfer(x_8);
+                            __frame.transfer(x_15);
+                            x_21 = l_instDecidableEqList___redArg(x_20, x_8, x_15);
+                            rt::check_pending_panic();
+                            match x_21 as u32 {
+                                0 => {
+                                    __frame.transfer(x_20);
+                                    rt::lean_dec_ref(x_20);
+                                    __frame.transfer(x_16);
+                                    rt::lean_dec(x_16);
+                                    __frame.transfer(x_9);
+                                    rt::lean_dec(x_9);
+                                    return x_21;
+                                }
+                                1 => {
+                                    __frame.transfer(x_20);
+                                    __frame.transfer(x_9);
+                                    __frame.transfer(x_16);
+                                    x_22 = l_Option_instDecidableEq___redArg(x_20, x_9, x_16);
+                                    rt::check_pending_panic();
+                                    return x_22;
+                                }
+                                _ => rt::lean_internal_panic_unreachable(),
+                            }
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_Option_instDecidableEq___redArg(
+    mut x_1: Obj,
+    mut x_2: Obj,
+    mut x_3: Obj,
+) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    __frame.own(x_3, 1);
+    let mut x_4: u8 = 0;
+    let mut x_5: u8 = 0;
+    let mut x_6: u8 = 0;
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: u8 = 0;
+    match rt::lean_obj_tag(x_2) {
+        0 => {
+            __frame.transfer(x_1);
+            rt::lean_dec_ref(x_1);
+            match rt::lean_obj_tag(x_3) {
+                0 => {
+                    x_4 = 1u8;
+                    return x_4;
+                }
+                1 => {
+                    __frame.transfer(x_3);
+                    rt::lean_dec_ref(x_3);
+                    x_5 = 0u8;
+                    return x_5;
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            }
+        }
+        1 => match rt::lean_obj_tag(x_3) {
+            0 => {
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                __frame.transfer(x_1);
+                rt::lean_dec_ref(x_1);
+                x_6 = 0u8;
+                return x_6;
+            }
+            1 => {
+                x_7 = rt::lean_ctor_get(x_2, 0);
+                rt::lean_inc(x_7);
+                __frame.own(x_7, 1);
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                x_8 = rt::lean_ctor_get(x_3, 0);
+                rt::lean_inc(x_8);
+                __frame.own(x_8, 1);
+                __frame.transfer(x_3);
+                rt::lean_dec_ref(x_3);
+                __frame.transfer(x_1);
+                __frame.transfer(x_7);
+                __frame.transfer(x_8);
+                x_9 = rt::lean_apply_2(x_1, x_7, x_8);
+                __frame.own(x_9, 1);
+                rt::check_pending_panic();
+                x_10 = rt::lean_unbox(x_9) as u8;
+                return x_10;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        },
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_List_any___at___00model_keysChanged_spec__2(
+    mut x_1: Obj,
+    mut x_2: Obj,
+    mut x_3: Obj,
+) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    __frame.own(x_3, 1);
+    let mut x_4: u8 = 0;
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_8: u8 = 0;
+    let mut x_9: u8 = 0;
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
+    let mut x_12: Obj = rt::lean_box(0);
+    let mut x_13: Obj = rt::lean_box(0);
+    let mut x_14: Obj = rt::lean_box(0);
+    let mut x_15: u8 = 0;
+    let mut x_16: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => match rt::lean_obj_tag(x_3) {
+                0 => {
+                    __frame.transfer(x_2);
+                    rt::lean_dec(x_2);
+                    __frame.transfer(x_1);
+                    rt::lean_dec_ref(x_1);
+                    x_4 = 0u8;
+                    return x_4;
+                }
+                1 => {
+                    x_5 = rt::lean_ctor_get(x_3, 0);
+                    rt::lean_inc(x_5);
+                    __frame.own(x_5, 1);
+                    x_6 = rt::lean_ctor_get(x_3, 1);
+                    rt::lean_inc(x_6);
+                    __frame.own(x_6, 1);
+                    __frame.transfer(x_3);
+                    rt::lean_dec_ref(x_3);
+                    x_10 = rt::lean_ctor_get(x_5, 1);
+                    x_11 = l_model_isKey(x_10);
+                    rt::check_pending_panic();
+                    match x_11 as u32 {
+                        0 => {
+                            __frame.transfer(x_5);
+                            rt::lean_dec(x_5);
+                            {
+                                let t_0 = x_11;
+                                x_8 = t_0;
+                            }
+                            __blk = 1;
+                            continue 'body;
+                        }
+                        1 => {
+                            x_12 = rt::lean_ctor_get(x_1, 2);
+                            x_13 = l_model_wellFormed___closed__0();
+                            rt::check_pending_panic();
+                            rt::lean_inc(x_12);
+                            __frame.own(x_12, 1);
+                            rt::lean_inc(x_2);
+                            __frame.own(x_2, 1);
+                            __frame.transfer(x_13);
+                            __frame.transfer(x_2);
+                            __frame.transfer(x_12);
+                            x_14 = l_model_lookup___redArg(x_13, x_2, x_12);
+                            __frame.own(x_14, 1);
+                            rt::check_pending_panic();
+                            __frame.transfer(x_14);
+                            __frame.transfer(x_5);
+                            x_15 = l_model_sameConstraint(x_14, x_5);
+                            rt::check_pending_panic();
+                            match x_15 as u32 {
+                                0 => {
+                                    {
+                                        let t_0 = x_11;
+                                        x_8 = t_0;
+                                    }
+                                    __blk = 1;
+                                    continue 'body;
+                                }
+                                1 => {
+                                    {
+                                        let t_0 = x_1;
+                                        let t_1 = x_2;
+                                        let t_2 = x_6;
+                                        x_1 = t_0;
+                                        x_2 = t_1;
+                                        x_3 = t_2;
+                                    }
+                                    __blk = 0;
+                                    continue 'body;
+                                }
+                                _ => rt::lean_internal_panic_unreachable(),
+                            }
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            1 => match x_8 as u32 {
+                0 => {
+                    {
+                        let t_0 = x_1;
+                        let t_1 = x_2;
+                        let t_2 = x_6;
+                        x_1 = t_0;
+                        x_2 = t_1;
+                        x_3 = t_2;
+                    }
+                    __blk = 0;
+                    continue 'body;
+                }
+                1 => {
+                    __frame.transfer(x_6);
+                    rt::lean_dec(x_6);
+                    __frame.transfer(x_2);
+                    rt::lean_dec(x_2);
+                    __frame.transfer(x_1);
+                    rt::lean_dec_ref(x_1);
+                    return x_8;
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_model_isKey(mut x_1: Obj) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    let mut x_2: u8 = 0;
+    let mut x_3: u8 = 0;
+    let mut x_4: u8 = 0;
+    match rt::lean_obj_tag(x_1) {
+        0 => {
+            x_2 = 1u8;
+            return x_2;
+        }
+        1 => {
+            x_3 = 1u8;
+            return x_3;
+        }
+        _ => {
+            x_4 = 0u8;
+            return x_4;
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_model_sameConstraint(mut x_1: Obj, mut x_2: Obj) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    let mut x_3: u8 = 0;
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: u8 = 0;
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: Obj = rt::lean_box(0);
+    let mut x_13: Obj = rt::lean_box(0);
+    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_16: u8 = 0;
+    let mut x_17: Obj = rt::lean_box(0);
+    let mut x_18: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => match rt::lean_obj_tag(x_1) {
+                0 => {
+                    __frame.transfer(x_2);
+                    rt::lean_dec_ref(x_2);
+                    x_3 = 0u8;
+                    return x_3;
+                }
+                1 => {
+                    x_4 = rt::lean_ctor_get(x_1, 0);
+                    x_18 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_1)) as u8;
+                    match x_18 as u32 {
+                        0 => {
+                            {
+                                let t_0 = x_1;
+                                let t_1 = x_18;
+                                x_6 = t_0;
+                                x_7 = t_1;
+                            }
+                            __blk = 1;
+                            continue 'body;
+                        }
+                        1 => {
+                            rt::lean_inc(x_4);
+                            __frame.own(x_4, 1);
+                            __frame.transfer(x_1);
+                            rt::lean_dec(x_1);
+                            {
+                                let t_0 = rt::lean_box(0);
+                                let t_1 = x_18;
+                                x_6 = t_0;
+                                x_7 = t_1;
+                            }
+                            __blk = 1;
+                            continue 'body;
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            1 => {
+                x_8 = rt::lean_ctor_get(x_2, 0);
+                x_9 = rt::lean_ctor_get(x_4, 3);
+                rt::lean_inc(x_9);
+                __frame.own(x_9, 1);
+                __frame.transfer(x_4);
+                rt::lean_dec(x_4);
+                x_10 = l_model_tableWellFormed___closed__1();
+                rt::check_pending_panic();
+                x_11 = rt::lean_box(0);
+                __frame.own(x_11, 1);
+                rt::lean_inc_ref(x_8);
+                __frame.own(x_8, 1);
+                __frame.transfer(x_8);
+                __frame.transfer(x_11);
+                x_12 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                rt::lean_ctor_set(x_12, 0, x_8);
+                rt::lean_ctor_set(x_12, 1, x_11);
+                __frame.own(x_12, 1);
+                __frame.transfer(x_10);
+                __frame.transfer(x_12);
+                __frame.transfer(x_9);
+                x_13 = l_model_lookup___redArg(x_10, x_12, x_9);
+                __frame.own(x_13, 1);
+                rt::check_pending_panic();
+                match x_7 as u32 {
+                    0 => {
+                        __frame.transfer(x_2);
+                        rt::lean_ctor_set(x_6, 0, x_2);
+                        {
+                            let t_0 = x_6;
+                            x_15 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
+                    }
+                    1 => {
+                        __frame.transfer(x_2);
+                        x_17 =
+                            rt::lean_alloc_ctor(1, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                        rt::lean_ctor_set(x_17, 0, x_2);
+                        __frame.own(x_17, 1);
+                        {
+                            let t_0 = x_17;
+                            x_15 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            2 => {
+                __frame.transfer(x_13);
+                __frame.transfer(x_15);
+                x_16 = l_Option_instBEq_beq___at___00model_sameConstraint_spec__0(x_13, x_15);
+                rt::check_pending_panic();
+                return x_16;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    clippy::all
+)]
+unsafe fn l_model_tableWellFormed___closed__1_init() -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    let mut x_1: Obj = rt::lean_box(0);
+    x_1 = rt::lean_alloc_closure(l_model_constraintKey as *const (), 1, 0);
+    __frame.own(x_1, 1);
+    __frame.transfer(x_1);
+    return x_1;
+}
+#[allow(dead_code, non_snake_case, clippy::all)]
+pub(crate) unsafe fn l_model_tableWellFormed___closed__1() -> Obj {
+    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
+    if let Some(v) = CELL.with(|c| c.get().copied()) {
+        return v;
+    }
+    let v = l_model_tableWellFormed___closed__1_init();
+    rt::lean_mark_persistent(v);
+    CELL.with(|c| *c.get_or_init(|| v))
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_model_constraintKey(mut x_1: Obj) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: u8 = 0;
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: u8 = 0;
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => {
+                x_2 = rt::lean_ctor_get(x_1, 0);
+                x_10 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_1)) as u8;
+                match x_10 as u32 {
+                    0 => {
+                        x_11 = rt::lean_ctor_get(x_1, 1);
+                        __frame.transfer(x_11);
+                        rt::lean_dec(x_11);
+                        {
+                            let t_0 = x_1;
+                            let t_1 = x_10;
+                            x_4 = t_0;
+                            x_5 = t_1;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    1 => {
+                        rt::lean_inc(x_2);
+                        __frame.own(x_2, 1);
+                        __frame.transfer(x_1);
+                        rt::lean_dec(x_1);
+                        {
+                            let t_0 = rt::lean_box(0);
+                            let t_1 = x_10;
+                            x_4 = t_0;
+                            x_5 = t_1;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            1 => {
+                x_6 = rt::lean_box(0);
+                __frame.own(x_6, 1);
+                match x_5 as u32 {
+                    0 => {
+                        rt::lean_ctor_set_tag(x_4, 1);
+                        __frame.transfer(x_6);
+                        rt::lean_ctor_set(x_4, 1, x_6);
+                        {
+                            let t_0 = x_4;
+                            x_8 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
+                    }
+                    1 => {
+                        __frame.transfer(x_2);
+                        __frame.transfer(x_6);
+                        x_9 =
+                            rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                        rt::lean_ctor_set(x_9, 0, x_2);
+                        rt::lean_ctor_set(x_9, 1, x_6);
+                        __frame.own(x_9, 1);
+                        {
+                            let t_0 = x_9;
+                            x_8 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            2 => {
+                __frame.transfer(x_8);
+                return x_8;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_Option_instBEq_beq___at___00model_sameConstraint_spec__0(
+    mut x_1: Obj,
+    mut x_2: Obj,
+) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    let mut x_3: u8 = 0;
+    let mut x_4: u8 = 0;
+    let mut x_5: u8 = 0;
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: u8 = 0;
+    match rt::lean_obj_tag(x_1) {
+        0 => match rt::lean_obj_tag(x_2) {
+            0 => {
+                x_3 = 1u8;
+                return x_3;
+            }
+            1 => {
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                x_4 = 0u8;
+                return x_4;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        },
+        1 => match rt::lean_obj_tag(x_2) {
+            0 => {
+                __frame.transfer(x_1);
+                rt::lean_dec_ref(x_1);
+                x_5 = 0u8;
+                return x_5;
+            }
+            1 => {
+                x_6 = rt::lean_ctor_get(x_1, 0);
+                rt::lean_inc(x_6);
+                __frame.own(x_6, 1);
+                __frame.transfer(x_1);
+                rt::lean_dec_ref(x_1);
+                x_7 = rt::lean_ctor_get(x_2, 0);
+                rt::lean_inc(x_7);
+                __frame.own(x_7, 1);
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                __frame.transfer(x_6);
+                __frame.transfer(x_7);
+                x_8 = l_model_instDecidableEqConstraintDef_decEq(x_6, x_7);
+                rt::check_pending_panic();
+                return x_8;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        },
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_model_instDecidableEqConstraintDef_decEq(mut x_1: Obj, mut x_2: Obj) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: u8 = 0;
+    let mut x_8: u8 = 0;
+    x_3 = rt::lean_ctor_get(x_1, 0);
+    rt::lean_inc_ref(x_3);
+    __frame.own(x_3, 1);
+    x_4 = rt::lean_ctor_get(x_1, 1);
+    rt::lean_inc_ref(x_4);
+    __frame.own(x_4, 1);
+    __frame.transfer(x_1);
+    rt::lean_dec_ref(x_1);
+    x_5 = rt::lean_ctor_get(x_2, 0);
+    rt::lean_inc_ref(x_5);
+    __frame.own(x_5, 1);
+    x_6 = rt::lean_ctor_get(x_2, 1);
+    rt::lean_inc_ref(x_6);
+    __frame.own(x_6, 1);
+    __frame.transfer(x_2);
+    rt::lean_dec_ref(x_2);
+    x_7 = rt::lean_string_dec_eq(x_3, x_5);
+    rt::check_pending_panic();
+    __frame.transfer(x_5);
+    rt::lean_dec_ref(x_5);
+    __frame.transfer(x_3);
+    rt::lean_dec_ref(x_3);
+    match x_7 as u32 {
+        0 => {
+            __frame.transfer(x_6);
+            rt::lean_dec_ref(x_6);
+            __frame.transfer(x_4);
+            rt::lean_dec_ref(x_4);
+            return x_7;
+        }
+        1 => {
+            __frame.transfer(x_4);
+            __frame.transfer(x_6);
+            x_8 = l_model_instDecidableEqConstraintKind_decEq(x_4, x_6);
+            rt::check_pending_panic();
+            return x_8;
+        }
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_model_instDecidableEqConstraintKind_decEq(mut x_1: Obj, mut x_2: Obj) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: u8 = 0;
+    let mut x_7: u8 = 0;
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
+    let mut x_12: u8 = 0;
+    let mut x_13: Obj = rt::lean_box(0);
+    let mut x_14: Obj = rt::lean_box(0);
+    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_16: Obj = rt::lean_box(0);
+    let mut x_17: Obj = rt::lean_box(0);
+    let mut x_18: Obj = rt::lean_box(0);
+    let mut x_19: Obj = rt::lean_box(0);
+    let mut x_20: Obj = rt::lean_box(0);
+    let mut x_21: Obj = rt::lean_box(0);
+    let mut x_22: Obj = rt::lean_box(0);
+    let mut x_23: Obj = rt::lean_box(0);
+    let mut x_24: Obj = rt::lean_box(0);
+    let mut x_25: Obj = rt::lean_box(0);
+    let mut x_26: u8 = 0;
+    let mut x_27: u8 = 0;
+    let mut x_28: u8 = 0;
+    let mut x_29: u8 = 0;
+    let mut x_30: u8 = 0;
+    let mut x_31: u8 = 0;
+    let mut x_32: u8 = 0;
+    let mut x_33: Obj = rt::lean_box(0);
+    let mut x_34: Obj = rt::lean_box(0);
+    let mut x_35: u8 = 0;
+    let mut x_36: u8 = 0;
+    match rt::lean_obj_tag(x_1) {
+        0 => match rt::lean_obj_tag(x_2) {
+            0 => {
+                x_3 = rt::lean_ctor_get(x_1, 0);
+                rt::lean_inc(x_3);
+                __frame.own(x_3, 1);
+                __frame.transfer(x_1);
+                rt::lean_dec_ref(x_1);
+                x_4 = rt::lean_ctor_get(x_2, 0);
+                rt::lean_inc(x_4);
+                __frame.own(x_4, 1);
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                x_5 = rt::lean_alloc_closure(l_instDecidableEqString___boxed as *const (), 2, 0);
+                __frame.own(x_5, 1);
+                __frame.transfer(x_5);
+                __frame.transfer(x_3);
+                __frame.transfer(x_4);
+                x_6 = l_instDecidableEqList___redArg(x_5, x_3, x_4);
+                rt::check_pending_panic();
+                return x_6;
+            }
+            _ => {
+                __frame.transfer(x_1);
+                rt::lean_dec_ref(x_1);
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                x_7 = 0u8;
+                return x_7;
+            }
+        },
+        1 => match rt::lean_obj_tag(x_2) {
+            1 => {
+                x_8 = rt::lean_ctor_get(x_1, 0);
+                rt::lean_inc(x_8);
+                __frame.own(x_8, 1);
+                __frame.transfer(x_1);
+                rt::lean_dec_ref(x_1);
+                x_9 = rt::lean_ctor_get(x_2, 0);
+                rt::lean_inc(x_9);
+                __frame.own(x_9, 1);
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                x_10 = rt::lean_alloc_closure(l_instDecidableEqString___boxed as *const (), 2, 0);
+                __frame.own(x_10, 1);
+                __frame.transfer(x_10);
+                __frame.transfer(x_8);
+                __frame.transfer(x_9);
+                x_11 = l_instDecidableEqList___redArg(x_10, x_8, x_9);
+                rt::check_pending_panic();
+                return x_11;
+            }
+            _ => {
+                __frame.transfer(x_1);
+                rt::lean_dec_ref(x_1);
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                x_12 = 0u8;
+                return x_12;
+            }
+        },
+        2 => match rt::lean_obj_tag(x_2) {
+            2 => {
+                x_13 = rt::lean_ctor_get(x_1, 0);
+                rt::lean_inc(x_13);
+                __frame.own(x_13, 1);
+                x_14 = rt::lean_ctor_get(x_1, 1);
+                rt::lean_inc_ref(x_14);
+                __frame.own(x_14, 1);
+                x_15 = rt::lean_ctor_get(x_1, 2);
+                rt::lean_inc_ref(x_15);
+                __frame.own(x_15, 1);
+                x_16 = rt::lean_ctor_get(x_1, 3);
+                rt::lean_inc(x_16);
+                __frame.own(x_16, 1);
+                x_17 = rt::lean_ctor_get(x_1, 4);
+                rt::lean_inc_ref(x_17);
+                __frame.own(x_17, 1);
+                x_18 = rt::lean_ctor_get(x_1, 5);
+                rt::lean_inc_ref(x_18);
+                __frame.own(x_18, 1);
+                __frame.transfer(x_1);
+                rt::lean_dec_ref(x_1);
+                x_19 = rt::lean_ctor_get(x_2, 0);
+                rt::lean_inc(x_19);
+                __frame.own(x_19, 1);
+                x_20 = rt::lean_ctor_get(x_2, 1);
+                rt::lean_inc_ref(x_20);
+                __frame.own(x_20, 1);
+                x_21 = rt::lean_ctor_get(x_2, 2);
+                rt::lean_inc_ref(x_21);
+                __frame.own(x_21, 1);
+                x_22 = rt::lean_ctor_get(x_2, 3);
+                rt::lean_inc(x_22);
+                __frame.own(x_22, 1);
+                x_23 = rt::lean_ctor_get(x_2, 4);
+                rt::lean_inc_ref(x_23);
+                __frame.own(x_23, 1);
+                x_24 = rt::lean_ctor_get(x_2, 5);
+                rt::lean_inc_ref(x_24);
+                __frame.own(x_24, 1);
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                x_25 = rt::lean_alloc_closure(l_instDecidableEqString___boxed as *const (), 2, 0);
+                __frame.own(x_25, 1);
+                rt::lean_inc_ref(x_25);
+                __frame.own(x_25, 1);
+                __frame.transfer(x_25);
+                __frame.transfer(x_13);
+                __frame.transfer(x_19);
+                x_26 = l_instDecidableEqList___redArg(x_25, x_13, x_19);
+                rt::check_pending_panic();
+                match x_26 as u32 {
+                    0 => {
+                        __frame.transfer(x_25);
+                        rt::lean_dec_ref(x_25);
+                        __frame.transfer(x_24);
+                        rt::lean_dec_ref(x_24);
+                        __frame.transfer(x_23);
+                        rt::lean_dec_ref(x_23);
+                        __frame.transfer(x_22);
+                        rt::lean_dec(x_22);
+                        __frame.transfer(x_21);
+                        rt::lean_dec_ref(x_21);
+                        __frame.transfer(x_20);
+                        rt::lean_dec_ref(x_20);
+                        __frame.transfer(x_18);
+                        rt::lean_dec_ref(x_18);
+                        __frame.transfer(x_17);
+                        rt::lean_dec_ref(x_17);
+                        __frame.transfer(x_16);
+                        rt::lean_dec(x_16);
+                        __frame.transfer(x_15);
+                        rt::lean_dec_ref(x_15);
+                        __frame.transfer(x_14);
+                        rt::lean_dec_ref(x_14);
+                        return x_26;
+                    }
+                    1 => {
+                        x_27 = rt::lean_string_dec_eq(x_14, x_20);
+                        rt::check_pending_panic();
+                        __frame.transfer(x_20);
+                        rt::lean_dec_ref(x_20);
+                        __frame.transfer(x_14);
+                        rt::lean_dec_ref(x_14);
+                        match x_27 as u32 {
+                            0 => {
+                                __frame.transfer(x_25);
+                                rt::lean_dec_ref(x_25);
+                                __frame.transfer(x_24);
+                                rt::lean_dec_ref(x_24);
+                                __frame.transfer(x_23);
+                                rt::lean_dec_ref(x_23);
+                                __frame.transfer(x_22);
+                                rt::lean_dec(x_22);
+                                __frame.transfer(x_21);
+                                rt::lean_dec_ref(x_21);
+                                __frame.transfer(x_18);
+                                rt::lean_dec_ref(x_18);
+                                __frame.transfer(x_17);
+                                rt::lean_dec_ref(x_17);
+                                __frame.transfer(x_16);
+                                rt::lean_dec(x_16);
+                                __frame.transfer(x_15);
+                                rt::lean_dec_ref(x_15);
+                                return x_27;
+                            }
+                            1 => {
+                                x_28 = rt::lean_string_dec_eq(x_15, x_21);
+                                rt::check_pending_panic();
+                                __frame.transfer(x_21);
+                                rt::lean_dec_ref(x_21);
+                                __frame.transfer(x_15);
+                                rt::lean_dec_ref(x_15);
+                                match x_28 as u32 {
+                                    0 => {
+                                        __frame.transfer(x_25);
+                                        rt::lean_dec_ref(x_25);
+                                        __frame.transfer(x_24);
+                                        rt::lean_dec_ref(x_24);
+                                        __frame.transfer(x_23);
+                                        rt::lean_dec_ref(x_23);
+                                        __frame.transfer(x_22);
+                                        rt::lean_dec(x_22);
+                                        __frame.transfer(x_18);
+                                        rt::lean_dec_ref(x_18);
+                                        __frame.transfer(x_17);
+                                        rt::lean_dec_ref(x_17);
+                                        __frame.transfer(x_16);
+                                        rt::lean_dec(x_16);
+                                        return x_28;
+                                    }
+                                    1 => {
+                                        __frame.transfer(x_25);
+                                        __frame.transfer(x_16);
+                                        __frame.transfer(x_22);
+                                        x_29 = l_instDecidableEqList___redArg(x_25, x_16, x_22);
+                                        rt::check_pending_panic();
+                                        match x_29 as u32 {
+                                            0 => {
+                                                __frame.transfer(x_24);
+                                                rt::lean_dec_ref(x_24);
+                                                __frame.transfer(x_23);
+                                                rt::lean_dec_ref(x_23);
+                                                __frame.transfer(x_18);
+                                                rt::lean_dec_ref(x_18);
+                                                __frame.transfer(x_17);
+                                                rt::lean_dec_ref(x_17);
+                                                return x_29;
+                                            }
+                                            1 => {
+                                                x_30 = rt::lean_string_dec_eq(x_17, x_23);
+                                                rt::check_pending_panic();
+                                                __frame.transfer(x_23);
+                                                rt::lean_dec_ref(x_23);
+                                                __frame.transfer(x_17);
+                                                rt::lean_dec_ref(x_17);
+                                                match x_30 as u32 {
+                                                    0 => {
+                                                        __frame.transfer(x_24);
+                                                        rt::lean_dec_ref(x_24);
+                                                        __frame.transfer(x_18);
+                                                        rt::lean_dec_ref(x_18);
+                                                        return x_30;
+                                                    }
+                                                    1 => {
+                                                        x_31 = rt::lean_string_dec_eq(x_18, x_24);
+                                                        rt::check_pending_panic();
+                                                        __frame.transfer(x_24);
+                                                        rt::lean_dec_ref(x_24);
+                                                        __frame.transfer(x_18);
+                                                        rt::lean_dec_ref(x_18);
+                                                        return x_31;
+                                                    }
+                                                    _ => rt::lean_internal_panic_unreachable(),
+                                                }
+                                            }
+                                            _ => rt::lean_internal_panic_unreachable(),
+                                        }
+                                    }
+                                    _ => rt::lean_internal_panic_unreachable(),
+                                }
+                            }
+                            _ => rt::lean_internal_panic_unreachable(),
+                        }
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            _ => {
+                __frame.transfer(x_1);
+                rt::lean_dec_ref(x_1);
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                x_32 = 0u8;
+                return x_32;
+            }
+        },
+        3 => match rt::lean_obj_tag(x_2) {
+            3 => {
+                x_33 = rt::lean_ctor_get(x_1, 0);
+                rt::lean_inc_ref(x_33);
+                __frame.own(x_33, 1);
+                __frame.transfer(x_1);
+                rt::lean_dec_ref(x_1);
+                x_34 = rt::lean_ctor_get(x_2, 0);
+                rt::lean_inc_ref(x_34);
+                __frame.own(x_34, 1);
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                x_35 = rt::lean_string_dec_eq(x_33, x_34);
+                rt::check_pending_panic();
+                __frame.transfer(x_34);
+                rt::lean_dec_ref(x_34);
+                __frame.transfer(x_33);
+                rt::lean_dec_ref(x_33);
+                return x_35;
+            }
+            _ => {
+                __frame.transfer(x_1);
+                rt::lean_dec_ref(x_1);
+                __frame.transfer(x_2);
+                rt::lean_dec_ref(x_2);
+                x_36 = 0u8;
+                return x_36;
+            }
+        },
+        _ => rt::lean_internal_panic_unreachable(),
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
 pub(crate) unsafe fn l_model_opLockLevel(mut x_1: Obj) -> u8 {
     let mut __frame = rt::PanicFrame::new();
     let mut x_2: u8 = 0;
@@ -813,535 +3238,66 @@ pub(crate) unsafe fn l_model_columnKey(mut x_1: Obj) -> Obj {
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_model_lookup___redArg(mut x_1: Obj, mut x_2: Obj, mut x_3: Obj) -> Obj {
-    let mut __frame = rt::PanicFrame::new();
-    __frame.own(x_1, 1);
-    __frame.own(x_2, 1);
-    __frame.own(x_3, 1);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    let mut x_7: Obj = rt::lean_box(0);
-    let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: u8 = 0;
-    let mut x_10: Obj = rt::lean_box(0);
-    let mut x_11: Obj = rt::lean_box(0);
-    let mut __blk: u32 = 0;
-    'body: loop {
-        match __blk {
-            0 => match rt::lean_obj_tag(x_3) {
-                0 => {
-                    __frame.transfer(x_2);
-                    rt::lean_dec(x_2);
-                    __frame.transfer(x_1);
-                    rt::lean_dec_ref(x_1);
-                    x_4 = rt::lean_box(0);
-                    __frame.own(x_4, 1);
-                    __frame.transfer(x_4);
-                    return x_4;
-                }
-                1 => {
-                    x_5 = rt::lean_ctor_get(x_3, 0);
-                    rt::lean_inc_n(x_5, 2);
-                    __frame.own(x_5, 2);
-                    x_6 = rt::lean_ctor_get(x_3, 1);
-                    rt::lean_inc(x_6);
-                    __frame.own(x_6, 1);
-                    __frame.transfer(x_3);
-                    rt::lean_dec_ref(x_3);
-                    x_7 =
-                        rt::lean_alloc_closure(l_instDecidableEqString___boxed as *const (), 2, 0);
-                    __frame.own(x_7, 1);
-                    rt::lean_inc_ref(x_1);
-                    __frame.own(x_1, 1);
-                    __frame.transfer(x_1);
-                    __frame.transfer(x_5);
-                    x_8 = rt::lean_apply_1(x_1, x_5);
-                    __frame.own(x_8, 1);
-                    rt::check_pending_panic();
-                    rt::lean_inc(x_2);
-                    __frame.own(x_2, 1);
-                    __frame.transfer(x_7);
-                    __frame.transfer(x_8);
-                    __frame.transfer(x_2);
-                    x_9 = l_instDecidableEqList___redArg(x_7, x_8, x_2);
-                    rt::check_pending_panic();
-                    match x_9 as u32 {
-                        0 => {
-                            __frame.transfer(x_5);
-                            rt::lean_dec(x_5);
-                            {
-                                let t_0 = x_1;
-                                let t_1 = x_2;
-                                let t_2 = x_6;
-                                x_1 = t_0;
-                                x_2 = t_1;
-                                x_3 = t_2;
-                            }
-                            __blk = 0;
-                            continue 'body;
-                        }
-                        1 => {
-                            __frame.transfer(x_6);
-                            rt::lean_dec(x_6);
-                            __frame.transfer(x_2);
-                            rt::lean_dec(x_2);
-                            __frame.transfer(x_1);
-                            rt::lean_dec_ref(x_1);
-                            __frame.transfer(x_5);
-                            x_11 = rt::lean_alloc_ctor(
-                                1,
-                                1,
-                                0 * core::mem::size_of::<usize>() as u32 + 0,
-                            );
-                            rt::lean_ctor_set(x_11, 0, x_5);
-                            __frame.own(x_11, 1);
-                            __frame.transfer(x_11);
-                            return x_11;
-                        }
-                        _ => rt::lean_internal_panic_unreachable(),
-                    }
-                }
-                _ => rt::lean_internal_panic_unreachable(),
-            },
-            _ => rt::lean_internal_panic_unreachable(),
-        }
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_instDecidableEqString___boxed(mut x_1: Obj, mut x_2: Obj) -> Obj {
-    let mut __frame = rt::PanicFrame::new();
-    __frame.own(x_1, 1);
-    __frame.own(x_2, 1);
-    let mut x_3: u8 = 0;
-    let mut x_4: Obj = rt::lean_box(0);
-    x_3 = l_instDecidableEqString(x_1, x_2);
-    rt::check_pending_panic();
-    __frame.transfer(x_2);
-    rt::lean_dec_ref(x_2);
-    __frame.transfer(x_1);
-    rt::lean_dec_ref(x_1);
-    x_4 = rt::lean_box(x_3 as usize);
-    __frame.own(x_4, 1);
-    __frame.transfer(x_4);
-    return x_4;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_instDecidableEqString(mut x_1: Obj, mut x_2: Obj) -> u8 {
-    let mut __frame = rt::PanicFrame::new();
-    let mut x_3: u8 = 0;
-    x_3 = rt::lean_string_dec_eq(x_1, x_2);
-    rt::check_pending_panic();
-    return x_3;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_instDecidableEqList___redArg(
+pub(crate) unsafe fn l_model_midTable(
     mut x_1: Obj,
     mut x_2: Obj,
     mut x_3: Obj,
-) -> u8 {
-    let mut __frame = rt::PanicFrame::new();
-    __frame.own(x_1, 1);
-    __frame.own(x_2, 1);
-    __frame.own(x_3, 1);
-    let mut x_4: u8 = 0;
-    let mut x_5: u8 = 0;
-    let mut x_6: u8 = 0;
-    let mut x_7: Obj = rt::lean_box(0);
-    let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: Obj = rt::lean_box(0);
-    let mut x_11: Obj = rt::lean_box(0);
-    let mut x_12: u8 = 0;
-    let mut x_13: u8 = 0;
-    let mut x_14: u8 = 0;
-    match rt::lean_obj_tag(x_2) {
-        0 => {
-            __frame.transfer(x_1);
-            rt::lean_dec_ref(x_1);
-            match rt::lean_obj_tag(x_3) {
-                0 => {
-                    x_4 = 1u8;
-                    return x_4;
-                }
-                1 => {
-                    __frame.transfer(x_3);
-                    rt::lean_dec_ref(x_3);
-                    x_5 = 0u8;
-                    return x_5;
-                }
-                _ => rt::lean_internal_panic_unreachable(),
-            }
-        }
-        1 => match rt::lean_obj_tag(x_3) {
-            0 => {
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                __frame.transfer(x_1);
-                rt::lean_dec_ref(x_1);
-                x_6 = 0u8;
-                return x_6;
-            }
-            1 => {
-                x_7 = rt::lean_ctor_get(x_2, 0);
-                rt::lean_inc(x_7);
-                __frame.own(x_7, 1);
-                x_8 = rt::lean_ctor_get(x_2, 1);
-                rt::lean_inc(x_8);
-                __frame.own(x_8, 1);
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                x_9 = rt::lean_ctor_get(x_3, 0);
-                rt::lean_inc(x_9);
-                __frame.own(x_9, 1);
-                x_10 = rt::lean_ctor_get(x_3, 1);
-                rt::lean_inc(x_10);
-                __frame.own(x_10, 1);
-                __frame.transfer(x_3);
-                rt::lean_dec_ref(x_3);
-                rt::lean_inc_ref(x_1);
-                __frame.own(x_1, 1);
-                __frame.transfer(x_1);
-                __frame.transfer(x_7);
-                __frame.transfer(x_9);
-                x_11 = rt::lean_apply_2(x_1, x_7, x_9);
-                __frame.own(x_11, 1);
-                rt::check_pending_panic();
-                x_12 = rt::lean_unbox(x_11) as u8;
-                match x_12 as u32 {
-                    0 => {
-                        __frame.transfer(x_10);
-                        rt::lean_dec(x_10);
-                        __frame.transfer(x_8);
-                        rt::lean_dec(x_8);
-                        __frame.transfer(x_1);
-                        rt::lean_dec_ref(x_1);
-                        x_13 = rt::lean_unbox(x_11) as u8;
-                        return x_13;
-                    }
-                    1 => {
-                        __frame.transfer(x_1);
-                        __frame.transfer(x_8);
-                        __frame.transfer(x_10);
-                        x_14 = l_List_hasDecEq___redArg(x_1, x_8, x_10);
-                        rt::check_pending_panic();
-                        return x_14;
-                    }
-                    _ => rt::lean_internal_panic_unreachable(),
-                }
-            }
-            _ => rt::lean_internal_panic_unreachable(),
-        },
-        _ => rt::lean_internal_panic_unreachable(),
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_List_hasDecEq___redArg(mut x_1: Obj, mut x_2: Obj, mut x_3: Obj) -> u8 {
-    let mut __frame = rt::PanicFrame::new();
-    __frame.own(x_1, 1);
-    __frame.own(x_2, 1);
-    __frame.own(x_3, 1);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: u8 = 0;
-    __frame.transfer(x_1);
-    x_4 = rt::lean_alloc_closure(
-        l_instBEqOfDecidableEq___redArg___lam__0___boxed as *const (),
-        3,
-        1,
-    );
-    rt::lean_closure_set(x_4, 0, x_1);
-    __frame.own(x_4, 1);
-    __frame.transfer(x_4);
-    __frame.transfer(x_2);
-    __frame.transfer(x_3);
-    x_5 = l_List_beq___redArg(x_4, x_2, x_3);
-    rt::check_pending_panic();
-    return x_5;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_instBEqOfDecidableEq___redArg___lam__0___boxed(
-    mut x_1: Obj,
-    mut x_2: Obj,
-    mut x_3: Obj,
+    mut x_4: Obj,
 ) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_1, 1);
     __frame.own(x_2, 1);
     __frame.own(x_3, 1);
-    let mut x_4: u8 = 0;
-    let mut x_5: Obj = rt::lean_box(0);
-    __frame.transfer(x_1);
-    __frame.transfer(x_2);
-    __frame.transfer(x_3);
-    x_4 = l_instBEqOfDecidableEq___redArg___lam__0(x_1, x_2, x_3);
-    rt::check_pending_panic();
-    x_5 = rt::lean_box(x_4 as usize);
-    __frame.own(x_5, 1);
-    __frame.transfer(x_5);
-    return x_5;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_instBEqOfDecidableEq___redArg___lam__0(
-    mut x_1: Obj,
-    mut x_2: Obj,
-    mut x_3: Obj,
-) -> u8 {
-    let mut __frame = rt::PanicFrame::new();
-    __frame.own(x_1, 1);
-    __frame.own(x_2, 1);
-    __frame.own(x_3, 1);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: u8 = 0;
-    __frame.transfer(x_1);
-    __frame.transfer(x_2);
-    __frame.transfer(x_3);
-    x_4 = rt::lean_apply_2(x_1, x_2, x_3);
     __frame.own(x_4, 1);
-    rt::check_pending_panic();
-    x_5 = rt::lean_unbox(x_4) as u8;
-    return x_5;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_List_beq___redArg(mut x_1: Obj, mut x_2: Obj, mut x_3: Obj) -> u8 {
-    let mut __frame = rt::PanicFrame::new();
-    __frame.own(x_1, 1);
-    __frame.own(x_2, 1);
-    __frame.own(x_3, 1);
-    let mut x_4: u8 = 0;
-    let mut x_5: u8 = 0;
-    let mut x_6: u8 = 0;
-    let mut x_7: Obj = rt::lean_box(0);
-    let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: Obj = rt::lean_box(0);
-    let mut x_11: Obj = rt::lean_box(0);
-    let mut x_12: u8 = 0;
-    let mut x_13: u8 = 0;
-    let mut x_14: u8 = 0;
-    let mut __blk: u32 = 0;
-    'body: loop {
-        match __blk {
-            0 => match rt::lean_obj_tag(x_2) {
-                0 => {
-                    __frame.transfer(x_1);
-                    rt::lean_dec_ref(x_1);
-                    match rt::lean_obj_tag(x_3) {
-                        0 => {
-                            x_4 = 1u8;
-                            return x_4;
-                        }
-                        1 => {
-                            __frame.transfer(x_3);
-                            rt::lean_dec_ref(x_3);
-                            x_5 = 0u8;
-                            return x_5;
-                        }
-                        _ => rt::lean_internal_panic_unreachable(),
-                    }
-                }
-                1 => match rt::lean_obj_tag(x_3) {
-                    0 => {
-                        __frame.transfer(x_2);
-                        rt::lean_dec_ref(x_2);
-                        __frame.transfer(x_1);
-                        rt::lean_dec_ref(x_1);
-                        x_6 = 0u8;
-                        return x_6;
-                    }
-                    1 => {
-                        x_7 = rt::lean_ctor_get(x_2, 0);
-                        rt::lean_inc(x_7);
-                        __frame.own(x_7, 1);
-                        x_8 = rt::lean_ctor_get(x_2, 1);
-                        rt::lean_inc(x_8);
-                        __frame.own(x_8, 1);
-                        __frame.transfer(x_2);
-                        rt::lean_dec_ref(x_2);
-                        x_9 = rt::lean_ctor_get(x_3, 0);
-                        rt::lean_inc(x_9);
-                        __frame.own(x_9, 1);
-                        x_10 = rt::lean_ctor_get(x_3, 1);
-                        rt::lean_inc(x_10);
-                        __frame.own(x_10, 1);
-                        __frame.transfer(x_3);
-                        rt::lean_dec_ref(x_3);
-                        rt::lean_inc_ref(x_1);
-                        __frame.own(x_1, 1);
-                        __frame.transfer(x_1);
-                        __frame.transfer(x_7);
-                        __frame.transfer(x_9);
-                        x_11 = rt::lean_apply_2(x_1, x_7, x_9);
-                        __frame.own(x_11, 1);
-                        rt::check_pending_panic();
-                        x_12 = rt::lean_unbox(x_11) as u8;
-                        match x_12 as u32 {
-                            0 => {
-                                __frame.transfer(x_10);
-                                rt::lean_dec(x_10);
-                                __frame.transfer(x_8);
-                                rt::lean_dec(x_8);
-                                __frame.transfer(x_1);
-                                rt::lean_dec_ref(x_1);
-                                x_13 = rt::lean_unbox(x_11) as u8;
-                                return x_13;
-                            }
-                            1 => {
-                                {
-                                    let t_0 = x_1;
-                                    let t_1 = x_8;
-                                    let t_2 = x_10;
-                                    x_1 = t_0;
-                                    x_2 = t_1;
-                                    x_3 = t_2;
-                                }
-                                __blk = 0;
-                                continue 'body;
-                            }
-                            _ => rt::lean_internal_panic_unreachable(),
-                        }
-                    }
-                    _ => rt::lean_internal_panic_unreachable(),
-                },
-                _ => rt::lean_internal_panic_unreachable(),
-            },
-            _ => rt::lean_internal_panic_unreachable(),
-        }
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_model_midTable(mut x_1: Obj, mut x_2: Obj) -> Obj {
-    let mut __frame = rt::PanicFrame::new();
-    __frame.own(x_1, 1);
-    __frame.own(x_2, 1);
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
     let mut x_5: Obj = rt::lean_box(0);
     let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
     let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: u8 = 0;
     let mut x_10: Obj = rt::lean_box(0);
-    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
     let mut x_12: Obj = rt::lean_box(0);
     let mut x_13: Obj = rt::lean_box(0);
+    let mut x_14: Obj = rt::lean_box(0);
     let mut x_15: Obj = rt::lean_box(0);
-    let mut x_16: Obj = rt::lean_box(0);
-    let mut x_17: u8 = 0;
+    let mut x_17: Obj = rt::lean_box(0);
+    let mut x_18: Obj = rt::lean_box(0);
+    let mut x_19: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
             0 => {
-                x_3 = rt::lean_ctor_get(x_1, 0);
-                x_4 = rt::lean_ctor_get(x_1, 1);
-                x_5 = rt::lean_ctor_get(x_1, 2);
-                x_6 = rt::lean_ctor_get(x_1, 3);
-                x_17 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_1)) as u8;
-                match x_17 as u32 {
+                x_5 = rt::lean_ctor_get(x_3, 0);
+                x_6 = rt::lean_ctor_get(x_3, 1);
+                x_7 = rt::lean_ctor_get(x_3, 2);
+                x_8 = rt::lean_ctor_get(x_3, 3);
+                x_19 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
+                match x_19 as u32 {
                     0 => {
                         {
-                            let t_0 = x_1;
-                            let t_1 = x_17;
-                            x_8 = t_0;
-                            x_9 = t_1;
+                            let t_0 = x_3;
+                            let t_1 = x_19;
+                            x_10 = t_0;
+                            x_11 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
                     }
                     1 => {
+                        rt::lean_inc(x_8);
+                        __frame.own(x_8, 1);
+                        rt::lean_inc(x_7);
+                        __frame.own(x_7, 1);
                         rt::lean_inc(x_6);
                         __frame.own(x_6, 1);
                         rt::lean_inc(x_5);
                         __frame.own(x_5, 1);
-                        rt::lean_inc(x_4);
-                        __frame.own(x_4, 1);
-                        rt::lean_inc(x_3);
-                        __frame.own(x_3, 1);
-                        __frame.transfer(x_1);
-                        rt::lean_dec(x_1);
+                        __frame.transfer(x_3);
+                        rt::lean_dec(x_3);
                         {
                             let t_0 = rt::lean_box(0);
-                            let t_1 = x_17;
-                            x_8 = t_0;
-                            x_9 = t_1;
+                            let t_1 = x_19;
+                            x_10 = t_0;
+                            x_11 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
@@ -1350,54 +3306,57 @@ pub(crate) unsafe fn l_model_midTable(mut x_1: Obj, mut x_2: Obj) -> Obj {
                 }
             }
             1 => {
-                x_10 = rt::lean_box(0);
-                __frame.own(x_10, 1);
-                rt::lean_inc_ref(x_2);
-                __frame.own(x_2, 1);
-                __frame.transfer(x_2);
-                __frame.transfer(x_5);
-                __frame.transfer(x_10);
-                x_11 = l_List_filterTR_loop___at___00model_createTableOps_spec__1(x_2, x_5, x_10);
-                __frame.own(x_11, 1);
-                rt::check_pending_panic();
-                __frame.transfer(x_2);
-                x_12 = rt::lean_alloc_ctor(1, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                rt::lean_ctor_set(x_12, 0, x_2);
+                x_12 = rt::lean_box(0);
                 __frame.own(x_12, 1);
+                rt::lean_inc_ref(x_4);
+                __frame.own(x_4, 1);
+                __frame.transfer(x_4);
+                __frame.transfer(x_7);
                 __frame.transfer(x_12);
-                __frame.transfer(x_6);
-                __frame.transfer(x_10);
-                x_13 = l_List_filterTR_loop___at___00model_midTable_spec__0(x_12, x_6, x_10);
+                x_13 = l_List_filterTR_loop___at___00model_createTableOps_spec__1(x_4, x_7, x_12);
                 __frame.own(x_13, 1);
                 rt::check_pending_panic();
-                match x_9 as u32 {
+                __frame.transfer(x_4);
+                x_14 = rt::lean_alloc_ctor(1, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                rt::lean_ctor_set(x_14, 0, x_4);
+                __frame.own(x_14, 1);
+                __frame.transfer(x_1);
+                __frame.transfer(x_2);
+                __frame.transfer(x_14);
+                __frame.transfer(x_8);
+                __frame.transfer(x_12);
+                x_15 =
+                    l_List_filterTR_loop___at___00model_midTable_spec__0(x_1, x_2, x_14, x_8, x_12);
+                __frame.own(x_15, 1);
+                rt::check_pending_panic();
+                match x_11 as u32 {
                     0 => {
+                        __frame.transfer(x_15);
+                        rt::lean_ctor_set(x_10, 3, x_15);
                         __frame.transfer(x_13);
-                        rt::lean_ctor_set(x_8, 3, x_13);
-                        __frame.transfer(x_11);
-                        rt::lean_ctor_set(x_8, 2, x_11);
+                        rt::lean_ctor_set(x_10, 2, x_13);
                         {
-                            let t_0 = x_8;
-                            x_15 = t_0;
+                            let t_0 = x_10;
+                            x_17 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
                     }
                     1 => {
-                        __frame.transfer(x_3);
-                        __frame.transfer(x_4);
-                        __frame.transfer(x_11);
+                        __frame.transfer(x_5);
+                        __frame.transfer(x_6);
                         __frame.transfer(x_13);
-                        x_16 =
+                        __frame.transfer(x_15);
+                        x_18 =
                             rt::lean_alloc_ctor(0, 4, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                        rt::lean_ctor_set(x_16, 0, x_3);
-                        rt::lean_ctor_set(x_16, 1, x_4);
-                        rt::lean_ctor_set(x_16, 2, x_11);
-                        rt::lean_ctor_set(x_16, 3, x_13);
-                        __frame.own(x_16, 1);
+                        rt::lean_ctor_set(x_18, 0, x_5);
+                        rt::lean_ctor_set(x_18, 1, x_6);
+                        rt::lean_ctor_set(x_18, 2, x_13);
+                        rt::lean_ctor_set(x_18, 3, x_15);
+                        __frame.own(x_18, 1);
                         {
-                            let t_0 = x_16;
-                            x_15 = t_0;
+                            let t_0 = x_18;
+                            x_17 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
@@ -1406,8 +3365,8 @@ pub(crate) unsafe fn l_model_midTable(mut x_1: Obj, mut x_2: Obj) -> Obj {
                 }
             }
             2 => {
-                __frame.transfer(x_15);
-                return x_15;
+                __frame.transfer(x_17);
+                return x_17;
             }
             _ => rt::lean_internal_panic_unreachable(),
         }
@@ -1716,63 +3675,71 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_midTable_spec__0(
     mut x_1: Obj,
     mut x_2: Obj,
     mut x_3: Obj,
+    mut x_4: Obj,
+    mut x_5: Obj,
 ) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_1, 1);
     __frame.own(x_2, 1);
     __frame.own(x_3, 1);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
+    __frame.own(x_4, 1);
+    __frame.own(x_5, 1);
     let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
     let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: u8 = 0;
-    let mut x_10: u8 = 0;
-    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
+    let mut x_12: u8 = 0;
     let mut x_13: Obj = rt::lean_box(0);
-    let mut x_14: Obj = rt::lean_box(0);
     let mut x_15: Obj = rt::lean_box(0);
-    let mut x_16: u8 = 0;
+    let mut x_16: Obj = rt::lean_box(0);
+    let mut x_17: Obj = rt::lean_box(0);
+    let mut x_18: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
-            0 => match rt::lean_obj_tag(x_2) {
+            0 => match rt::lean_obj_tag(x_4) {
                 0 => {
-                    __frame.transfer(x_1);
-                    rt::lean_dec(x_1);
                     __frame.transfer(x_3);
-                    x_4 = l_List_reverse___redArg(x_3);
-                    __frame.own(x_4, 1);
+                    rt::lean_dec(x_3);
+                    __frame.transfer(x_2);
+                    rt::lean_dec_ref(x_2);
+                    __frame.transfer(x_1);
+                    rt::lean_dec_ref(x_1);
+                    __frame.transfer(x_5);
+                    x_6 = l_List_reverse___redArg(x_5);
+                    __frame.own(x_6, 1);
                     rt::check_pending_panic();
-                    __frame.transfer(x_4);
-                    return x_4;
+                    __frame.transfer(x_6);
+                    return x_6;
                 }
                 1 => {
-                    x_5 = rt::lean_ctor_get(x_2, 0);
-                    x_6 = rt::lean_ctor_get(x_2, 1);
-                    x_16 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2)) as u8;
-                    match x_16 as u32 {
+                    x_7 = rt::lean_ctor_get(x_4, 0);
+                    x_8 = rt::lean_ctor_get(x_4, 1);
+                    x_18 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_4)) as u8;
+                    match x_18 as u32 {
                         0 => {
                             {
-                                let t_0 = x_2;
-                                let t_1 = x_16;
-                                x_8 = t_0;
-                                x_9 = t_1;
+                                let t_0 = x_4;
+                                let t_1 = x_18;
+                                x_10 = t_0;
+                                x_11 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
                         }
                         1 => {
-                            rt::lean_inc(x_6);
-                            __frame.own(x_6, 1);
-                            rt::lean_inc(x_5);
-                            __frame.own(x_5, 1);
-                            __frame.transfer(x_2);
-                            rt::lean_dec(x_2);
+                            rt::lean_inc(x_8);
+                            __frame.own(x_8, 1);
+                            rt::lean_inc(x_7);
+                            __frame.own(x_7, 1);
+                            __frame.transfer(x_4);
+                            rt::lean_dec(x_4);
                             {
                                 let t_0 = rt::lean_box(0);
-                                let t_1 = x_16;
-                                x_8 = t_0;
-                                x_9 = t_1;
+                                let t_1 = x_18;
+                                x_10 = t_0;
+                                x_11 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
@@ -1783,56 +3750,66 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_midTable_spec__0(
                 _ => rt::lean_internal_panic_unreachable(),
             },
             1 => {
-                rt::lean_inc(x_5);
-                __frame.own(x_5, 1);
-                rt::lean_inc(x_1);
+                rt::lean_inc(x_7);
+                __frame.own(x_7, 1);
+                rt::lean_inc(x_3);
+                __frame.own(x_3, 1);
+                rt::lean_inc_ref(x_2);
+                __frame.own(x_2, 1);
+                rt::lean_inc_ref(x_1);
                 __frame.own(x_1, 1);
                 __frame.transfer(x_1);
-                __frame.transfer(x_5);
-                x_10 = l_model_keptConstraint(x_1, x_5);
+                __frame.transfer(x_2);
+                __frame.transfer(x_3);
+                __frame.transfer(x_7);
+                x_12 = l_model_keptConstraint(x_1, x_2, x_3, x_7);
                 rt::check_pending_panic();
-                match x_10 as u32 {
+                match x_12 as u32 {
                     0 => {
-                        __frame.transfer(x_8);
-                        rt::lean_del_object(x_8);
-                        __frame.transfer(x_5);
-                        rt::lean_dec(x_5);
+                        __frame.transfer(x_10);
+                        rt::lean_del_object(x_10);
+                        __frame.transfer(x_7);
+                        rt::lean_dec(x_7);
                         {
                             let t_0 = x_1;
-                            let t_1 = x_6;
+                            let t_1 = x_2;
                             let t_2 = x_3;
+                            let t_3 = x_8;
+                            let t_4 = x_5;
                             x_1 = t_0;
                             x_2 = t_1;
                             x_3 = t_2;
+                            x_4 = t_3;
+                            x_5 = t_4;
                         }
                         __blk = 0;
                         continue 'body;
                     }
-                    1 => match x_9 as u32 {
+                    1 => match x_11 as u32 {
                         0 => {
-                            __frame.transfer(x_3);
-                            rt::lean_ctor_set(x_8, 1, x_3);
+                            __frame.transfer(x_5);
+                            rt::lean_ctor_set(x_10, 1, x_5);
                             {
-                                let t_0 = x_8;
-                                x_13 = t_0;
+                                let t_0 = x_10;
+                                x_15 = t_0;
                             }
                             __blk = 2;
                             continue 'body;
                         }
                         1 => {
+                            __frame.transfer(x_7);
                             __frame.transfer(x_5);
-                            __frame.transfer(x_3);
-                            x_15 = rt::lean_alloc_ctor(
+                            x_17 = rt::lean_alloc_ctor(
                                 1,
                                 2,
                                 0 * core::mem::size_of::<usize>() as u32 + 0,
                             );
-                            rt::lean_ctor_set(x_15, 0, x_5);
-                            rt::lean_ctor_set(x_15, 1, x_3);
-                            __frame.own(x_15, 1);
+                            rt::lean_ctor_set(x_17, 0, x_7);
+                            rt::lean_ctor_set(x_17, 1, x_5);
+                            __frame.own(x_17, 1);
                             {
-                                let t_0 = x_15;
-                                x_13 = t_0;
+                                let t_0 = x_17;
+                                x_15 = t_0;
                             }
                             __blk = 2;
                             continue 'body;
@@ -1845,11 +3822,15 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_midTable_spec__0(
             2 => {
                 {
                     let t_0 = x_1;
-                    let t_1 = x_6;
-                    let t_2 = x_13;
+                    let t_1 = x_2;
+                    let t_2 = x_3;
+                    let t_3 = x_8;
+                    let t_4 = x_15;
                     x_1 = t_0;
                     x_2 = t_1;
                     x_3 = t_2;
+                    x_4 = t_3;
+                    x_5 = t_4;
                 }
                 __blk = 0;
                 continue 'body;
@@ -1869,58 +3850,72 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_midTable_spec__0(
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_model_keptConstraint(mut x_1: Obj, mut x_2: Obj) -> u8 {
+pub(crate) unsafe fn l_model_keptConstraint(
+    mut x_1: Obj,
+    mut x_2: Obj,
+    mut x_3: Obj,
+    mut x_4: Obj,
+) -> u8 {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_1, 1);
     __frame.own(x_2, 1);
-    let mut x_3: u8 = 0;
-    let mut x_4: Obj = rt::lean_box(0);
+    __frame.own(x_3, 1);
+    __frame.own(x_4, 1);
+    let mut x_5: u8 = 0;
     let mut x_6: Obj = rt::lean_box(0);
-    let mut x_7: u8 = 0;
     let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_9: u8 = 0;
     let mut x_10: Obj = rt::lean_box(0);
     let mut x_11: Obj = rt::lean_box(0);
     let mut x_12: Obj = rt::lean_box(0);
     let mut x_13: Obj = rt::lean_box(0);
+    let mut x_14: Obj = rt::lean_box(0);
     let mut x_15: Obj = rt::lean_box(0);
-    let mut x_16: u8 = 0;
     let mut x_17: Obj = rt::lean_box(0);
     let mut x_18: u8 = 0;
+    let mut x_19: Obj = rt::lean_box(0);
+    let mut x_20: u8 = 0;
+    let mut x_21: u8 = 0;
+    let mut x_22: Obj = rt::lean_box(0);
+    let mut x_23: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
-            0 => match rt::lean_obj_tag(x_1) {
+            0 => match rt::lean_obj_tag(x_3) {
                 0 => {
+                    __frame.transfer(x_4);
+                    rt::lean_dec_ref(x_4);
                     __frame.transfer(x_2);
                     rt::lean_dec_ref(x_2);
-                    x_3 = 0u8;
-                    return x_3;
+                    __frame.transfer(x_1);
+                    rt::lean_dec_ref(x_1);
+                    x_5 = 0u8;
+                    return x_5;
                 }
                 1 => {
-                    x_4 = rt::lean_ctor_get(x_1, 0);
-                    x_18 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_1)) as u8;
-                    match x_18 as u32 {
+                    x_6 = rt::lean_ctor_get(x_3, 0);
+                    x_23 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
+                    match x_23 as u32 {
                         0 => {
                             {
-                                let t_0 = x_1;
-                                let t_1 = x_18;
-                                x_6 = t_0;
-                                x_7 = t_1;
+                                let t_0 = x_3;
+                                let t_1 = x_23;
+                                x_8 = t_0;
+                                x_9 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
                         }
                         1 => {
-                            rt::lean_inc(x_4);
-                            __frame.own(x_4, 1);
-                            __frame.transfer(x_1);
-                            rt::lean_dec(x_1);
+                            rt::lean_inc(x_6);
+                            __frame.own(x_6, 1);
+                            __frame.transfer(x_3);
+                            rt::lean_dec(x_3);
                             {
                                 let t_0 = rt::lean_box(0);
-                                let t_1 = x_18;
-                                x_6 = t_0;
-                                x_7 = t_1;
+                                let t_1 = x_23;
+                                x_8 = t_0;
+                                x_9 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
@@ -1931,50 +3926,50 @@ pub(crate) unsafe fn l_model_keptConstraint(mut x_1: Obj, mut x_2: Obj) -> u8 {
                 _ => rt::lean_internal_panic_unreachable(),
             },
             1 => {
-                x_8 = rt::lean_ctor_get(x_2, 0);
-                x_9 = rt::lean_ctor_get(x_4, 3);
-                rt::lean_inc(x_9);
-                __frame.own(x_9, 1);
-                __frame.transfer(x_4);
-                rt::lean_dec(x_4);
-                x_10 = l_model_tableWellFormed___closed__1();
+                x_10 = rt::lean_ctor_get(x_4, 0);
+                x_11 = rt::lean_ctor_get(x_6, 3);
+                x_12 = l_model_tableWellFormed___closed__1();
                 rt::check_pending_panic();
-                x_11 = rt::lean_box(0);
-                __frame.own(x_11, 1);
-                rt::lean_inc_ref(x_8);
-                __frame.own(x_8, 1);
-                __frame.transfer(x_8);
-                __frame.transfer(x_11);
-                x_12 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                rt::lean_ctor_set(x_12, 0, x_8);
-                rt::lean_ctor_set(x_12, 1, x_11);
-                __frame.own(x_12, 1);
-                __frame.transfer(x_10);
-                __frame.transfer(x_12);
-                __frame.transfer(x_9);
-                x_13 = l_model_lookup___redArg(x_10, x_12, x_9);
+                x_13 = rt::lean_box(0);
                 __frame.own(x_13, 1);
+                rt::lean_inc_ref(x_10);
+                __frame.own(x_10, 1);
+                __frame.transfer(x_10);
+                __frame.transfer(x_13);
+                x_14 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                rt::lean_ctor_set(x_14, 0, x_10);
+                rt::lean_ctor_set(x_14, 1, x_13);
+                __frame.own(x_14, 1);
+                rt::lean_inc(x_11);
+                __frame.own(x_11, 1);
+                __frame.transfer(x_12);
+                __frame.transfer(x_14);
+                __frame.transfer(x_11);
+                x_15 = l_model_lookup___redArg(x_12, x_14, x_11);
+                __frame.own(x_15, 1);
                 rt::check_pending_panic();
-                match x_7 as u32 {
+                rt::lean_inc_ref(x_4);
+                __frame.own(x_4, 1);
+                match x_9 as u32 {
                     0 => {
-                        __frame.transfer(x_2);
-                        rt::lean_ctor_set(x_6, 0, x_2);
+                        __frame.transfer(x_4);
+                        rt::lean_ctor_set(x_8, 0, x_4);
                         {
-                            let t_0 = x_6;
-                            x_15 = t_0;
+                            let t_0 = x_8;
+                            x_17 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
                     }
                     1 => {
-                        __frame.transfer(x_2);
-                        x_17 =
+                        __frame.transfer(x_4);
+                        x_22 =
                             rt::lean_alloc_ctor(1, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                        rt::lean_ctor_set(x_17, 0, x_2);
-                        __frame.own(x_17, 1);
+                        rt::lean_ctor_set(x_22, 0, x_4);
+                        __frame.own(x_22, 1);
                         {
-                            let t_0 = x_17;
-                            x_15 = t_0;
+                            let t_0 = x_22;
+                            x_17 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
@@ -1983,9 +3978,212 @@ pub(crate) unsafe fn l_model_keptConstraint(mut x_1: Obj, mut x_2: Obj) -> u8 {
                 }
             }
             2 => {
-                __frame.transfer(x_13);
                 __frame.transfer(x_15);
-                x_16 = l_Option_instBEq_beq___at___00model_keptConstraint_spec__0(x_13, x_15);
+                __frame.transfer(x_17);
+                x_18 = l_Option_instBEq_beq___at___00model_sameConstraint_spec__0(x_15, x_17);
+                rt::check_pending_panic();
+                match x_18 as u32 {
+                    0 => {
+                        __frame.transfer(x_6);
+                        rt::lean_dec(x_6);
+                        __frame.transfer(x_4);
+                        rt::lean_dec_ref(x_4);
+                        __frame.transfer(x_2);
+                        rt::lean_dec_ref(x_2);
+                        __frame.transfer(x_1);
+                        rt::lean_dec_ref(x_1);
+                        return x_18;
+                    }
+                    1 => {
+                        x_19 = l_model_tableKey(x_6);
+                        __frame.own(x_19, 1);
+                        rt::check_pending_panic();
+                        __frame.transfer(x_6);
+                        rt::lean_dec(x_6);
+                        __frame.transfer(x_1);
+                        __frame.transfer(x_2);
+                        __frame.transfer(x_19);
+                        __frame.transfer(x_4);
+                        x_20 = l_model_rebuildConstraint(x_1, x_2, x_19, x_4);
+                        rt::check_pending_panic();
+                        match x_20 as u32 {
+                            0 => {
+                                return x_18;
+                            }
+                            1 => {
+                                x_21 = 0u8;
+                                return x_21;
+                            }
+                            _ => rt::lean_internal_panic_unreachable(),
+                        }
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_model_rebuildConstraint(
+    mut x_1: Obj,
+    mut x_2: Obj,
+    mut x_3: Obj,
+    mut x_4: Obj,
+) -> u8 {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    __frame.own(x_3, 1);
+    __frame.own(x_4, 1);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: u8 = 0;
+    let mut x_9: u8 = 0;
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: Obj = rt::lean_box(0);
+    let mut x_14: Obj = rt::lean_box(0);
+    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_16: u8 = 0;
+    let mut x_17: Obj = rt::lean_box(0);
+    let mut x_18: u8 = 0;
+    let mut x_19: u8 = 0;
+    let mut x_20: Obj = rt::lean_box(0);
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => {
+                x_5 = rt::lean_ctor_get(x_4, 1);
+                x_19 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_4)) as u8;
+                match x_19 as u32 {
+                    0 => {
+                        x_20 = rt::lean_ctor_get(x_4, 0);
+                        __frame.transfer(x_20);
+                        rt::lean_dec(x_20);
+                        {
+                            let t_0 = x_4;
+                            let t_1 = x_19;
+                            x_7 = t_0;
+                            x_8 = t_1;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    1 => {
+                        rt::lean_inc(x_5);
+                        __frame.own(x_5, 1);
+                        __frame.transfer(x_4);
+                        rt::lean_dec(x_4);
+                        {
+                            let t_0 = rt::lean_box(0);
+                            let t_1 = x_19;
+                            x_7 = t_0;
+                            x_8 = t_1;
+                        }
+                        __blk = 1;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            1 => match rt::lean_obj_tag(x_5) {
+                3 => {
+                    __frame.transfer(x_5);
+                    rt::lean_dec_ref(x_5);
+                    __frame.transfer(x_7);
+                    rt::lean_del_object(x_7);
+                    __frame.transfer(x_1);
+                    __frame.transfer(x_2);
+                    __frame.transfer(x_3);
+                    x_9 = l_model_retypedTable(x_1, x_2, x_3);
+                    rt::check_pending_panic();
+                    return x_9;
+                }
+                2 => {
+                    __frame.transfer(x_3);
+                    rt::lean_dec(x_3);
+                    x_10 = rt::lean_ctor_get(x_5, 1);
+                    rt::lean_inc_ref(x_10);
+                    __frame.own(x_10, 1);
+                    x_11 = rt::lean_ctor_get(x_5, 2);
+                    rt::lean_inc_ref(x_11);
+                    __frame.own(x_11, 1);
+                    __frame.transfer(x_5);
+                    rt::lean_dec_ref(x_5);
+                    x_12 = rt::lean_box(0);
+                    __frame.own(x_12, 1);
+                    match x_8 as u32 {
+                        0 => {
+                            rt::lean_ctor_set_tag(x_7, 1);
+                            __frame.transfer(x_12);
+                            rt::lean_ctor_set(x_7, 1, x_12);
+                            __frame.transfer(x_11);
+                            rt::lean_ctor_set(x_7, 0, x_11);
+                            {
+                                let t_0 = x_7;
+                                x_14 = t_0;
+                            }
+                            __blk = 2;
+                            continue 'body;
+                        }
+                        1 => {
+                            __frame.transfer(x_11);
+                            __frame.transfer(x_12);
+                            x_17 = rt::lean_alloc_ctor(
+                                1,
+                                2,
+                                0 * core::mem::size_of::<usize>() as u32 + 0,
+                            );
+                            rt::lean_ctor_set(x_17, 0, x_11);
+                            rt::lean_ctor_set(x_17, 1, x_12);
+                            __frame.own(x_17, 1);
+                            {
+                                let t_0 = x_17;
+                                x_14 = t_0;
+                            }
+                            __blk = 2;
+                            continue 'body;
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                _ => {
+                    __frame.transfer(x_7);
+                    rt::lean_del_object(x_7);
+                    __frame.transfer(x_5);
+                    rt::lean_dec_ref(x_5);
+                    __frame.transfer(x_3);
+                    rt::lean_dec(x_3);
+                    __frame.transfer(x_2);
+                    rt::lean_dec_ref(x_2);
+                    __frame.transfer(x_1);
+                    rt::lean_dec_ref(x_1);
+                    x_18 = 0u8;
+                    return x_18;
+                }
+            },
+            2 => {
+                __frame.transfer(x_10);
+                __frame.transfer(x_14);
+                x_15 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                rt::lean_ctor_set(x_15, 0, x_10);
+                rt::lean_ctor_set(x_15, 1, x_14);
+                __frame.own(x_15, 1);
+                __frame.transfer(x_1);
+                __frame.transfer(x_2);
+                __frame.transfer(x_15);
+                x_16 = l_model_keysChanged(x_1, x_2, x_15);
                 rt::check_pending_panic();
                 return x_16;
             }
@@ -2001,123 +4199,95 @@ pub(crate) unsafe fn l_model_keptConstraint(mut x_1: Obj, mut x_2: Obj) -> u8 {
     unused_assignments,
     unused_variables,
     unreachable_code,
-    clippy::all
-)]
-unsafe fn l_model_tableWellFormed___closed__1_init() -> Obj {
-    let mut __frame = rt::PanicFrame::new();
-    let mut x_1: Obj = rt::lean_box(0);
-    x_1 = rt::lean_alloc_closure(l_model_constraintKey as *const (), 1, 0);
-    __frame.own(x_1, 1);
-    __frame.transfer(x_1);
-    return x_1;
-}
-#[allow(dead_code, non_snake_case, clippy::all)]
-pub(crate) unsafe fn l_model_tableWellFormed___closed__1() -> Obj {
-    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
-    if let Some(v) = CELL.with(|c| c.get().copied()) {
-        return v;
-    }
-    let v = l_model_tableWellFormed___closed__1_init();
-    rt::lean_mark_persistent(v);
-    CELL.with(|c| *c.get_or_init(|| v))
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_model_constraintKey(mut x_1: Obj) -> Obj {
+pub(crate) unsafe fn l_model_retypedTable(mut x_1: Obj, mut x_2: Obj, mut x_3: Obj) -> u8 {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_1, 1);
-    let mut x_2: Obj = rt::lean_box(0);
+    __frame.own(x_2, 1);
+    __frame.own(x_3, 1);
     let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: u8 = 0;
+    let mut x_5: Obj = rt::lean_box(0);
     let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
     let mut x_8: Obj = rt::lean_box(0);
     let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: u8 = 0;
+    let mut x_10: Obj = rt::lean_box(0);
     let mut x_11: Obj = rt::lean_box(0);
-    let mut __blk: u32 = 0;
-    'body: loop {
-        match __blk {
-            0 => {
-                x_2 = rt::lean_ctor_get(x_1, 0);
-                x_10 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_1)) as u8;
-                match x_10 as u32 {
-                    0 => {
-                        x_11 = rt::lean_ctor_get(x_1, 1);
-                        __frame.transfer(x_11);
-                        rt::lean_dec(x_11);
-                        {
-                            let t_0 = x_1;
-                            let t_1 = x_10;
-                            x_4 = t_0;
-                            x_5 = t_1;
-                        }
-                        __blk = 1;
-                        continue 'body;
-                    }
-                    1 => {
-                        rt::lean_inc(x_2);
-                        __frame.own(x_2, 1);
-                        __frame.transfer(x_1);
-                        rt::lean_dec(x_1);
-                        {
-                            let t_0 = rt::lean_box(0);
-                            let t_1 = x_10;
-                            x_4 = t_0;
-                            x_5 = t_1;
-                        }
-                        __blk = 1;
-                        continue 'body;
-                    }
-                    _ => rt::lean_internal_panic_unreachable(),
+    let mut x_12: u8 = 0;
+    let mut x_13: u8 = 0;
+    let mut x_14: u8 = 0;
+    x_4 = rt::lean_ctor_get(x_1, 2);
+    rt::lean_inc(x_4);
+    __frame.own(x_4, 1);
+    __frame.transfer(x_1);
+    rt::lean_dec_ref(x_1);
+    x_5 = l_model_wellFormed___closed__0();
+    rt::check_pending_panic();
+    rt::lean_inc(x_3);
+    __frame.own(x_3, 1);
+    __frame.transfer(x_5);
+    __frame.transfer(x_3);
+    __frame.transfer(x_4);
+    x_6 = l_model_lookup___redArg(x_5, x_3, x_4);
+    __frame.own(x_6, 1);
+    rt::check_pending_panic();
+    match rt::lean_obj_tag(x_6) {
+        1 => {
+            x_7 = rt::lean_ctor_get(x_6, 0);
+            rt::lean_inc(x_7);
+            __frame.own(x_7, 1);
+            __frame.transfer(x_6);
+            rt::lean_dec_ref(x_6);
+            x_8 = rt::lean_ctor_get(x_2, 2);
+            rt::lean_inc(x_8);
+            __frame.own(x_8, 1);
+            __frame.transfer(x_2);
+            rt::lean_dec_ref(x_2);
+            __frame.transfer(x_5);
+            __frame.transfer(x_3);
+            __frame.transfer(x_8);
+            x_9 = l_model_lookup___redArg(x_5, x_3, x_8);
+            __frame.own(x_9, 1);
+            rt::check_pending_panic();
+            match rt::lean_obj_tag(x_9) {
+                1 => {
+                    x_10 = rt::lean_ctor_get(x_9, 0);
+                    rt::lean_inc(x_10);
+                    __frame.own(x_10, 1);
+                    __frame.transfer(x_9);
+                    rt::lean_dec_ref(x_9);
+                    x_11 = rt::lean_ctor_get(x_7, 2);
+                    rt::lean_inc(x_11);
+                    __frame.own(x_11, 1);
+                    __frame.transfer(x_7);
+                    rt::lean_dec(x_7);
+                    __frame.transfer(x_10);
+                    __frame.transfer(x_11);
+                    x_12 = l_List_any___at___00model_retypedTable_spec__0(x_10, x_11);
+                    rt::check_pending_panic();
+                    return x_12;
+                }
+                _ => {
+                    __frame.transfer(x_9);
+                    rt::lean_dec(x_9);
+                    __frame.transfer(x_7);
+                    rt::lean_dec(x_7);
+                    x_13 = 0u8;
+                    return x_13;
                 }
             }
-            1 => {
-                x_6 = rt::lean_box(0);
-                __frame.own(x_6, 1);
-                match x_5 as u32 {
-                    0 => {
-                        rt::lean_ctor_set_tag(x_4, 1);
-                        __frame.transfer(x_6);
-                        rt::lean_ctor_set(x_4, 1, x_6);
-                        {
-                            let t_0 = x_4;
-                            x_8 = t_0;
-                        }
-                        __blk = 2;
-                        continue 'body;
-                    }
-                    1 => {
-                        __frame.transfer(x_2);
-                        __frame.transfer(x_6);
-                        x_9 =
-                            rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                        rt::lean_ctor_set(x_9, 0, x_2);
-                        rt::lean_ctor_set(x_9, 1, x_6);
-                        __frame.own(x_9, 1);
-                        {
-                            let t_0 = x_9;
-                            x_8 = t_0;
-                        }
-                        __blk = 2;
-                        continue 'body;
-                    }
-                    _ => rt::lean_internal_panic_unreachable(),
-                }
-            }
-            2 => {
-                __frame.transfer(x_8);
-                return x_8;
-            }
-            _ => rt::lean_internal_panic_unreachable(),
+        }
+        _ => {
+            __frame.transfer(x_6);
+            rt::lean_dec(x_6);
+            __frame.transfer(x_3);
+            rt::lean_dec(x_3);
+            __frame.transfer(x_2);
+            rt::lean_dec_ref(x_2);
+            x_14 = 0u8;
+            return x_14;
         }
     }
 }
@@ -2132,7 +4302,7 @@ pub(crate) unsafe fn l_model_constraintKey(mut x_1: Obj) -> Obj {
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_Option_instBEq_beq___at___00model_keptConstraint_spec__0(
+pub(crate) unsafe fn l_List_any___at___00model_retypedTable_spec__0(
     mut x_1: Obj,
     mut x_2: Obj,
 ) -> u8 {
@@ -2140,406 +4310,173 @@ pub(crate) unsafe fn l_Option_instBEq_beq___at___00model_keptConstraint_spec__0(
     __frame.own(x_1, 1);
     __frame.own(x_2, 1);
     let mut x_3: u8 = 0;
-    let mut x_4: u8 = 0;
-    let mut x_5: u8 = 0;
-    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
     let mut x_8: u8 = 0;
-    match rt::lean_obj_tag(x_1) {
-        0 => match rt::lean_obj_tag(x_2) {
-            0 => {
-                x_3 = 1u8;
-                return x_3;
-            }
-            1 => {
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                x_4 = 0u8;
-                return x_4;
-            }
-            _ => rt::lean_internal_panic_unreachable(),
-        },
-        1 => match rt::lean_obj_tag(x_2) {
-            0 => {
-                __frame.transfer(x_1);
-                rt::lean_dec_ref(x_1);
-                x_5 = 0u8;
-                return x_5;
-            }
-            1 => {
-                x_6 = rt::lean_ctor_get(x_1, 0);
-                rt::lean_inc(x_6);
-                __frame.own(x_6, 1);
-                __frame.transfer(x_1);
-                rt::lean_dec_ref(x_1);
-                x_7 = rt::lean_ctor_get(x_2, 0);
-                rt::lean_inc(x_7);
-                __frame.own(x_7, 1);
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                __frame.transfer(x_6);
-                __frame.transfer(x_7);
-                x_8 = l_model_instDecidableEqConstraintDef_decEq(x_6, x_7);
-                rt::check_pending_panic();
-                return x_8;
-            }
-            _ => rt::lean_internal_panic_unreachable(),
-        },
-        _ => rt::lean_internal_panic_unreachable(),
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_model_instDecidableEqConstraintDef_decEq(mut x_1: Obj, mut x_2: Obj) -> u8 {
-    let mut __frame = rt::PanicFrame::new();
-    __frame.own(x_1, 1);
-    __frame.own(x_2, 1);
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    let mut x_7: u8 = 0;
-    let mut x_8: u8 = 0;
-    x_3 = rt::lean_ctor_get(x_1, 0);
-    rt::lean_inc_ref(x_3);
-    __frame.own(x_3, 1);
-    x_4 = rt::lean_ctor_get(x_1, 1);
-    rt::lean_inc_ref(x_4);
-    __frame.own(x_4, 1);
-    __frame.transfer(x_1);
-    rt::lean_dec_ref(x_1);
-    x_5 = rt::lean_ctor_get(x_2, 0);
-    rt::lean_inc_ref(x_5);
-    __frame.own(x_5, 1);
-    x_6 = rt::lean_ctor_get(x_2, 1);
-    rt::lean_inc_ref(x_6);
-    __frame.own(x_6, 1);
-    __frame.transfer(x_2);
-    rt::lean_dec_ref(x_2);
-    x_7 = rt::lean_string_dec_eq(x_3, x_5);
-    rt::check_pending_panic();
-    __frame.transfer(x_5);
-    rt::lean_dec_ref(x_5);
-    __frame.transfer(x_3);
-    rt::lean_dec_ref(x_3);
-    match x_7 as u32 {
-        0 => {
-            __frame.transfer(x_6);
-            rt::lean_dec_ref(x_6);
-            __frame.transfer(x_4);
-            rt::lean_dec_ref(x_4);
-            return x_7;
-        }
-        1 => {
-            __frame.transfer(x_4);
-            __frame.transfer(x_6);
-            x_8 = l_model_instDecidableEqConstraintKind_decEq(x_4, x_6);
-            rt::check_pending_panic();
-            return x_8;
-        }
-        _ => rt::lean_internal_panic_unreachable(),
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_model_instDecidableEqConstraintKind_decEq(mut x_1: Obj, mut x_2: Obj) -> u8 {
-    let mut __frame = rt::PanicFrame::new();
-    __frame.own(x_1, 1);
-    __frame.own(x_2, 1);
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: u8 = 0;
-    let mut x_7: u8 = 0;
-    let mut x_8: Obj = rt::lean_box(0);
     let mut x_9: Obj = rt::lean_box(0);
     let mut x_10: Obj = rt::lean_box(0);
-    let mut x_11: u8 = 0;
-    let mut x_12: u8 = 0;
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: Obj = rt::lean_box(0);
     let mut x_13: Obj = rt::lean_box(0);
-    let mut x_14: Obj = rt::lean_box(0);
     let mut x_15: Obj = rt::lean_box(0);
     let mut x_16: Obj = rt::lean_box(0);
-    let mut x_17: Obj = rt::lean_box(0);
+    let mut x_17: u8 = 0;
     let mut x_18: Obj = rt::lean_box(0);
     let mut x_19: Obj = rt::lean_box(0);
-    let mut x_20: Obj = rt::lean_box(0);
-    let mut x_21: Obj = rt::lean_box(0);
-    let mut x_22: Obj = rt::lean_box(0);
+    let mut x_20: u8 = 0;
+    let mut x_21: u8 = 0;
+    let mut x_22: u8 = 0;
     let mut x_23: Obj = rt::lean_box(0);
-    let mut x_24: Obj = rt::lean_box(0);
-    let mut x_25: Obj = rt::lean_box(0);
-    let mut x_26: u8 = 0;
-    let mut x_27: u8 = 0;
-    let mut x_28: u8 = 0;
-    let mut x_29: u8 = 0;
-    let mut x_30: u8 = 0;
-    let mut x_31: u8 = 0;
-    let mut x_32: u8 = 0;
-    let mut x_33: Obj = rt::lean_box(0);
-    let mut x_34: Obj = rt::lean_box(0);
-    let mut x_35: u8 = 0;
-    let mut x_36: u8 = 0;
-    match rt::lean_obj_tag(x_1) {
-        0 => match rt::lean_obj_tag(x_2) {
-            0 => {
-                x_3 = rt::lean_ctor_get(x_1, 0);
-                rt::lean_inc(x_3);
-                __frame.own(x_3, 1);
-                __frame.transfer(x_1);
-                rt::lean_dec_ref(x_1);
-                x_4 = rt::lean_ctor_get(x_2, 0);
-                rt::lean_inc(x_4);
-                __frame.own(x_4, 1);
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                x_5 = rt::lean_alloc_closure(l_instDecidableEqString___boxed as *const (), 2, 0);
-                __frame.own(x_5, 1);
-                __frame.transfer(x_5);
-                __frame.transfer(x_3);
-                __frame.transfer(x_4);
-                x_6 = l_instDecidableEqList___redArg(x_5, x_3, x_4);
-                rt::check_pending_panic();
-                return x_6;
-            }
-            _ => {
-                __frame.transfer(x_1);
-                rt::lean_dec_ref(x_1);
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                x_7 = 0u8;
-                return x_7;
-            }
-        },
-        1 => match rt::lean_obj_tag(x_2) {
+    let mut x_24: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => match rt::lean_obj_tag(x_2) {
+                0 => {
+                    __frame.transfer(x_1);
+                    rt::lean_dec_ref(x_1);
+                    x_3 = 0u8;
+                    return x_3;
+                }
+                1 => {
+                    x_4 = rt::lean_ctor_get(x_2, 0);
+                    x_5 = rt::lean_ctor_get(x_2, 1);
+                    x_24 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2)) as u8;
+                    match x_24 as u32 {
+                        0 => {
+                            {
+                                let t_0 = x_2;
+                                let t_1 = x_24;
+                                x_7 = t_0;
+                                x_8 = t_1;
+                            }
+                            __blk = 1;
+                            continue 'body;
+                        }
+                        1 => {
+                            rt::lean_inc(x_5);
+                            __frame.own(x_5, 1);
+                            rt::lean_inc(x_4);
+                            __frame.own(x_4, 1);
+                            __frame.transfer(x_2);
+                            rt::lean_dec(x_2);
+                            {
+                                let t_0 = rt::lean_box(0);
+                                let t_1 = x_24;
+                                x_7 = t_0;
+                                x_8 = t_1;
+                            }
+                            __blk = 1;
+                            continue 'body;
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
             1 => {
-                x_8 = rt::lean_ctor_get(x_1, 0);
-                rt::lean_inc(x_8);
-                __frame.own(x_8, 1);
-                __frame.transfer(x_1);
-                rt::lean_dec_ref(x_1);
-                x_9 = rt::lean_ctor_get(x_2, 0);
-                rt::lean_inc(x_9);
+                x_9 = rt::lean_ctor_get(x_4, 0);
+                rt::lean_inc_ref(x_9);
                 __frame.own(x_9, 1);
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                x_10 = rt::lean_alloc_closure(l_instDecidableEqString___boxed as *const (), 2, 0);
+                x_10 = rt::lean_ctor_get(x_4, 1);
+                rt::lean_inc_ref(x_10);
                 __frame.own(x_10, 1);
-                __frame.transfer(x_10);
-                __frame.transfer(x_8);
-                __frame.transfer(x_9);
-                x_11 = l_instDecidableEqList___redArg(x_10, x_8, x_9);
+                __frame.transfer(x_4);
+                rt::lean_dec(x_4);
+                x_11 = rt::lean_ctor_get(x_1, 2);
+                x_12 = l_model_tableWellFormed___closed__0();
                 rt::check_pending_panic();
-                return x_11;
-            }
-            _ => {
-                __frame.transfer(x_1);
-                rt::lean_dec_ref(x_1);
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                x_12 = 0u8;
-                return x_12;
-            }
-        },
-        2 => match rt::lean_obj_tag(x_2) {
-            2 => {
-                x_13 = rt::lean_ctor_get(x_1, 0);
-                rt::lean_inc(x_13);
+                x_13 = rt::lean_box(0);
                 __frame.own(x_13, 1);
-                x_14 = rt::lean_ctor_get(x_1, 1);
-                rt::lean_inc_ref(x_14);
-                __frame.own(x_14, 1);
-                x_15 = rt::lean_ctor_get(x_1, 2);
-                rt::lean_inc_ref(x_15);
-                __frame.own(x_15, 1);
-                x_16 = rt::lean_ctor_get(x_1, 3);
-                rt::lean_inc(x_16);
-                __frame.own(x_16, 1);
-                x_17 = rt::lean_ctor_get(x_1, 4);
-                rt::lean_inc_ref(x_17);
-                __frame.own(x_17, 1);
-                x_18 = rt::lean_ctor_get(x_1, 5);
-                rt::lean_inc_ref(x_18);
-                __frame.own(x_18, 1);
-                __frame.transfer(x_1);
-                rt::lean_dec_ref(x_1);
-                x_19 = rt::lean_ctor_get(x_2, 0);
-                rt::lean_inc(x_19);
-                __frame.own(x_19, 1);
-                x_20 = rt::lean_ctor_get(x_2, 1);
-                rt::lean_inc_ref(x_20);
-                __frame.own(x_20, 1);
-                x_21 = rt::lean_ctor_get(x_2, 2);
-                rt::lean_inc_ref(x_21);
-                __frame.own(x_21, 1);
-                x_22 = rt::lean_ctor_get(x_2, 3);
-                rt::lean_inc(x_22);
-                __frame.own(x_22, 1);
-                x_23 = rt::lean_ctor_get(x_2, 4);
-                rt::lean_inc_ref(x_23);
-                __frame.own(x_23, 1);
-                x_24 = rt::lean_ctor_get(x_2, 5);
-                rt::lean_inc_ref(x_24);
-                __frame.own(x_24, 1);
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                x_25 = rt::lean_alloc_closure(l_instDecidableEqString___boxed as *const (), 2, 0);
-                __frame.own(x_25, 1);
-                rt::lean_inc_ref(x_25);
-                __frame.own(x_25, 1);
-                __frame.transfer(x_25);
-                __frame.transfer(x_13);
-                __frame.transfer(x_19);
-                x_26 = l_instDecidableEqList___redArg(x_25, x_13, x_19);
-                rt::check_pending_panic();
-                match x_26 as u32 {
+                match x_8 as u32 {
                     0 => {
-                        __frame.transfer(x_25);
-                        rt::lean_dec_ref(x_25);
-                        __frame.transfer(x_24);
-                        rt::lean_dec_ref(x_24);
-                        __frame.transfer(x_23);
-                        rt::lean_dec_ref(x_23);
-                        __frame.transfer(x_22);
-                        rt::lean_dec(x_22);
-                        __frame.transfer(x_21);
-                        rt::lean_dec_ref(x_21);
-                        __frame.transfer(x_20);
-                        rt::lean_dec_ref(x_20);
-                        __frame.transfer(x_18);
-                        rt::lean_dec_ref(x_18);
-                        __frame.transfer(x_17);
-                        rt::lean_dec_ref(x_17);
-                        __frame.transfer(x_16);
-                        rt::lean_dec(x_16);
-                        __frame.transfer(x_15);
-                        rt::lean_dec_ref(x_15);
-                        __frame.transfer(x_14);
-                        rt::lean_dec_ref(x_14);
-                        return x_26;
+                        __frame.transfer(x_13);
+                        rt::lean_ctor_set(x_7, 1, x_13);
+                        __frame.transfer(x_9);
+                        rt::lean_ctor_set(x_7, 0, x_9);
+                        {
+                            let t_0 = x_7;
+                            x_15 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
                     }
                     1 => {
-                        x_27 = rt::lean_string_dec_eq(x_14, x_20);
+                        __frame.transfer(x_9);
+                        __frame.transfer(x_13);
+                        x_23 =
+                            rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                        rt::lean_ctor_set(x_23, 0, x_9);
+                        rt::lean_ctor_set(x_23, 1, x_13);
+                        __frame.own(x_23, 1);
+                        {
+                            let t_0 = x_23;
+                            x_15 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            2 => {
+                rt::lean_inc(x_11);
+                __frame.own(x_11, 1);
+                __frame.transfer(x_12);
+                __frame.transfer(x_15);
+                __frame.transfer(x_11);
+                x_16 = l_model_lookup___redArg(x_12, x_15, x_11);
+                __frame.own(x_16, 1);
+                rt::check_pending_panic();
+                match rt::lean_obj_tag(x_16) {
+                    0 => {
+                        __frame.transfer(x_10);
+                        rt::lean_dec_ref(x_10);
+                        {
+                            let t_0 = x_1;
+                            let t_1 = x_5;
+                            x_1 = t_0;
+                            x_2 = t_1;
+                        }
+                        __blk = 0;
+                        continue 'body;
+                    }
+                    1 => {
+                        x_18 = rt::lean_ctor_get(x_16, 0);
+                        rt::lean_inc(x_18);
+                        __frame.own(x_18, 1);
+                        __frame.transfer(x_16);
+                        rt::lean_dec_ref(x_16);
+                        x_19 = rt::lean_ctor_get(x_18, 1);
+                        rt::lean_inc_ref(x_19);
+                        __frame.own(x_19, 1);
+                        __frame.transfer(x_18);
+                        rt::lean_dec(x_18);
+                        x_20 = rt::lean_string_dec_eq(x_19, x_10);
                         rt::check_pending_panic();
-                        __frame.transfer(x_20);
-                        rt::lean_dec_ref(x_20);
-                        __frame.transfer(x_14);
-                        rt::lean_dec_ref(x_14);
-                        match x_27 as u32 {
+                        __frame.transfer(x_10);
+                        rt::lean_dec_ref(x_10);
+                        __frame.transfer(x_19);
+                        rt::lean_dec_ref(x_19);
+                        match x_20 as u32 {
                             0 => {
-                                __frame.transfer(x_25);
-                                rt::lean_dec_ref(x_25);
-                                __frame.transfer(x_24);
-                                rt::lean_dec_ref(x_24);
-                                __frame.transfer(x_23);
-                                rt::lean_dec_ref(x_23);
-                                __frame.transfer(x_22);
-                                rt::lean_dec(x_22);
-                                __frame.transfer(x_21);
-                                rt::lean_dec_ref(x_21);
-                                __frame.transfer(x_18);
-                                rt::lean_dec_ref(x_18);
-                                __frame.transfer(x_17);
-                                rt::lean_dec_ref(x_17);
-                                __frame.transfer(x_16);
-                                rt::lean_dec(x_16);
-                                __frame.transfer(x_15);
-                                rt::lean_dec_ref(x_15);
-                                return x_27;
+                                __frame.transfer(x_5);
+                                rt::lean_dec(x_5);
+                                __frame.transfer(x_1);
+                                rt::lean_dec_ref(x_1);
+                                x_21 = 1u8;
+                                return x_21;
                             }
                             1 => {
-                                x_28 = rt::lean_string_dec_eq(x_15, x_21);
-                                rt::check_pending_panic();
-                                __frame.transfer(x_21);
-                                rt::lean_dec_ref(x_21);
-                                __frame.transfer(x_15);
-                                rt::lean_dec_ref(x_15);
-                                match x_28 as u32 {
-                                    0 => {
-                                        __frame.transfer(x_25);
-                                        rt::lean_dec_ref(x_25);
-                                        __frame.transfer(x_24);
-                                        rt::lean_dec_ref(x_24);
-                                        __frame.transfer(x_23);
-                                        rt::lean_dec_ref(x_23);
-                                        __frame.transfer(x_22);
-                                        rt::lean_dec(x_22);
-                                        __frame.transfer(x_18);
-                                        rt::lean_dec_ref(x_18);
-                                        __frame.transfer(x_17);
-                                        rt::lean_dec_ref(x_17);
-                                        __frame.transfer(x_16);
-                                        rt::lean_dec(x_16);
-                                        return x_28;
-                                    }
-                                    1 => {
-                                        __frame.transfer(x_25);
-                                        __frame.transfer(x_16);
-                                        __frame.transfer(x_22);
-                                        x_29 = l_instDecidableEqList___redArg(x_25, x_16, x_22);
-                                        rt::check_pending_panic();
-                                        match x_29 as u32 {
-                                            0 => {
-                                                __frame.transfer(x_24);
-                                                rt::lean_dec_ref(x_24);
-                                                __frame.transfer(x_23);
-                                                rt::lean_dec_ref(x_23);
-                                                __frame.transfer(x_18);
-                                                rt::lean_dec_ref(x_18);
-                                                __frame.transfer(x_17);
-                                                rt::lean_dec_ref(x_17);
-                                                return x_29;
-                                            }
-                                            1 => {
-                                                x_30 = rt::lean_string_dec_eq(x_17, x_23);
-                                                rt::check_pending_panic();
-                                                __frame.transfer(x_23);
-                                                rt::lean_dec_ref(x_23);
-                                                __frame.transfer(x_17);
-                                                rt::lean_dec_ref(x_17);
-                                                match x_30 as u32 {
-                                                    0 => {
-                                                        __frame.transfer(x_24);
-                                                        rt::lean_dec_ref(x_24);
-                                                        __frame.transfer(x_18);
-                                                        rt::lean_dec_ref(x_18);
-                                                        return x_30;
-                                                    }
-                                                    1 => {
-                                                        x_31 = rt::lean_string_dec_eq(x_18, x_24);
-                                                        rt::check_pending_panic();
-                                                        __frame.transfer(x_24);
-                                                        rt::lean_dec_ref(x_24);
-                                                        __frame.transfer(x_18);
-                                                        rt::lean_dec_ref(x_18);
-                                                        return x_31;
-                                                    }
-                                                    _ => rt::lean_internal_panic_unreachable(),
-                                                }
-                                            }
-                                            _ => rt::lean_internal_panic_unreachable(),
-                                        }
-                                    }
-                                    _ => rt::lean_internal_panic_unreachable(),
+                                {
+                                    let t_0 = x_1;
+                                    let t_1 = x_5;
+                                    x_1 = t_0;
+                                    x_2 = t_1;
                                 }
+                                __blk = 0;
+                                continue 'body;
                             }
                             _ => rt::lean_internal_panic_unreachable(),
                         }
@@ -2547,45 +4484,8 @@ pub(crate) unsafe fn l_model_instDecidableEqConstraintKind_decEq(mut x_1: Obj, m
                     _ => rt::lean_internal_panic_unreachable(),
                 }
             }
-            _ => {
-                __frame.transfer(x_1);
-                rt::lean_dec_ref(x_1);
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                x_32 = 0u8;
-                return x_32;
-            }
-        },
-        3 => match rt::lean_obj_tag(x_2) {
-            3 => {
-                x_33 = rt::lean_ctor_get(x_1, 0);
-                rt::lean_inc_ref(x_33);
-                __frame.own(x_33, 1);
-                __frame.transfer(x_1);
-                rt::lean_dec_ref(x_1);
-                x_34 = rt::lean_ctor_get(x_2, 0);
-                rt::lean_inc_ref(x_34);
-                __frame.own(x_34, 1);
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                x_35 = rt::lean_string_dec_eq(x_33, x_34);
-                rt::check_pending_panic();
-                __frame.transfer(x_34);
-                rt::lean_dec_ref(x_34);
-                __frame.transfer(x_33);
-                rt::lean_dec_ref(x_33);
-                return x_35;
-            }
-            _ => {
-                __frame.transfer(x_1);
-                rt::lean_dec_ref(x_1);
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                x_36 = 0u8;
-                return x_36;
-            }
-        },
-        _ => rt::lean_internal_panic_unreachable(),
+            _ => rt::lean_internal_panic_unreachable(),
+        }
     }
 }
 
@@ -3873,6 +5773,447 @@ pub(crate) unsafe fn l_List_mapTR_loop___at___00model_createSchemaOps_spec__1(
     unused_unsafe,
     clippy::all
 )]
+pub(crate) unsafe fn l_model_dropRemovedEnumOps(mut x_1: Obj, mut x_2: Obj) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    x_3 = rt::lean_ctor_get(x_1, 1);
+    rt::lean_inc(x_3);
+    __frame.own(x_3, 1);
+    __frame.transfer(x_1);
+    rt::lean_dec_ref(x_1);
+    x_4 = rt::lean_box(0);
+    __frame.own(x_4, 1);
+    __frame.transfer(x_2);
+    __frame.transfer(x_3);
+    __frame.transfer(x_4);
+    x_5 = l_List_filterTR_loop___at___00model_dropRemovedEnumOps_spec__0(x_2, x_3, x_4);
+    __frame.own(x_5, 1);
+    rt::check_pending_panic();
+    __frame.transfer(x_5);
+    __frame.transfer(x_4);
+    x_6 = l_List_mapTR_loop___at___00model_dropRemovedEnumOps_spec__1(x_5, x_4);
+    __frame.own(x_6, 1);
+    rt::check_pending_panic();
+    __frame.transfer(x_6);
+    return x_6;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropRemovedEnumOps_spec__0(
+    mut x_1: Obj,
+    mut x_2: Obj,
+    mut x_3: Obj,
+) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    __frame.own(x_3, 1);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_9: u8 = 0;
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: Obj = rt::lean_box(0);
+    let mut x_13: Obj = rt::lean_box(0);
+    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_16: Obj = rt::lean_box(0);
+    let mut x_17: Obj = rt::lean_box(0);
+    let mut x_18: Obj = rt::lean_box(0);
+    let mut x_19: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => match rt::lean_obj_tag(x_2) {
+                0 => {
+                    __frame.transfer(x_1);
+                    rt::lean_dec_ref(x_1);
+                    __frame.transfer(x_3);
+                    x_4 = l_List_reverse___redArg(x_3);
+                    __frame.own(x_4, 1);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_4);
+                    return x_4;
+                }
+                1 => {
+                    x_5 = rt::lean_ctor_get(x_2, 0);
+                    x_6 = rt::lean_ctor_get(x_2, 1);
+                    x_19 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2)) as u8;
+                    match x_19 as u32 {
+                        0 => {
+                            {
+                                let t_0 = x_2;
+                                let t_1 = x_19;
+                                x_8 = t_0;
+                                x_9 = t_1;
+                            }
+                            __blk = 1;
+                            continue 'body;
+                        }
+                        1 => {
+                            rt::lean_inc(x_6);
+                            __frame.own(x_6, 1);
+                            rt::lean_inc(x_5);
+                            __frame.own(x_5, 1);
+                            __frame.transfer(x_2);
+                            rt::lean_dec(x_2);
+                            {
+                                let t_0 = rt::lean_box(0);
+                                let t_1 = x_19;
+                                x_8 = t_0;
+                                x_9 = t_1;
+                            }
+                            __blk = 1;
+                            continue 'body;
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            1 => {
+                x_10 = rt::lean_ctor_get(x_1, 1);
+                x_11 = l_model_wellFormed___closed__3();
+                rt::check_pending_panic();
+                x_12 = l_model_enumKey(x_5);
+                __frame.own(x_12, 1);
+                rt::check_pending_panic();
+                rt::lean_inc(x_10);
+                __frame.own(x_10, 1);
+                __frame.transfer(x_11);
+                __frame.transfer(x_12);
+                __frame.transfer(x_10);
+                x_13 = l_model_lookup___redArg(x_11, x_12, x_10);
+                __frame.own(x_13, 1);
+                rt::check_pending_panic();
+                match rt::lean_obj_tag(x_13) {
+                    0 => match x_9 as u32 {
+                        0 => {
+                            __frame.transfer(x_3);
+                            rt::lean_ctor_set(x_8, 1, x_3);
+                            {
+                                let t_0 = x_8;
+                                x_15 = t_0;
+                            }
+                            __blk = 2;
+                            continue 'body;
+                        }
+                        1 => {
+                            __frame.transfer(x_5);
+                            __frame.transfer(x_3);
+                            x_17 = rt::lean_alloc_ctor(
+                                1,
+                                2,
+                                0 * core::mem::size_of::<usize>() as u32 + 0,
+                            );
+                            rt::lean_ctor_set(x_17, 0, x_5);
+                            rt::lean_ctor_set(x_17, 1, x_3);
+                            __frame.own(x_17, 1);
+                            {
+                                let t_0 = x_17;
+                                x_15 = t_0;
+                            }
+                            __blk = 2;
+                            continue 'body;
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    },
+                    1 => {
+                        __frame.transfer(x_13);
+                        rt::lean_dec_ref(x_13);
+                        __frame.transfer(x_8);
+                        rt::lean_del_object(x_8);
+                        __frame.transfer(x_5);
+                        rt::lean_dec(x_5);
+                        {
+                            let t_0 = x_1;
+                            let t_1 = x_6;
+                            let t_2 = x_3;
+                            x_1 = t_0;
+                            x_2 = t_1;
+                            x_3 = t_2;
+                        }
+                        __blk = 0;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            2 => {
+                {
+                    let t_0 = x_1;
+                    let t_1 = x_6;
+                    let t_2 = x_15;
+                    x_1 = t_0;
+                    x_2 = t_1;
+                    x_3 = t_2;
+                }
+                __blk = 0;
+                continue 'body;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    clippy::all
+)]
+unsafe fn l_model_wellFormed___closed__3_init() -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    let mut x_1: Obj = rt::lean_box(0);
+    x_1 = rt::lean_alloc_closure(l_model_enumKey___boxed as *const (), 1, 0);
+    __frame.own(x_1, 1);
+    __frame.transfer(x_1);
+    return x_1;
+}
+#[allow(dead_code, non_snake_case, clippy::all)]
+pub(crate) unsafe fn l_model_wellFormed___closed__3() -> Obj {
+    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
+    if let Some(v) = CELL.with(|c| c.get().copied()) {
+        return v;
+    }
+    let v = l_model_wellFormed___closed__3_init();
+    rt::lean_mark_persistent(v);
+    CELL.with(|c| *c.get_or_init(|| v))
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_model_enumKey___boxed(mut x_1: Obj) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    let mut x_2: Obj = rt::lean_box(0);
+    x_2 = l_model_enumKey(x_1);
+    __frame.own(x_2, 1);
+    rt::check_pending_panic();
+    __frame.transfer(x_1);
+    rt::lean_dec_ref(x_1);
+    __frame.transfer(x_2);
+    return x_2;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_model_enumKey(mut x_1: Obj) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    let mut x_2: Obj = rt::lean_box(0);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    x_2 = rt::lean_ctor_get(x_1, 0);
+    x_3 = rt::lean_ctor_get(x_1, 1);
+    x_4 = rt::lean_box(0);
+    __frame.own(x_4, 1);
+    rt::lean_inc_ref(x_3);
+    __frame.own(x_3, 1);
+    __frame.transfer(x_3);
+    __frame.transfer(x_4);
+    x_5 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+    rt::lean_ctor_set(x_5, 0, x_3);
+    rt::lean_ctor_set(x_5, 1, x_4);
+    __frame.own(x_5, 1);
+    rt::lean_inc_ref(x_2);
+    __frame.own(x_2, 1);
+    __frame.transfer(x_2);
+    __frame.transfer(x_5);
+    x_6 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+    rt::lean_ctor_set(x_6, 0, x_2);
+    rt::lean_ctor_set(x_6, 1, x_5);
+    __frame.own(x_6, 1);
+    __frame.transfer(x_6);
+    return x_6;
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_List_mapTR_loop___at___00model_dropRemovedEnumOps_spec__1(
+    mut x_1: Obj,
+    mut x_2: Obj,
+) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    let mut x_3: Obj = rt::lean_box(0);
+    let mut x_4: Obj = rt::lean_box(0);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: u8 = 0;
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
+    let mut x_12: Obj = rt::lean_box(0);
+    let mut x_14: Obj = rt::lean_box(0);
+    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_16: Obj = rt::lean_box(0);
+    let mut x_17: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => match rt::lean_obj_tag(x_1) {
+                0 => {
+                    __frame.transfer(x_2);
+                    x_3 = l_List_reverse___redArg(x_2);
+                    __frame.own(x_3, 1);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_3);
+                    return x_3;
+                }
+                1 => {
+                    x_4 = rt::lean_ctor_get(x_1, 0);
+                    x_5 = rt::lean_ctor_get(x_1, 1);
+                    x_17 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_1)) as u8;
+                    match x_17 as u32 {
+                        0 => {
+                            {
+                                let t_0 = x_1;
+                                let t_1 = x_17;
+                                x_7 = t_0;
+                                x_8 = t_1;
+                            }
+                            __blk = 1;
+                            continue 'body;
+                        }
+                        1 => {
+                            rt::lean_inc(x_5);
+                            __frame.own(x_5, 1);
+                            rt::lean_inc(x_4);
+                            __frame.own(x_4, 1);
+                            __frame.transfer(x_1);
+                            rt::lean_dec(x_1);
+                            {
+                                let t_0 = rt::lean_box(0);
+                                let t_1 = x_17;
+                                x_7 = t_0;
+                                x_8 = t_1;
+                            }
+                            __blk = 1;
+                            continue 'body;
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            1 => {
+                x_9 = rt::lean_ctor_get(x_4, 0);
+                rt::lean_inc_ref(x_9);
+                __frame.own(x_9, 1);
+                x_10 = rt::lean_ctor_get(x_4, 1);
+                rt::lean_inc_ref(x_10);
+                __frame.own(x_10, 1);
+                __frame.transfer(x_4);
+                rt::lean_dec(x_4);
+                x_11 = 0u8;
+                __frame.transfer(x_9);
+                __frame.transfer(x_10);
+                x_12 = rt::lean_alloc_ctor(4, 2, 0 * core::mem::size_of::<usize>() as u32 + 1);
+                rt::lean_ctor_set(x_12, 0, x_9);
+                rt::lean_ctor_set(x_12, 1, x_10);
+                __frame.own(x_12, 1);
+                rt::lean_ctor_set_uint8(x_12, 2 * core::mem::size_of::<usize>() as u32 + 0, x_11);
+                match x_8 as u32 {
+                    0 => {
+                        __frame.transfer(x_2);
+                        rt::lean_ctor_set(x_7, 1, x_2);
+                        __frame.transfer(x_12);
+                        rt::lean_ctor_set(x_7, 0, x_12);
+                        {
+                            let t_0 = x_7;
+                            x_14 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
+                    }
+                    1 => {
+                        __frame.transfer(x_12);
+                        __frame.transfer(x_2);
+                        x_16 =
+                            rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                        rt::lean_ctor_set(x_16, 0, x_12);
+                        rt::lean_ctor_set(x_16, 1, x_2);
+                        __frame.own(x_16, 1);
+                        {
+                            let t_0 = x_16;
+                            x_14 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            2 => {
+                {
+                    let t_0 = x_5;
+                    let t_1 = x_14;
+                    x_1 = t_0;
+                    x_2 = t_1;
+                }
+                __blk = 0;
+                continue 'body;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
 pub(crate) unsafe fn l_model_hazardSeverity(mut x_1: u8) -> u8 {
     let mut __frame = rt::PanicFrame::new();
     let mut x_2: u8 = 0;
@@ -3912,47 +6253,6 @@ pub(crate) unsafe fn l_model_hazardSeverity(mut x_1: u8) -> u8 {
             return x_8;
         }
     }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_model_tableKey(mut x_1: Obj) -> Obj {
-    let mut __frame = rt::PanicFrame::new();
-    let mut x_2: Obj = rt::lean_box(0);
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    x_2 = rt::lean_ctor_get(x_1, 0);
-    x_3 = rt::lean_ctor_get(x_1, 1);
-    x_4 = rt::lean_box(0);
-    __frame.own(x_4, 1);
-    rt::lean_inc_ref(x_3);
-    __frame.own(x_3, 1);
-    __frame.transfer(x_3);
-    __frame.transfer(x_4);
-    x_5 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-    rt::lean_ctor_set(x_5, 0, x_3);
-    rt::lean_ctor_set(x_5, 1, x_4);
-    __frame.own(x_5, 1);
-    rt::lean_inc_ref(x_2);
-    __frame.own(x_2, 1);
-    __frame.transfer(x_2);
-    __frame.transfer(x_5);
-    x_6 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-    rt::lean_ctor_set(x_6, 0, x_2);
-    rt::lean_ctor_set(x_6, 1, x_5);
-    __frame.own(x_6, 1);
-    __frame.transfer(x_6);
-    return x_6;
 }
 
 #[allow(
@@ -4424,98 +6724,6 @@ pub(crate) unsafe fn l_List_foldl___at___00Array_appendList_spec__0___redArg(
             _ => rt::lean_internal_panic_unreachable(),
         }
     }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    clippy::all
-)]
-unsafe fn l_model_wellFormed___closed__3_init() -> Obj {
-    let mut __frame = rt::PanicFrame::new();
-    let mut x_1: Obj = rt::lean_box(0);
-    x_1 = rt::lean_alloc_closure(l_model_enumKey___boxed as *const (), 1, 0);
-    __frame.own(x_1, 1);
-    __frame.transfer(x_1);
-    return x_1;
-}
-#[allow(dead_code, non_snake_case, clippy::all)]
-pub(crate) unsafe fn l_model_wellFormed___closed__3() -> Obj {
-    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
-    if let Some(v) = CELL.with(|c| c.get().copied()) {
-        return v;
-    }
-    let v = l_model_wellFormed___closed__3_init();
-    rt::lean_mark_persistent(v);
-    CELL.with(|c| *c.get_or_init(|| v))
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_model_enumKey___boxed(mut x_1: Obj) -> Obj {
-    let mut __frame = rt::PanicFrame::new();
-    __frame.own(x_1, 1);
-    let mut x_2: Obj = rt::lean_box(0);
-    x_2 = l_model_enumKey(x_1);
-    __frame.own(x_2, 1);
-    rt::check_pending_panic();
-    __frame.transfer(x_1);
-    rt::lean_dec_ref(x_1);
-    __frame.transfer(x_2);
-    return x_2;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_model_enumKey(mut x_1: Obj) -> Obj {
-    let mut __frame = rt::PanicFrame::new();
-    let mut x_2: Obj = rt::lean_box(0);
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    x_2 = rt::lean_ctor_get(x_1, 0);
-    x_3 = rt::lean_ctor_get(x_1, 1);
-    x_4 = rt::lean_box(0);
-    __frame.own(x_4, 1);
-    rt::lean_inc_ref(x_3);
-    __frame.own(x_3, 1);
-    __frame.transfer(x_3);
-    __frame.transfer(x_4);
-    x_5 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-    rt::lean_ctor_set(x_5, 0, x_3);
-    rt::lean_ctor_set(x_5, 1, x_4);
-    __frame.own(x_5, 1);
-    rt::lean_inc_ref(x_2);
-    __frame.own(x_2, 1);
-    __frame.transfer(x_2);
-    __frame.transfer(x_5);
-    x_6 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-    rt::lean_ctor_set(x_6, 0, x_2);
-    rt::lean_ctor_set(x_6, 1, x_5);
-    __frame.own(x_6, 1);
-    __frame.transfer(x_6);
-    return x_6;
 }
 
 #[allow(
@@ -6164,15 +8372,14 @@ pub(crate) unsafe fn l_model_dropTableOps(mut x_1: Obj, mut x_2: Obj) -> Obj {
     x_3 = rt::lean_ctor_get(x_1, 2);
     rt::lean_inc(x_3);
     __frame.own(x_3, 1);
-    __frame.transfer(x_1);
-    rt::lean_dec_ref(x_1);
     x_4 = l_model_dropForeignKeyOps___closed__0();
     rt::check_pending_panic();
     __frame.transfer(x_2);
+    __frame.transfer(x_1);
     __frame.transfer(x_3);
     __frame.transfer(x_4);
     x_5 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_dropTableOps_spec__3(
-        x_2, x_3, x_4,
+        x_2, x_1, x_3, x_4,
     );
     __frame.own(x_5, 1);
     rt::check_pending_panic();
@@ -6194,17 +8401,18 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
     mut x_1: Obj,
     mut x_2: Obj,
     mut x_3: Obj,
+    mut x_4: Obj,
 ) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_1, 1);
     __frame.own(x_2, 1);
     __frame.own(x_3, 1);
-    let mut x_4: Obj = rt::lean_box(0);
+    __frame.own(x_4, 1);
     let mut x_5: Obj = rt::lean_box(0);
     let mut x_6: Obj = rt::lean_box(0);
-    let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: u8 = 0;
-    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: u8 = 0;
     let mut x_12: Obj = rt::lean_box(0);
     let mut x_13: Obj = rt::lean_box(0);
     let mut x_14: Obj = rt::lean_box(0);
@@ -6215,7 +8423,7 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
     let mut x_19: Obj = rt::lean_box(0);
     let mut x_20: Obj = rt::lean_box(0);
     let mut x_21: Obj = rt::lean_box(0);
-    let mut x_23: Obj = rt::lean_box(0);
+    let mut x_22: Obj = rt::lean_box(0);
     let mut x_24: Obj = rt::lean_box(0);
     let mut x_25: Obj = rt::lean_box(0);
     let mut x_26: Obj = rt::lean_box(0);
@@ -6226,48 +8434,51 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
     let mut x_31: Obj = rt::lean_box(0);
     let mut x_32: Obj = rt::lean_box(0);
     let mut x_33: Obj = rt::lean_box(0);
-    let mut x_34: u8 = 0;
+    let mut x_34: Obj = rt::lean_box(0);
+    let mut x_35: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
-            0 => match rt::lean_obj_tag(x_2) {
+            0 => match rt::lean_obj_tag(x_3) {
                 0 => {
+                    __frame.transfer(x_2);
+                    rt::lean_dec_ref(x_2);
                     __frame.transfer(x_1);
                     rt::lean_dec_ref(x_1);
-                    __frame.transfer(x_3);
-                    x_4 = rt::lean_array_to_list(x_3);
-                    __frame.own(x_4, 1);
-                    rt::check_pending_panic();
                     __frame.transfer(x_4);
-                    return x_4;
+                    x_5 = rt::lean_array_to_list(x_4);
+                    __frame.own(x_5, 1);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_5);
+                    return x_5;
                 }
                 1 => {
-                    x_5 = rt::lean_ctor_get(x_2, 0);
-                    x_6 = rt::lean_ctor_get(x_2, 1);
-                    x_34 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2)) as u8;
-                    match x_34 as u32 {
+                    x_6 = rt::lean_ctor_get(x_3, 0);
+                    x_7 = rt::lean_ctor_get(x_3, 1);
+                    x_35 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
+                    match x_35 as u32 {
                         0 => {
                             {
-                                let t_0 = x_2;
-                                let t_1 = x_34;
-                                x_8 = t_0;
-                                x_9 = t_1;
+                                let t_0 = x_3;
+                                let t_1 = x_35;
+                                x_9 = t_0;
+                                x_10 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
                         }
                         1 => {
+                            rt::lean_inc(x_7);
+                            __frame.own(x_7, 1);
                             rt::lean_inc(x_6);
                             __frame.own(x_6, 1);
-                            rt::lean_inc(x_5);
-                            __frame.own(x_5, 1);
-                            __frame.transfer(x_2);
-                            rt::lean_dec(x_2);
+                            __frame.transfer(x_3);
+                            rt::lean_dec(x_3);
                             {
                                 let t_0 = rt::lean_box(0);
-                                let t_1 = x_34;
-                                x_8 = t_0;
-                                x_9 = t_1;
+                                let t_1 = x_35;
+                                x_9 = t_0;
+                                x_10 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
@@ -6278,66 +8489,66 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
                 _ => rt::lean_internal_panic_unreachable(),
             },
             1 => {
-                x_14 = rt::lean_ctor_get(x_1, 2);
-                x_15 = l_model_wellFormed___closed__0();
+                x_15 = rt::lean_ctor_get(x_1, 2);
+                x_16 = l_model_wellFormed___closed__0();
                 rt::check_pending_panic();
-                x_16 = l_model_tableKey(x_5);
-                __frame.own(x_16, 1);
-                rt::check_pending_panic();
-                rt::lean_inc(x_14);
-                __frame.own(x_14, 1);
-                __frame.transfer(x_15);
-                __frame.transfer(x_16);
-                __frame.transfer(x_14);
-                x_17 = l_model_lookup___redArg(x_15, x_16, x_14);
+                x_17 = l_model_tableKey(x_6);
                 __frame.own(x_17, 1);
                 rt::check_pending_panic();
-                match rt::lean_obj_tag(x_17) {
+                rt::lean_inc(x_15);
+                __frame.own(x_15, 1);
+                __frame.transfer(x_16);
+                __frame.transfer(x_17);
+                __frame.transfer(x_15);
+                x_18 = l_model_lookup___redArg(x_16, x_17, x_15);
+                __frame.own(x_18, 1);
+                rt::check_pending_panic();
+                match rt::lean_obj_tag(x_18) {
                     0 => {
-                        x_18 = rt::lean_ctor_get(x_5, 0);
-                        rt::lean_inc_ref(x_18);
-                        __frame.own(x_18, 1);
-                        x_19 = rt::lean_ctor_get(x_5, 1);
+                        x_19 = rt::lean_ctor_get(x_6, 0);
                         rt::lean_inc_ref(x_19);
                         __frame.own(x_19, 1);
-                        __frame.transfer(x_5);
-                        rt::lean_dec(x_5);
-                        __frame.transfer(x_18);
-                        __frame.transfer(x_19);
-                        x_20 =
-                            rt::lean_alloc_ctor(6, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                        rt::lean_ctor_set(x_20, 0, x_18);
-                        rt::lean_ctor_set(x_20, 1, x_19);
+                        x_20 = rt::lean_ctor_get(x_6, 1);
+                        rt::lean_inc_ref(x_20);
                         __frame.own(x_20, 1);
-                        x_21 = rt::lean_box(0);
+                        __frame.transfer(x_6);
+                        rt::lean_dec(x_6);
+                        __frame.transfer(x_19);
+                        __frame.transfer(x_20);
+                        x_21 =
+                            rt::lean_alloc_ctor(6, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                        rt::lean_ctor_set(x_21, 0, x_19);
+                        rt::lean_ctor_set(x_21, 1, x_20);
                         __frame.own(x_21, 1);
-                        match x_9 as u32 {
+                        x_22 = rt::lean_box(0);
+                        __frame.own(x_22, 1);
+                        match x_10 as u32 {
                             0 => {
+                                __frame.transfer(x_22);
+                                rt::lean_ctor_set(x_9, 1, x_22);
                                 __frame.transfer(x_21);
-                                rt::lean_ctor_set(x_8, 1, x_21);
-                                __frame.transfer(x_20);
-                                rt::lean_ctor_set(x_8, 0, x_20);
+                                rt::lean_ctor_set(x_9, 0, x_21);
                                 {
-                                    let t_0 = x_8;
-                                    x_23 = t_0;
+                                    let t_0 = x_9;
+                                    x_24 = t_0;
                                 }
                                 __blk = 3;
                                 continue 'body;
                             }
                             1 => {
-                                __frame.transfer(x_20);
                                 __frame.transfer(x_21);
-                                x_24 = rt::lean_alloc_ctor(
+                                __frame.transfer(x_22);
+                                x_25 = rt::lean_alloc_ctor(
                                     1,
                                     2,
                                     0 * core::mem::size_of::<usize>() as u32 + 0,
                                 );
-                                rt::lean_ctor_set(x_24, 0, x_20);
-                                rt::lean_ctor_set(x_24, 1, x_21);
-                                __frame.own(x_24, 1);
+                                rt::lean_ctor_set(x_25, 0, x_21);
+                                rt::lean_ctor_set(x_25, 1, x_22);
+                                __frame.own(x_25, 1);
                                 {
-                                    let t_0 = x_24;
-                                    x_23 = t_0;
+                                    let t_0 = x_25;
+                                    x_24 = t_0;
                                 }
                                 __blk = 3;
                                 continue 'body;
@@ -6346,58 +8557,64 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
                         }
                     }
                     1 => {
-                        __frame.transfer(x_8);
-                        rt::lean_del_object(x_8);
-                        x_25 = rt::lean_ctor_get(x_17, 0);
-                        rt::lean_inc(x_25);
-                        __frame.own(x_25, 1);
-                        x_26 = rt::lean_ctor_get(x_5, 2);
-                        x_27 = rt::lean_ctor_get(x_5, 3);
-                        x_28 = rt::lean_box(0);
-                        __frame.own(x_28, 1);
-                        rt::lean_inc(x_27);
-                        __frame.own(x_27, 1);
-                        __frame.transfer(x_17);
-                        __frame.transfer(x_27);
-                        __frame.transfer(x_28);
-                        x_29 = l_List_filterTR_loop___at___00model_dropTableOps_spec__0(
-                            x_17, x_27, x_28,
-                        );
+                        __frame.transfer(x_9);
+                        rt::lean_del_object(x_9);
+                        x_26 = rt::lean_ctor_get(x_18, 0);
+                        rt::lean_inc(x_26);
+                        __frame.own(x_26, 1);
+                        x_27 = rt::lean_ctor_get(x_6, 2);
+                        x_28 = rt::lean_ctor_get(x_6, 3);
+                        x_29 = rt::lean_box(0);
                         __frame.own(x_29, 1);
-                        rt::check_pending_panic();
-                        __frame.transfer(x_29);
+                        rt::lean_inc(x_28);
+                        __frame.own(x_28, 1);
+                        rt::lean_inc_ref(x_1);
+                        __frame.own(x_1, 1);
+                        rt::lean_inc_ref(x_2);
+                        __frame.own(x_2, 1);
+                        __frame.transfer(x_2);
+                        __frame.transfer(x_1);
+                        __frame.transfer(x_18);
                         __frame.transfer(x_28);
-                        x_30 = l_List_mapTR_loop___at___00model_dropForeignKeyOps_spec__1(
-                            x_5, x_29, x_28,
+                        __frame.transfer(x_29);
+                        x_30 = l_List_filterTR_loop___at___00model_dropTableOps_spec__0(
+                            x_2, x_1, x_18, x_28, x_29,
                         );
                         __frame.own(x_30, 1);
                         rt::check_pending_panic();
-                        rt::lean_inc(x_26);
-                        __frame.own(x_26, 1);
-                        __frame.transfer(x_25);
-                        __frame.transfer(x_26);
-                        __frame.transfer(x_28);
-                        x_31 = l_List_filterTR_loop___at___00model_dropTableOps_spec__1(
-                            x_25, x_26, x_28,
+                        __frame.transfer(x_30);
+                        __frame.transfer(x_29);
+                        x_31 = l_List_mapTR_loop___at___00model_dropForeignKeyOps_spec__1(
+                            x_6, x_30, x_29,
                         );
                         __frame.own(x_31, 1);
                         rt::check_pending_panic();
-                        __frame.transfer(x_31);
-                        __frame.transfer(x_28);
-                        x_32 =
-                            l_List_mapTR_loop___at___00model_dropTableOps_spec__2(x_5, x_31, x_28);
+                        rt::lean_inc(x_27);
+                        __frame.own(x_27, 1);
+                        __frame.transfer(x_26);
+                        __frame.transfer(x_27);
+                        __frame.transfer(x_29);
+                        x_32 = l_List_filterTR_loop___at___00model_dropTableOps_spec__1(
+                            x_26, x_27, x_29,
+                        );
                         __frame.own(x_32, 1);
                         rt::check_pending_panic();
-                        __frame.transfer(x_5);
-                        rt::lean_dec(x_5);
-                        __frame.transfer(x_30);
                         __frame.transfer(x_32);
-                        x_33 = l_List_appendTR___redArg(x_30, x_32);
+                        __frame.transfer(x_29);
+                        x_33 =
+                            l_List_mapTR_loop___at___00model_dropTableOps_spec__2(x_6, x_32, x_29);
                         __frame.own(x_33, 1);
                         rt::check_pending_panic();
+                        __frame.transfer(x_6);
+                        rt::lean_dec(x_6);
+                        __frame.transfer(x_31);
+                        __frame.transfer(x_33);
+                        x_34 = l_List_appendTR___redArg(x_31, x_33);
+                        __frame.own(x_34, 1);
+                        rt::check_pending_panic();
                         {
-                            let t_0 = x_33;
-                            x_11 = t_0;
+                            let t_0 = x_34;
+                            x_12 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
@@ -6406,26 +8623,28 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
                 }
             }
             2 => {
-                __frame.transfer(x_3);
-                __frame.transfer(x_11);
-                x_12 = l_List_foldl___at___00Array_appendList_spec__0___redArg(x_3, x_11);
-                __frame.own(x_12, 1);
+                __frame.transfer(x_4);
+                __frame.transfer(x_12);
+                x_13 = l_List_foldl___at___00Array_appendList_spec__0___redArg(x_4, x_12);
+                __frame.own(x_13, 1);
                 rt::check_pending_panic();
                 {
                     let t_0 = x_1;
-                    let t_1 = x_6;
-                    let t_2 = x_12;
+                    let t_1 = x_2;
+                    let t_2 = x_7;
+                    let t_3 = x_13;
                     x_1 = t_0;
                     x_2 = t_1;
                     x_3 = t_2;
+                    x_4 = t_3;
                 }
                 __blk = 0;
                 continue 'body;
             }
             3 => {
                 {
-                    let t_0 = x_23;
-                    x_11 = t_0;
+                    let t_0 = x_24;
+                    x_12 = t_0;
                 }
                 __blk = 2;
                 continue 'body;
@@ -6442,57 +8661,6 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
     unused_assignments,
     unused_variables,
     unreachable_code,
-    clippy::all
-)]
-unsafe fn l_model_wellFormed___closed__0_init() -> Obj {
-    let mut __frame = rt::PanicFrame::new();
-    let mut x_1: Obj = rt::lean_box(0);
-    x_1 = rt::lean_alloc_closure(l_model_tableKey___boxed as *const (), 1, 0);
-    __frame.own(x_1, 1);
-    __frame.transfer(x_1);
-    return x_1;
-}
-#[allow(dead_code, non_snake_case, clippy::all)]
-pub(crate) unsafe fn l_model_wellFormed___closed__0() -> Obj {
-    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
-    if let Some(v) = CELL.with(|c| c.get().copied()) {
-        return v;
-    }
-    let v = l_model_wellFormed___closed__0_init();
-    rt::lean_mark_persistent(v);
-    CELL.with(|c| *c.get_or_init(|| v))
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_model_tableKey___boxed(mut x_1: Obj) -> Obj {
-    let mut __frame = rt::PanicFrame::new();
-    __frame.own(x_1, 1);
-    let mut x_2: Obj = rt::lean_box(0);
-    x_2 = l_model_tableKey(x_1);
-    __frame.own(x_2, 1);
-    rt::check_pending_panic();
-    __frame.transfer(x_1);
-    rt::lean_dec_ref(x_1);
-    __frame.transfer(x_2);
-    return x_2;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
     unused_unsafe,
     clippy::all
 )]
@@ -6500,66 +8668,74 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropTableOps_spec__0(
     mut x_1: Obj,
     mut x_2: Obj,
     mut x_3: Obj,
+    mut x_4: Obj,
+    mut x_5: Obj,
 ) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_1, 1);
     __frame.own(x_2, 1);
     __frame.own(x_3, 1);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
+    __frame.own(x_4, 1);
+    __frame.own(x_5, 1);
     let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
     let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: u8 = 0;
-    let mut x_12: Obj = rt::lean_box(0);
-    let mut x_13: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
     let mut x_14: Obj = rt::lean_box(0);
     let mut x_15: Obj = rt::lean_box(0);
-    let mut x_16: u8 = 0;
-    let mut x_17: u8 = 0;
-    let mut x_18: Obj = rt::lean_box(0);
-    let mut x_19: Obj = rt::lean_box(0);
-    let mut x_20: u8 = 0;
+    let mut x_16: Obj = rt::lean_box(0);
+    let mut x_17: Obj = rt::lean_box(0);
+    let mut x_18: u8 = 0;
+    let mut x_19: u8 = 0;
+    let mut x_20: Obj = rt::lean_box(0);
+    let mut x_21: Obj = rt::lean_box(0);
+    let mut x_22: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
-            0 => match rt::lean_obj_tag(x_2) {
+            0 => match rt::lean_obj_tag(x_4) {
                 0 => {
-                    __frame.transfer(x_1);
-                    rt::lean_dec(x_1);
                     __frame.transfer(x_3);
-                    x_4 = l_List_reverse___redArg(x_3);
-                    __frame.own(x_4, 1);
+                    rt::lean_dec(x_3);
+                    __frame.transfer(x_2);
+                    rt::lean_dec_ref(x_2);
+                    __frame.transfer(x_1);
+                    rt::lean_dec_ref(x_1);
+                    __frame.transfer(x_5);
+                    x_6 = l_List_reverse___redArg(x_5);
+                    __frame.own(x_6, 1);
                     rt::check_pending_panic();
-                    __frame.transfer(x_4);
-                    return x_4;
+                    __frame.transfer(x_6);
+                    return x_6;
                 }
                 1 => {
-                    x_5 = rt::lean_ctor_get(x_2, 0);
-                    x_6 = rt::lean_ctor_get(x_2, 1);
-                    x_20 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2)) as u8;
-                    match x_20 as u32 {
+                    x_7 = rt::lean_ctor_get(x_4, 0);
+                    x_8 = rt::lean_ctor_get(x_4, 1);
+                    x_22 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_4)) as u8;
+                    match x_22 as u32 {
                         0 => {
                             {
-                                let t_0 = x_2;
-                                let t_1 = x_20;
-                                x_8 = t_0;
-                                x_9 = t_1;
+                                let t_0 = x_4;
+                                let t_1 = x_22;
+                                x_10 = t_0;
+                                x_11 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
                         }
                         1 => {
-                            rt::lean_inc(x_6);
-                            __frame.own(x_6, 1);
-                            rt::lean_inc(x_5);
-                            __frame.own(x_5, 1);
-                            __frame.transfer(x_2);
-                            rt::lean_dec(x_2);
+                            rt::lean_inc(x_8);
+                            __frame.own(x_8, 1);
+                            rt::lean_inc(x_7);
+                            __frame.own(x_7, 1);
+                            __frame.transfer(x_4);
+                            rt::lean_dec(x_4);
                             {
                                 let t_0 = rt::lean_box(0);
-                                let t_1 = x_20;
-                                x_8 = t_0;
-                                x_9 = t_1;
+                                let t_1 = x_22;
+                                x_10 = t_0;
+                                x_11 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
@@ -6570,38 +8746,48 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropTableOps_spec__0(
                 _ => rt::lean_internal_panic_unreachable(),
             },
             1 => {
-                x_15 = rt::lean_ctor_get(x_5, 1);
-                x_16 = l_model_isForeignKey(x_15);
+                x_17 = rt::lean_ctor_get(x_7, 1);
+                x_18 = l_model_isForeignKey(x_17);
                 rt::check_pending_panic();
-                match x_16 as u32 {
+                match x_18 as u32 {
                     0 => {
-                        rt::lean_inc(x_5);
-                        __frame.own(x_5, 1);
-                        rt::lean_inc(x_1);
+                        rt::lean_inc(x_7);
+                        __frame.own(x_7, 1);
+                        rt::lean_inc(x_3);
+                        __frame.own(x_3, 1);
+                        rt::lean_inc_ref(x_2);
+                        __frame.own(x_2, 1);
+                        rt::lean_inc_ref(x_1);
                         __frame.own(x_1, 1);
                         __frame.transfer(x_1);
-                        __frame.transfer(x_5);
-                        x_17 = l_model_keptConstraint(x_1, x_5);
+                        __frame.transfer(x_2);
+                        __frame.transfer(x_3);
+                        __frame.transfer(x_7);
+                        x_19 = l_model_keptConstraint(x_1, x_2, x_3, x_7);
                         rt::check_pending_panic();
-                        match x_17 as u32 {
+                        match x_19 as u32 {
                             0 => {
                                 {}
                                 __blk = 2;
                                 continue 'body;
                             }
-                            1 => match x_16 as u32 {
+                            1 => match x_18 as u32 {
                                 0 => {
-                                    __frame.transfer(x_8);
-                                    rt::lean_del_object(x_8);
-                                    __frame.transfer(x_5);
-                                    rt::lean_dec(x_5);
+                                    __frame.transfer(x_10);
+                                    rt::lean_del_object(x_10);
+                                    __frame.transfer(x_7);
+                                    rt::lean_dec(x_7);
                                     {
                                         let t_0 = x_1;
-                                        let t_1 = x_6;
+                                        let t_1 = x_2;
                                         let t_2 = x_3;
+                                        let t_3 = x_8;
+                                        let t_4 = x_5;
                                         x_1 = t_0;
                                         x_2 = t_1;
                                         x_3 = t_2;
+                                        x_4 = t_3;
+                                        x_5 = t_4;
                                     }
                                     __blk = 0;
                                     continue 'body;
@@ -6617,17 +8803,21 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropTableOps_spec__0(
                         }
                     }
                     1 => {
-                        __frame.transfer(x_8);
-                        rt::lean_del_object(x_8);
-                        __frame.transfer(x_5);
-                        rt::lean_dec(x_5);
+                        __frame.transfer(x_10);
+                        rt::lean_del_object(x_10);
+                        __frame.transfer(x_7);
+                        rt::lean_dec(x_7);
                         {
                             let t_0 = x_1;
-                            let t_1 = x_6;
+                            let t_1 = x_2;
                             let t_2 = x_3;
+                            let t_3 = x_8;
+                            let t_4 = x_5;
                             x_1 = t_0;
                             x_2 = t_1;
                             x_3 = t_2;
+                            x_4 = t_3;
+                            x_5 = t_4;
                         }
                         __blk = 0;
                         continue 'body;
@@ -6635,27 +8825,27 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropTableOps_spec__0(
                     _ => rt::lean_internal_panic_unreachable(),
                 }
             }
-            2 => match x_9 as u32 {
+            2 => match x_11 as u32 {
                 0 => {
-                    __frame.transfer(x_3);
-                    rt::lean_ctor_set(x_8, 1, x_3);
+                    __frame.transfer(x_5);
+                    rt::lean_ctor_set(x_10, 1, x_5);
                     {
-                        let t_0 = x_8;
-                        x_12 = t_0;
+                        let t_0 = x_10;
+                        x_14 = t_0;
                     }
                     __blk = 3;
                     continue 'body;
                 }
                 1 => {
+                    __frame.transfer(x_7);
                     __frame.transfer(x_5);
-                    __frame.transfer(x_3);
-                    x_14 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                    rt::lean_ctor_set(x_14, 0, x_5);
-                    rt::lean_ctor_set(x_14, 1, x_3);
-                    __frame.own(x_14, 1);
+                    x_16 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_16, 0, x_7);
+                    rt::lean_ctor_set(x_16, 1, x_5);
+                    __frame.own(x_16, 1);
                     {
-                        let t_0 = x_14;
-                        x_12 = t_0;
+                        let t_0 = x_16;
+                        x_14 = t_0;
                     }
                     __blk = 3;
                     continue 'body;
@@ -6665,11 +8855,15 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropTableOps_spec__0(
             3 => {
                 {
                     let t_0 = x_1;
-                    let t_1 = x_6;
-                    let t_2 = x_12;
+                    let t_1 = x_2;
+                    let t_2 = x_3;
+                    let t_3 = x_8;
+                    let t_4 = x_14;
                     x_1 = t_0;
                     x_2 = t_1;
                     x_3 = t_2;
+                    x_4 = t_3;
+                    x_5 = t_4;
                 }
                 __blk = 0;
                 continue 'body;
@@ -7666,81 +9860,83 @@ pub(crate) unsafe fn l_List_elem___at___00model_nodupB_spec__0(mut x_1: Obj, mut
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_model_p6Table(mut x_1: Obj, mut x_2: Obj) -> Obj {
+pub(crate) unsafe fn l_model_p6Table(mut x_1: Obj, mut x_2: Obj, mut x_3: Obj) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_1, 1);
     __frame.own(x_2, 1);
-    let mut x_3: Obj = rt::lean_box(0);
+    __frame.own(x_3, 1);
     let mut x_4: Obj = rt::lean_box(0);
     let mut x_5: Obj = rt::lean_box(0);
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
     let mut x_8: Obj = rt::lean_box(0);
-    let mut x_10: Obj = rt::lean_box(0);
-    let mut x_11: u8 = 0;
-    let mut x_13: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: u8 = 0;
     let mut x_14: Obj = rt::lean_box(0);
-    let mut x_15: u8 = 0;
-    let mut x_16: Obj = rt::lean_box(0);
+    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_16: u8 = 0;
     let mut x_17: Obj = rt::lean_box(0);
     let mut x_18: Obj = rt::lean_box(0);
     let mut x_19: Obj = rt::lean_box(0);
+    let mut x_20: Obj = rt::lean_box(0);
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
             0 => {
-                x_3 = rt::lean_ctor_get(x_2, 0);
-                rt::lean_inc_ref(x_3);
-                __frame.own(x_3, 1);
-                x_4 = rt::lean_ctor_get(x_2, 1);
+                x_4 = rt::lean_ctor_get(x_3, 0);
                 rt::lean_inc_ref(x_4);
                 __frame.own(x_4, 1);
-                x_5 = rt::lean_ctor_get(x_2, 2);
-                rt::lean_inc(x_5);
+                x_5 = rt::lean_ctor_get(x_3, 1);
+                rt::lean_inc_ref(x_5);
                 __frame.own(x_5, 1);
-                x_6 = rt::lean_ctor_get(x_2, 3);
-                x_7 = rt::lean_box(0);
-                __frame.own(x_7, 1);
+                x_6 = rt::lean_ctor_get(x_3, 2);
                 rt::lean_inc(x_6);
                 __frame.own(x_6, 1);
-                __frame.transfer(x_1);
-                __frame.transfer(x_6);
-                __frame.transfer(x_7);
-                x_8 = l_List_filterTR_loop___at___00model_p6Table_spec__0(x_2, x_1, x_6, x_7);
+                x_7 = rt::lean_ctor_get(x_3, 3);
+                x_8 = rt::lean_box(0);
                 __frame.own(x_8, 1);
+                rt::lean_inc(x_7);
+                __frame.own(x_7, 1);
+                __frame.transfer(x_1);
+                __frame.transfer(x_2);
+                __frame.transfer(x_7);
+                __frame.transfer(x_8);
+                x_9 = l_List_filterTR_loop___at___00model_p6Table_spec__0(x_3, x_1, x_2, x_7, x_8);
+                __frame.own(x_9, 1);
                 rt::check_pending_panic();
-                x_15 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2)) as u8;
-                match x_15 as u32 {
+                x_16 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
+                match x_16 as u32 {
                     0 => {
-                        x_16 = rt::lean_ctor_get(x_2, 3);
-                        __frame.transfer(x_16);
-                        rt::lean_dec(x_16);
-                        x_17 = rt::lean_ctor_get(x_2, 2);
+                        x_17 = rt::lean_ctor_get(x_3, 3);
                         __frame.transfer(x_17);
                         rt::lean_dec(x_17);
-                        x_18 = rt::lean_ctor_get(x_2, 1);
+                        x_18 = rt::lean_ctor_get(x_3, 2);
                         __frame.transfer(x_18);
                         rt::lean_dec(x_18);
-                        x_19 = rt::lean_ctor_get(x_2, 0);
+                        x_19 = rt::lean_ctor_get(x_3, 1);
                         __frame.transfer(x_19);
                         rt::lean_dec(x_19);
+                        x_20 = rt::lean_ctor_get(x_3, 0);
+                        __frame.transfer(x_20);
+                        rt::lean_dec(x_20);
                         {
-                            let t_0 = x_2;
-                            let t_1 = x_15;
-                            x_10 = t_0;
-                            x_11 = t_1;
+                            let t_0 = x_3;
+                            let t_1 = x_16;
+                            x_11 = t_0;
+                            x_12 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
                     }
                     1 => {
-                        __frame.transfer(x_2);
-                        rt::lean_dec(x_2);
+                        __frame.transfer(x_3);
+                        rt::lean_dec(x_3);
                         {
                             let t_0 = rt::lean_box(0);
-                            let t_1 = x_15;
-                            x_10 = t_0;
-                            x_11 = t_1;
+                            let t_1 = x_16;
+                            x_11 = t_0;
+                            x_12 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
@@ -7748,31 +9944,31 @@ pub(crate) unsafe fn l_model_p6Table(mut x_1: Obj, mut x_2: Obj) -> Obj {
                     _ => rt::lean_internal_panic_unreachable(),
                 }
             }
-            1 => match x_11 as u32 {
+            1 => match x_12 as u32 {
                 0 => {
-                    __frame.transfer(x_8);
-                    rt::lean_ctor_set(x_10, 3, x_8);
+                    __frame.transfer(x_9);
+                    rt::lean_ctor_set(x_11, 3, x_9);
                     {
-                        let t_0 = x_10;
-                        x_13 = t_0;
+                        let t_0 = x_11;
+                        x_14 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
                 }
                 1 => {
-                    __frame.transfer(x_3);
                     __frame.transfer(x_4);
                     __frame.transfer(x_5);
-                    __frame.transfer(x_8);
-                    x_14 = rt::lean_alloc_ctor(0, 4, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                    rt::lean_ctor_set(x_14, 0, x_3);
-                    rt::lean_ctor_set(x_14, 1, x_4);
-                    rt::lean_ctor_set(x_14, 2, x_5);
-                    rt::lean_ctor_set(x_14, 3, x_8);
-                    __frame.own(x_14, 1);
+                    __frame.transfer(x_6);
+                    __frame.transfer(x_9);
+                    x_15 = rt::lean_alloc_ctor(0, 4, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_15, 0, x_4);
+                    rt::lean_ctor_set(x_15, 1, x_5);
+                    rt::lean_ctor_set(x_15, 2, x_6);
+                    rt::lean_ctor_set(x_15, 3, x_9);
+                    __frame.own(x_15, 1);
                     {
-                        let t_0 = x_14;
-                        x_13 = t_0;
+                        let t_0 = x_15;
+                        x_14 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
@@ -7780,8 +9976,8 @@ pub(crate) unsafe fn l_model_p6Table(mut x_1: Obj, mut x_2: Obj) -> Obj {
                 _ => rt::lean_internal_panic_unreachable(),
             },
             2 => {
-                __frame.transfer(x_13);
-                return x_13;
+                __frame.transfer(x_14);
+                return x_14;
             }
             _ => rt::lean_internal_panic_unreachable(),
         }
@@ -7803,69 +9999,73 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_p6Table_spec__0(
     mut x_2: Obj,
     mut x_3: Obj,
     mut x_4: Obj,
+    mut x_5: Obj,
 ) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_2, 1);
     __frame.own(x_3, 1);
     __frame.own(x_4, 1);
-    let mut x_5: Obj = rt::lean_box(0);
+    __frame.own(x_5, 1);
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: u8 = 0;
-    let mut x_13: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
     let mut x_14: Obj = rt::lean_box(0);
     let mut x_15: Obj = rt::lean_box(0);
     let mut x_16: Obj = rt::lean_box(0);
-    let mut x_17: u8 = 0;
-    let mut x_18: Obj = rt::lean_box(0);
+    let mut x_17: Obj = rt::lean_box(0);
+    let mut x_18: u8 = 0;
     let mut x_19: Obj = rt::lean_box(0);
     let mut x_20: Obj = rt::lean_box(0);
     let mut x_21: Obj = rt::lean_box(0);
-    let mut x_22: u8 = 0;
-    let mut x_23: Obj = rt::lean_box(0);
-    let mut x_24: u8 = 0;
+    let mut x_22: Obj = rt::lean_box(0);
+    let mut x_23: u8 = 0;
+    let mut x_24: Obj = rt::lean_box(0);
+    let mut x_25: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
-            0 => match rt::lean_obj_tag(x_3) {
+            0 => match rt::lean_obj_tag(x_4) {
                 0 => {
+                    __frame.transfer(x_3);
+                    rt::lean_dec_ref(x_3);
                     __frame.transfer(x_2);
                     rt::lean_dec_ref(x_2);
-                    __frame.transfer(x_4);
-                    x_5 = l_List_reverse___redArg(x_4);
-                    __frame.own(x_5, 1);
-                    rt::check_pending_panic();
                     __frame.transfer(x_5);
-                    return x_5;
+                    x_6 = l_List_reverse___redArg(x_5);
+                    __frame.own(x_6, 1);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_6);
+                    return x_6;
                 }
                 1 => {
-                    x_6 = rt::lean_ctor_get(x_3, 0);
-                    x_7 = rt::lean_ctor_get(x_3, 1);
-                    x_24 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
-                    match x_24 as u32 {
+                    x_7 = rt::lean_ctor_get(x_4, 0);
+                    x_8 = rt::lean_ctor_get(x_4, 1);
+                    x_25 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_4)) as u8;
+                    match x_25 as u32 {
                         0 => {
                             {
-                                let t_0 = x_3;
-                                let t_1 = x_24;
-                                x_9 = t_0;
-                                x_10 = t_1;
+                                let t_0 = x_4;
+                                let t_1 = x_25;
+                                x_10 = t_0;
+                                x_11 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
                         }
                         1 => {
+                            rt::lean_inc(x_8);
+                            __frame.own(x_8, 1);
                             rt::lean_inc(x_7);
                             __frame.own(x_7, 1);
-                            rt::lean_inc(x_6);
-                            __frame.own(x_6, 1);
-                            __frame.transfer(x_3);
-                            rt::lean_dec(x_3);
+                            __frame.transfer(x_4);
+                            rt::lean_dec(x_4);
                             {
                                 let t_0 = rt::lean_box(0);
-                                let t_1 = x_24;
-                                x_9 = t_0;
-                                x_10 = t_1;
+                                let t_1 = x_25;
+                                x_10 = t_0;
+                                x_11 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
@@ -7876,51 +10076,59 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_p6Table_spec__0(
                 _ => rt::lean_internal_panic_unreachable(),
             },
             1 => {
-                x_16 = rt::lean_ctor_get(x_6, 1);
-                x_17 = l_model_isForeignKey(x_16);
+                x_17 = rt::lean_ctor_get(x_7, 1);
+                x_18 = l_model_isForeignKey(x_17);
                 rt::check_pending_panic();
-                match x_17 as u32 {
+                match x_18 as u32 {
                     0 => {
                         {}
                         __blk = 2;
                         continue 'body;
                     }
                     1 => {
-                        x_18 = rt::lean_ctor_get(x_2, 2);
-                        x_19 = l_model_wellFormed___closed__0();
+                        x_19 = rt::lean_ctor_get(x_2, 2);
+                        x_20 = l_model_wellFormed___closed__0();
                         rt::check_pending_panic();
-                        x_20 = l_model_tableKey(x_1);
-                        __frame.own(x_20, 1);
-                        rt::check_pending_panic();
-                        rt::lean_inc(x_18);
-                        __frame.own(x_18, 1);
-                        __frame.transfer(x_19);
-                        __frame.transfer(x_20);
-                        __frame.transfer(x_18);
-                        x_21 = l_model_lookup___redArg(x_19, x_20, x_18);
+                        x_21 = l_model_tableKey(x_1);
                         __frame.own(x_21, 1);
                         rt::check_pending_panic();
-                        rt::lean_inc(x_6);
-                        __frame.own(x_6, 1);
+                        rt::lean_inc(x_19);
+                        __frame.own(x_19, 1);
+                        __frame.transfer(x_20);
                         __frame.transfer(x_21);
-                        __frame.transfer(x_6);
-                        x_22 = l_model_keptConstraint(x_21, x_6);
+                        __frame.transfer(x_19);
+                        x_22 = l_model_lookup___redArg(x_20, x_21, x_19);
+                        __frame.own(x_22, 1);
                         rt::check_pending_panic();
-                        match x_22 as u32 {
+                        rt::lean_inc(x_7);
+                        __frame.own(x_7, 1);
+                        rt::lean_inc_ref(x_3);
+                        __frame.own(x_3, 1);
+                        rt::lean_inc_ref(x_2);
+                        __frame.own(x_2, 1);
+                        __frame.transfer(x_2);
+                        __frame.transfer(x_3);
+                        __frame.transfer(x_22);
+                        __frame.transfer(x_7);
+                        x_23 = l_model_keptConstraint(x_2, x_3, x_22, x_7);
+                        rt::check_pending_panic();
+                        match x_23 as u32 {
                             0 => {
-                                __frame.transfer(x_9);
-                                rt::lean_del_object(x_9);
-                                __frame.transfer(x_6);
-                                rt::lean_dec(x_6);
+                                __frame.transfer(x_10);
+                                rt::lean_del_object(x_10);
+                                __frame.transfer(x_7);
+                                rt::lean_dec(x_7);
                                 {
                                     let t_0 = x_1;
                                     let t_1 = x_2;
-                                    let t_2 = x_7;
-                                    let t_3 = x_4;
+                                    let t_2 = x_3;
+                                    let t_3 = x_8;
+                                    let t_4 = x_5;
                                     x_1 = t_0;
                                     x_2 = t_1;
                                     x_3 = t_2;
                                     x_4 = t_3;
+                                    x_5 = t_4;
                                 }
                                 __blk = 0;
                                 continue 'body;
@@ -7936,27 +10144,27 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_p6Table_spec__0(
                     _ => rt::lean_internal_panic_unreachable(),
                 }
             }
-            2 => match x_10 as u32 {
+            2 => match x_11 as u32 {
                 0 => {
-                    __frame.transfer(x_4);
-                    rt::lean_ctor_set(x_9, 1, x_4);
+                    __frame.transfer(x_5);
+                    rt::lean_ctor_set(x_10, 1, x_5);
                     {
-                        let t_0 = x_9;
-                        x_13 = t_0;
+                        let t_0 = x_10;
+                        x_14 = t_0;
                     }
                     __blk = 3;
                     continue 'body;
                 }
                 1 => {
-                    __frame.transfer(x_6);
-                    __frame.transfer(x_4);
-                    x_15 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                    rt::lean_ctor_set(x_15, 0, x_6);
-                    rt::lean_ctor_set(x_15, 1, x_4);
-                    __frame.own(x_15, 1);
+                    __frame.transfer(x_7);
+                    __frame.transfer(x_5);
+                    x_16 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_16, 0, x_7);
+                    rt::lean_ctor_set(x_16, 1, x_5);
+                    __frame.own(x_16, 1);
                     {
-                        let t_0 = x_15;
-                        x_13 = t_0;
+                        let t_0 = x_16;
+                        x_14 = t_0;
                     }
                     __blk = 3;
                     continue 'body;
@@ -7967,12 +10175,14 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_p6Table_spec__0(
                 {
                     let t_0 = x_1;
                     let t_1 = x_2;
-                    let t_2 = x_7;
-                    let t_3 = x_13;
+                    let t_2 = x_3;
+                    let t_3 = x_8;
+                    let t_4 = x_14;
                     x_1 = t_0;
                     x_2 = t_1;
                     x_3 = t_2;
                     x_4 = t_3;
+                    x_5 = t_4;
                 }
                 __blk = 0;
                 continue 'body;
@@ -11596,83 +13806,6 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_eraseK_spec__0___redArg
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_List_beq___at___00Lean_Syntax_instBEqPreresolved_beq_spec__0(
-    mut x_1: Obj,
-    mut x_2: Obj,
-) -> u8 {
-    let mut __frame = rt::PanicFrame::new();
-    let mut x_3: u8 = 0;
-    let mut x_4: u8 = 0;
-    let mut x_5: u8 = 0;
-    let mut x_6: Obj = rt::lean_box(0);
-    let mut x_7: Obj = rt::lean_box(0);
-    let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: u8 = 0;
-    let mut x_11: u8 = 0;
-    let mut __blk: u32 = 0;
-    'body: loop {
-        match __blk {
-            0 => match rt::lean_obj_tag(x_1) {
-                0 => match rt::lean_obj_tag(x_2) {
-                    0 => {
-                        x_3 = 1u8;
-                        return x_3;
-                    }
-                    1 => {
-                        x_4 = 0u8;
-                        return x_4;
-                    }
-                    _ => rt::lean_internal_panic_unreachable(),
-                },
-                1 => match rt::lean_obj_tag(x_2) {
-                    0 => {
-                        x_5 = 0u8;
-                        return x_5;
-                    }
-                    1 => {
-                        x_6 = rt::lean_ctor_get(x_1, 0);
-                        x_7 = rt::lean_ctor_get(x_1, 1);
-                        x_8 = rt::lean_ctor_get(x_2, 0);
-                        x_9 = rt::lean_ctor_get(x_2, 1);
-                        x_10 = rt::lean_string_dec_eq(x_6, x_8);
-                        rt::check_pending_panic();
-                        match x_10 as u32 {
-                            0 => {
-                                return x_10;
-                            }
-                            1 => {
-                                {
-                                    let t_0 = x_7;
-                                    let t_1 = x_9;
-                                    x_1 = t_0;
-                                    x_2 = t_1;
-                                }
-                                __blk = 0;
-                                continue 'body;
-                            }
-                            _ => rt::lean_internal_panic_unreachable(),
-                        }
-                    }
-                    _ => rt::lean_internal_panic_unreachable(),
-                },
-                _ => rt::lean_internal_panic_unreachable(),
-            },
-            _ => rt::lean_internal_panic_unreachable(),
-        }
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
 pub(crate) unsafe fn l_model_insertK___redArg(mut x_1: Obj, mut x_2: Obj, mut x_3: Obj) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_1, 1);
@@ -13921,98 +16054,6 @@ pub(crate) unsafe fn l_model_applyOp___closed__10() -> Obj {
     unreachable_code,
     clippy::all
 )]
-unsafe fn l_model_wellFormed___closed__1_init() -> Obj {
-    let mut __frame = rt::PanicFrame::new();
-    let mut x_1: Obj = rt::lean_box(0);
-    x_1 = rt::lean_alloc_closure(l_model_indexKey___boxed as *const (), 1, 0);
-    __frame.own(x_1, 1);
-    __frame.transfer(x_1);
-    return x_1;
-}
-#[allow(dead_code, non_snake_case, clippy::all)]
-pub(crate) unsafe fn l_model_wellFormed___closed__1() -> Obj {
-    thread_local! { static CELL: core::cell::OnceCell<Obj> = const { core::cell::OnceCell::new() }; }
-    if let Some(v) = CELL.with(|c| c.get().copied()) {
-        return v;
-    }
-    let v = l_model_wellFormed___closed__1_init();
-    rt::lean_mark_persistent(v);
-    CELL.with(|c| *c.get_or_init(|| v))
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_model_indexKey___boxed(mut x_1: Obj) -> Obj {
-    let mut __frame = rt::PanicFrame::new();
-    __frame.own(x_1, 1);
-    let mut x_2: Obj = rt::lean_box(0);
-    x_2 = l_model_indexKey(x_1);
-    __frame.own(x_2, 1);
-    rt::check_pending_panic();
-    __frame.transfer(x_1);
-    rt::lean_dec_ref(x_1);
-    __frame.transfer(x_2);
-    return x_2;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_model_indexKey(mut x_1: Obj) -> Obj {
-    let mut __frame = rt::PanicFrame::new();
-    let mut x_2: Obj = rt::lean_box(0);
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    x_2 = rt::lean_ctor_get(x_1, 0);
-    x_3 = rt::lean_ctor_get(x_1, 2);
-    x_4 = rt::lean_box(0);
-    __frame.own(x_4, 1);
-    rt::lean_inc_ref(x_3);
-    __frame.own(x_3, 1);
-    __frame.transfer(x_3);
-    __frame.transfer(x_4);
-    x_5 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-    rt::lean_ctor_set(x_5, 0, x_3);
-    rt::lean_ctor_set(x_5, 1, x_4);
-    __frame.own(x_5, 1);
-    rt::lean_inc_ref(x_2);
-    __frame.own(x_2, 1);
-    __frame.transfer(x_2);
-    __frame.transfer(x_5);
-    x_6 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-    rt::lean_ctor_set(x_6, 0, x_2);
-    rt::lean_ctor_set(x_6, 1, x_5);
-    __frame.own(x_6, 1);
-    __frame.transfer(x_6);
-    return x_6;
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    clippy::all
-)]
 unsafe fn l_model_applyOp___closed__13_init() -> Obj {
     let mut __frame = rt::PanicFrame::new();
     let mut x_1: Obj = rt::lean_box(0);
@@ -14085,14 +16126,13 @@ pub(crate) unsafe fn l_model_addForeignKeyOps(mut x_1: Obj, mut x_2: Obj, mut x_
     x_4 = rt::lean_ctor_get(x_2, 2);
     rt::lean_inc(x_4);
     __frame.own(x_4, 1);
-    __frame.transfer(x_2);
-    rt::lean_dec_ref(x_2);
     x_5 = l_model_dropForeignKeyOps___closed__0();
     rt::check_pending_panic();
     __frame.transfer(x_1);
+    __frame.transfer(x_2);
     __frame.transfer(x_4);
     __frame.transfer(x_5);
-    x_6 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_addForeignKeyOps_spec__1(x_1, x_3, x_4, x_5);
+    x_6 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_addForeignKeyOps_spec__2(x_1, x_2, x_3, x_4, x_5);
     __frame.own(x_6, 1);
     rt::check_pending_panic();
     __frame.transfer(x_6);
@@ -14109,17 +16149,18 @@ pub(crate) unsafe fn l_model_addForeignKeyOps(mut x_1: Obj, mut x_2: Obj, mut x_
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_addForeignKeyOps_spec__1(
+pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_addForeignKeyOps_spec__2(
     mut x_1: Obj,
-    mut x_2: u8,
-    mut x_3: Obj,
+    mut x_2: Obj,
+    mut x_3: u8,
     mut x_4: Obj,
+    mut x_5: Obj,
 ) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_1, 1);
-    __frame.own(x_3, 1);
+    __frame.own(x_2, 1);
     __frame.own(x_4, 1);
-    let mut x_5: Obj = rt::lean_box(0);
+    __frame.own(x_5, 1);
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
     let mut x_8: Obj = rt::lean_box(0);
@@ -14129,66 +16170,74 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
     let mut x_12: Obj = rt::lean_box(0);
     let mut x_13: Obj = rt::lean_box(0);
     let mut x_14: Obj = rt::lean_box(0);
+    let mut x_15: Obj = rt::lean_box(0);
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
-            0 => match rt::lean_obj_tag(x_3) {
+            0 => match rt::lean_obj_tag(x_4) {
                 0 => {
+                    __frame.transfer(x_2);
+                    rt::lean_dec_ref(x_2);
                     __frame.transfer(x_1);
                     rt::lean_dec_ref(x_1);
-                    __frame.transfer(x_4);
-                    x_5 = rt::lean_array_to_list(x_4);
-                    __frame.own(x_5, 1);
-                    rt::check_pending_panic();
                     __frame.transfer(x_5);
-                    return x_5;
+                    x_6 = rt::lean_array_to_list(x_5);
+                    __frame.own(x_6, 1);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_6);
+                    return x_6;
                 }
                 1 => {
-                    x_6 = rt::lean_ctor_get(x_3, 0);
-                    rt::lean_inc(x_6);
-                    __frame.own(x_6, 1);
-                    x_7 = rt::lean_ctor_get(x_3, 1);
+                    x_7 = rt::lean_ctor_get(x_4, 0);
                     rt::lean_inc(x_7);
                     __frame.own(x_7, 1);
-                    __frame.transfer(x_3);
-                    rt::lean_dec_ref(x_3);
-                    x_8 = rt::lean_ctor_get(x_6, 3);
-                    x_9 = rt::lean_box(0);
-                    __frame.own(x_9, 1);
+                    x_8 = rt::lean_ctor_get(x_4, 1);
                     rt::lean_inc(x_8);
                     __frame.own(x_8, 1);
+                    __frame.transfer(x_4);
+                    rt::lean_dec_ref(x_4);
+                    x_9 = rt::lean_ctor_get(x_7, 3);
+                    x_10 = rt::lean_box(0);
+                    __frame.own(x_10, 1);
+                    rt::lean_inc(x_9);
+                    __frame.own(x_9, 1);
+                    rt::lean_inc_ref(x_2);
+                    __frame.own(x_2, 1);
                     rt::lean_inc_ref(x_1);
                     __frame.own(x_1, 1);
                     __frame.transfer(x_1);
-                    __frame.transfer(x_8);
+                    __frame.transfer(x_2);
                     __frame.transfer(x_9);
-                    x_10 = l_List_filterTR_loop___at___00model_dropForeignKeyOps_spec__0(
-                        x_6, x_1, x_8, x_9,
-                    );
-                    __frame.own(x_10, 1);
-                    rt::check_pending_panic();
-                    x_11 = l_model_dropForeignKeyOps___closed__0();
-                    rt::check_pending_panic();
-                    __frame.transfer(x_6);
                     __frame.transfer(x_10);
-                    __frame.transfer(x_11);
-                    x_12 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_addForeignKeyOps_spec__0(x_6, x_2, x_10, x_11);
-                    __frame.own(x_12, 1);
+                    x_11 = l_List_filterTR_loop___at___00model_addForeignKeyOps_spec__0(
+                        x_7, x_1, x_2, x_9, x_10,
+                    );
+                    __frame.own(x_11, 1);
                     rt::check_pending_panic();
-                    __frame.transfer(x_4);
+                    x_12 = l_model_dropForeignKeyOps___closed__0();
+                    rt::check_pending_panic();
+                    __frame.transfer(x_7);
+                    __frame.transfer(x_11);
                     __frame.transfer(x_12);
-                    x_13 = l_List_foldl___at___00Array_appendList_spec__0___redArg(x_4, x_12);
+                    x_13 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_addForeignKeyOps_spec__1(x_7, x_3, x_11, x_12);
                     __frame.own(x_13, 1);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_5);
+                    __frame.transfer(x_13);
+                    x_14 = l_List_foldl___at___00Array_appendList_spec__0___redArg(x_5, x_13);
+                    __frame.own(x_14, 1);
                     rt::check_pending_panic();
                     {
                         let t_0 = x_1;
                         let t_1 = x_2;
-                        let t_2 = x_7;
-                        let t_3 = x_13;
+                        let t_2 = x_3;
+                        let t_3 = x_8;
+                        let t_4 = x_14;
                         x_1 = t_0;
                         x_2 = t_1;
                         x_3 = t_2;
                         x_4 = t_3;
+                        x_5 = t_4;
                     }
                     __blk = 0;
                     continue 'body;
@@ -14210,76 +16259,80 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropForeignKeyOps_spec__0(
+pub(crate) unsafe fn l_List_filterTR_loop___at___00model_addForeignKeyOps_spec__0(
     mut x_1: Obj,
     mut x_2: Obj,
     mut x_3: Obj,
     mut x_4: Obj,
+    mut x_5: Obj,
 ) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_2, 1);
     __frame.own(x_3, 1);
     __frame.own(x_4, 1);
-    let mut x_5: Obj = rt::lean_box(0);
+    __frame.own(x_5, 1);
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: u8 = 0;
-    let mut x_12: u8 = 0;
-    let mut x_13: Obj = rt::lean_box(0);
-    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
+    let mut x_13: u8 = 0;
+    let mut x_14: Obj = rt::lean_box(0);
     let mut x_16: Obj = rt::lean_box(0);
     let mut x_17: Obj = rt::lean_box(0);
     let mut x_18: Obj = rt::lean_box(0);
-    let mut x_19: u8 = 0;
-    let mut x_20: Obj = rt::lean_box(0);
+    let mut x_19: Obj = rt::lean_box(0);
+    let mut x_20: u8 = 0;
     let mut x_21: Obj = rt::lean_box(0);
     let mut x_22: Obj = rt::lean_box(0);
     let mut x_23: Obj = rt::lean_box(0);
-    let mut x_24: u8 = 0;
-    let mut x_25: Obj = rt::lean_box(0);
-    let mut x_26: u8 = 0;
+    let mut x_24: Obj = rt::lean_box(0);
+    let mut x_25: u8 = 0;
+    let mut x_26: Obj = rt::lean_box(0);
+    let mut x_27: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
-            0 => match rt::lean_obj_tag(x_3) {
+            0 => match rt::lean_obj_tag(x_4) {
                 0 => {
+                    __frame.transfer(x_3);
+                    rt::lean_dec_ref(x_3);
                     __frame.transfer(x_2);
                     rt::lean_dec_ref(x_2);
-                    __frame.transfer(x_4);
-                    x_5 = l_List_reverse___redArg(x_4);
-                    __frame.own(x_5, 1);
-                    rt::check_pending_panic();
                     __frame.transfer(x_5);
-                    return x_5;
+                    x_6 = l_List_reverse___redArg(x_5);
+                    __frame.own(x_6, 1);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_6);
+                    return x_6;
                 }
                 1 => {
-                    x_6 = rt::lean_ctor_get(x_3, 0);
-                    x_7 = rt::lean_ctor_get(x_3, 1);
-                    x_26 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
-                    match x_26 as u32 {
+                    x_7 = rt::lean_ctor_get(x_4, 0);
+                    x_8 = rt::lean_ctor_get(x_4, 1);
+                    x_27 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_4)) as u8;
+                    match x_27 as u32 {
                         0 => {
                             {
-                                let t_0 = x_3;
-                                let t_1 = x_26;
-                                x_9 = t_0;
-                                x_10 = t_1;
+                                let t_0 = x_4;
+                                let t_1 = x_27;
+                                x_10 = t_0;
+                                x_11 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
                         }
                         1 => {
+                            rt::lean_inc(x_8);
+                            __frame.own(x_8, 1);
                             rt::lean_inc(x_7);
                             __frame.own(x_7, 1);
-                            rt::lean_inc(x_6);
-                            __frame.own(x_6, 1);
-                            __frame.transfer(x_3);
-                            rt::lean_dec(x_3);
+                            __frame.transfer(x_4);
+                            rt::lean_dec(x_4);
                             {
                                 let t_0 = rt::lean_box(0);
-                                let t_1 = x_26;
-                                x_9 = t_0;
-                                x_10 = t_1;
+                                let t_1 = x_27;
+                                x_10 = t_0;
+                                x_11 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
@@ -14290,62 +16343,70 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropForeignKeyOps_spec_
                 _ => rt::lean_internal_panic_unreachable(),
             },
             1 => {
-                x_18 = rt::lean_ctor_get(x_6, 1);
-                x_19 = l_model_isForeignKey(x_18);
+                x_19 = rt::lean_ctor_get(x_7, 1);
+                x_20 = l_model_isForeignKey(x_19);
                 rt::check_pending_panic();
-                match x_19 as u32 {
+                match x_20 as u32 {
                     0 => {
                         {
-                            let t_0 = x_19;
-                            x_12 = t_0;
+                            let t_0 = x_20;
+                            x_13 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
                     }
                     1 => {
-                        x_20 = rt::lean_ctor_get(x_2, 2);
-                        x_21 = l_model_wellFormed___closed__0();
+                        x_21 = rt::lean_ctor_get(x_2, 2);
+                        x_22 = l_model_wellFormed___closed__0();
                         rt::check_pending_panic();
-                        x_22 = l_model_tableKey(x_1);
-                        __frame.own(x_22, 1);
-                        rt::check_pending_panic();
-                        rt::lean_inc(x_20);
-                        __frame.own(x_20, 1);
-                        __frame.transfer(x_21);
-                        __frame.transfer(x_22);
-                        __frame.transfer(x_20);
-                        x_23 = l_model_lookup___redArg(x_21, x_22, x_20);
+                        x_23 = l_model_tableKey(x_1);
                         __frame.own(x_23, 1);
                         rt::check_pending_panic();
-                        rt::lean_inc(x_6);
-                        __frame.own(x_6, 1);
+                        rt::lean_inc(x_21);
+                        __frame.own(x_21, 1);
+                        __frame.transfer(x_22);
                         __frame.transfer(x_23);
-                        __frame.transfer(x_6);
-                        x_24 = l_model_keptConstraint(x_23, x_6);
+                        __frame.transfer(x_21);
+                        x_24 = l_model_lookup___redArg(x_22, x_23, x_21);
+                        __frame.own(x_24, 1);
                         rt::check_pending_panic();
-                        match x_24 as u32 {
+                        rt::lean_inc(x_7);
+                        __frame.own(x_7, 1);
+                        rt::lean_inc_ref(x_3);
+                        __frame.own(x_3, 1);
+                        rt::lean_inc_ref(x_2);
+                        __frame.own(x_2, 1);
+                        __frame.transfer(x_2);
+                        __frame.transfer(x_3);
+                        __frame.transfer(x_24);
+                        __frame.transfer(x_7);
+                        x_25 = l_model_keptConstraint(x_2, x_3, x_24, x_7);
+                        rt::check_pending_panic();
+                        match x_25 as u32 {
                             0 => {
                                 {
-                                    let t_0 = x_19;
-                                    x_12 = t_0;
+                                    let t_0 = x_20;
+                                    x_13 = t_0;
                                 }
                                 __blk = 2;
                                 continue 'body;
                             }
                             1 => {
-                                __frame.transfer(x_9);
-                                rt::lean_del_object(x_9);
-                                __frame.transfer(x_6);
-                                rt::lean_dec(x_6);
+                                __frame.transfer(x_10);
+                                rt::lean_del_object(x_10);
+                                __frame.transfer(x_7);
+                                rt::lean_dec(x_7);
                                 {
                                     let t_0 = x_1;
                                     let t_1 = x_2;
-                                    let t_2 = x_7;
-                                    let t_3 = x_4;
+                                    let t_2 = x_3;
+                                    let t_3 = x_8;
+                                    let t_4 = x_5;
                                     x_1 = t_0;
                                     x_2 = t_1;
                                     x_3 = t_2;
                                     x_4 = t_3;
+                                    x_5 = t_4;
                                 }
                                 __blk = 0;
                                 continue 'body;
@@ -14356,47 +16417,49 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropForeignKeyOps_spec_
                     _ => rt::lean_internal_panic_unreachable(),
                 }
             }
-            2 => match x_12 as u32 {
+            2 => match x_13 as u32 {
                 0 => {
-                    __frame.transfer(x_9);
-                    rt::lean_del_object(x_9);
-                    __frame.transfer(x_6);
-                    rt::lean_dec(x_6);
+                    __frame.transfer(x_10);
+                    rt::lean_del_object(x_10);
+                    __frame.transfer(x_7);
+                    rt::lean_dec(x_7);
                     {
                         let t_0 = x_1;
                         let t_1 = x_2;
-                        let t_2 = x_7;
-                        let t_3 = x_4;
+                        let t_2 = x_3;
+                        let t_3 = x_8;
+                        let t_4 = x_5;
                         x_1 = t_0;
                         x_2 = t_1;
                         x_3 = t_2;
                         x_4 = t_3;
+                        x_5 = t_4;
                     }
                     __blk = 0;
                     continue 'body;
                 }
-                1 => match x_10 as u32 {
+                1 => match x_11 as u32 {
                     0 => {
-                        __frame.transfer(x_4);
-                        rt::lean_ctor_set(x_9, 1, x_4);
+                        __frame.transfer(x_5);
+                        rt::lean_ctor_set(x_10, 1, x_5);
                         {
-                            let t_0 = x_9;
-                            x_15 = t_0;
+                            let t_0 = x_10;
+                            x_16 = t_0;
                         }
                         __blk = 3;
                         continue 'body;
                     }
                     1 => {
-                        __frame.transfer(x_6);
-                        __frame.transfer(x_4);
-                        x_17 =
+                        __frame.transfer(x_7);
+                        __frame.transfer(x_5);
+                        x_18 =
                             rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                        rt::lean_ctor_set(x_17, 0, x_6);
-                        rt::lean_ctor_set(x_17, 1, x_4);
-                        __frame.own(x_17, 1);
+                        rt::lean_ctor_set(x_18, 0, x_7);
+                        rt::lean_ctor_set(x_18, 1, x_5);
+                        __frame.own(x_18, 1);
                         {
-                            let t_0 = x_17;
-                            x_15 = t_0;
+                            let t_0 = x_18;
+                            x_16 = t_0;
                         }
                         __blk = 3;
                         continue 'body;
@@ -14409,12 +16472,14 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropForeignKeyOps_spec_
                 {
                     let t_0 = x_1;
                     let t_1 = x_2;
-                    let t_2 = x_7;
-                    let t_3 = x_15;
+                    let t_2 = x_3;
+                    let t_3 = x_8;
+                    let t_4 = x_16;
                     x_1 = t_0;
                     x_2 = t_1;
                     x_3 = t_2;
                     x_4 = t_3;
+                    x_5 = t_4;
                 }
                 __blk = 0;
                 continue 'body;
@@ -14434,7 +16499,7 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropForeignKeyOps_spec_
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_addForeignKeyOps_spec__0(
+pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_addForeignKeyOps_spec__1(
     mut x_1: Obj,
     mut x_2: u8,
     mut x_3: Obj,
@@ -14545,10 +16610,12 @@ pub(crate) unsafe fn l_model_diffSchema(mut x_1: Obj, mut x_2: Obj, mut x_3: u8)
     let mut x_20: Obj = rt::lean_box(0);
     let mut x_21: Obj = rt::lean_box(0);
     let mut x_22: Obj = rt::lean_box(0);
-    rt::lean_inc_ref_n(x_2, 9);
-    __frame.own(x_2, 9);
-    rt::lean_inc_ref_n(x_1, 9);
-    __frame.own(x_1, 9);
+    let mut x_23: Obj = rt::lean_box(0);
+    let mut x_24: Obj = rt::lean_box(0);
+    rt::lean_inc_ref_n(x_2, 10);
+    __frame.own(x_2, 10);
+    rt::lean_inc_ref_n(x_1, 10);
+    __frame.own(x_1, 10);
     __frame.transfer(x_1);
     __frame.transfer(x_2);
     x_4 = l_model_dropForeignKeyOps(x_1, x_2);
@@ -14636,7 +16703,7 @@ pub(crate) unsafe fn l_model_diffSchema(mut x_1: Obj, mut x_2: Obj, mut x_3: u8)
     rt::check_pending_panic();
     __frame.transfer(x_1);
     __frame.transfer(x_2);
-    x_21 = l_model_dropSchemaOps(x_1, x_2);
+    x_21 = l_model_dropRemovedEnumOps(x_1, x_2);
     __frame.own(x_21, 1);
     rt::check_pending_panic();
     __frame.transfer(x_20);
@@ -14644,8 +16711,18 @@ pub(crate) unsafe fn l_model_diffSchema(mut x_1: Obj, mut x_2: Obj, mut x_3: u8)
     x_22 = l_List_appendTR___redArg(x_20, x_21);
     __frame.own(x_22, 1);
     rt::check_pending_panic();
+    __frame.transfer(x_1);
+    __frame.transfer(x_2);
+    x_23 = l_model_dropSchemaOps(x_1, x_2);
+    __frame.own(x_23, 1);
+    rt::check_pending_panic();
     __frame.transfer(x_22);
-    return x_22;
+    __frame.transfer(x_23);
+    x_24 = l_List_appendTR___redArg(x_22, x_23);
+    __frame.own(x_24, 1);
+    rt::check_pending_panic();
+    __frame.transfer(x_24);
+    return x_24;
 }
 
 #[allow(
@@ -14668,14 +16745,13 @@ pub(crate) unsafe fn l_model_dropForeignKeyOps(mut x_1: Obj, mut x_2: Obj) -> Ob
     x_3 = rt::lean_ctor_get(x_1, 2);
     rt::lean_inc(x_3);
     __frame.own(x_3, 1);
-    __frame.transfer(x_1);
-    rt::lean_dec_ref(x_1);
     x_4 = l_model_dropForeignKeyOps___closed__0();
     rt::check_pending_panic();
     __frame.transfer(x_2);
+    __frame.transfer(x_1);
     __frame.transfer(x_3);
     __frame.transfer(x_4);
-    x_5 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_dropForeignKeyOps_spec__2(x_2, x_3, x_4);
+    x_5 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_dropForeignKeyOps_spec__2(x_2, x_1, x_3, x_4);
     __frame.own(x_5, 1);
     rt::check_pending_panic();
     __frame.transfer(x_5);
@@ -14696,12 +16772,13 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
     mut x_1: Obj,
     mut x_2: Obj,
     mut x_3: Obj,
+    mut x_4: Obj,
 ) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_1, 1);
     __frame.own(x_2, 1);
     __frame.own(x_3, 1);
-    let mut x_4: Obj = rt::lean_box(0);
+    __frame.own(x_4, 1);
     let mut x_5: Obj = rt::lean_box(0);
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
@@ -14710,70 +16787,318 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
     let mut x_10: Obj = rt::lean_box(0);
     let mut x_11: Obj = rt::lean_box(0);
     let mut x_12: Obj = rt::lean_box(0);
+    let mut x_13: Obj = rt::lean_box(0);
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
-            0 => match rt::lean_obj_tag(x_2) {
+            0 => match rt::lean_obj_tag(x_3) {
                 0 => {
-                    __frame.transfer(x_1);
-                    rt::lean_dec_ref(x_1);
-                    __frame.transfer(x_3);
-                    x_4 = rt::lean_array_to_list(x_3);
-                    __frame.own(x_4, 1);
-                    rt::check_pending_panic();
-                    __frame.transfer(x_4);
-                    return x_4;
-                }
-                1 => {
-                    x_5 = rt::lean_ctor_get(x_2, 0);
-                    rt::lean_inc(x_5);
-                    __frame.own(x_5, 1);
-                    x_6 = rt::lean_ctor_get(x_2, 1);
-                    rt::lean_inc(x_6);
-                    __frame.own(x_6, 1);
                     __frame.transfer(x_2);
                     rt::lean_dec_ref(x_2);
-                    x_7 = rt::lean_ctor_get(x_5, 3);
-                    x_8 = rt::lean_box(0);
-                    __frame.own(x_8, 1);
+                    __frame.transfer(x_1);
+                    rt::lean_dec_ref(x_1);
+                    __frame.transfer(x_4);
+                    x_5 = rt::lean_array_to_list(x_4);
+                    __frame.own(x_5, 1);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_5);
+                    return x_5;
+                }
+                1 => {
+                    x_6 = rt::lean_ctor_get(x_3, 0);
+                    rt::lean_inc(x_6);
+                    __frame.own(x_6, 1);
+                    x_7 = rt::lean_ctor_get(x_3, 1);
                     rt::lean_inc(x_7);
                     __frame.own(x_7, 1);
+                    __frame.transfer(x_3);
+                    rt::lean_dec_ref(x_3);
+                    x_8 = rt::lean_ctor_get(x_6, 3);
+                    x_9 = rt::lean_box(0);
+                    __frame.own(x_9, 1);
+                    rt::lean_inc(x_8);
+                    __frame.own(x_8, 1);
+                    rt::lean_inc_ref(x_2);
+                    __frame.own(x_2, 1);
                     rt::lean_inc_ref(x_1);
                     __frame.own(x_1, 1);
                     __frame.transfer(x_1);
-                    __frame.transfer(x_7);
+                    __frame.transfer(x_2);
                     __frame.transfer(x_8);
-                    x_9 = l_List_filterTR_loop___at___00model_dropForeignKeyOps_spec__0(
-                        x_5, x_1, x_7, x_8,
-                    );
-                    __frame.own(x_9, 1);
-                    rt::check_pending_panic();
                     __frame.transfer(x_9);
-                    __frame.transfer(x_8);
-                    x_10 =
-                        l_List_mapTR_loop___at___00model_dropForeignKeyOps_spec__1(x_5, x_9, x_8);
+                    x_10 = l_List_filterTR_loop___at___00model_dropForeignKeyOps_spec__0(
+                        x_6, x_1, x_2, x_8, x_9,
+                    );
                     __frame.own(x_10, 1);
                     rt::check_pending_panic();
-                    __frame.transfer(x_5);
-                    rt::lean_dec(x_5);
-                    __frame.transfer(x_3);
                     __frame.transfer(x_10);
-                    x_11 = l_List_foldl___at___00Array_appendList_spec__0___redArg(x_3, x_10);
+                    __frame.transfer(x_9);
+                    x_11 =
+                        l_List_mapTR_loop___at___00model_dropForeignKeyOps_spec__1(x_6, x_10, x_9);
                     __frame.own(x_11, 1);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_6);
+                    rt::lean_dec(x_6);
+                    __frame.transfer(x_4);
+                    __frame.transfer(x_11);
+                    x_12 = l_List_foldl___at___00Array_appendList_spec__0___redArg(x_4, x_11);
+                    __frame.own(x_12, 1);
                     rt::check_pending_panic();
                     {
                         let t_0 = x_1;
-                        let t_1 = x_6;
-                        let t_2 = x_11;
+                        let t_1 = x_2;
+                        let t_2 = x_7;
+                        let t_3 = x_12;
                         x_1 = t_0;
                         x_2 = t_1;
                         x_3 = t_2;
+                        x_4 = t_3;
                     }
                     __blk = 0;
                     continue 'body;
                 }
                 _ => rt::lean_internal_panic_unreachable(),
             },
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropForeignKeyOps_spec__0(
+    mut x_1: Obj,
+    mut x_2: Obj,
+    mut x_3: Obj,
+    mut x_4: Obj,
+    mut x_5: Obj,
+) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_2, 1);
+    __frame.own(x_3, 1);
+    __frame.own(x_4, 1);
+    __frame.own(x_5, 1);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
+    let mut x_13: u8 = 0;
+    let mut x_14: Obj = rt::lean_box(0);
+    let mut x_16: Obj = rt::lean_box(0);
+    let mut x_17: Obj = rt::lean_box(0);
+    let mut x_18: Obj = rt::lean_box(0);
+    let mut x_19: Obj = rt::lean_box(0);
+    let mut x_20: u8 = 0;
+    let mut x_21: Obj = rt::lean_box(0);
+    let mut x_22: Obj = rt::lean_box(0);
+    let mut x_23: Obj = rt::lean_box(0);
+    let mut x_24: Obj = rt::lean_box(0);
+    let mut x_25: u8 = 0;
+    let mut x_26: Obj = rt::lean_box(0);
+    let mut x_27: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => match rt::lean_obj_tag(x_4) {
+                0 => {
+                    __frame.transfer(x_3);
+                    rt::lean_dec_ref(x_3);
+                    __frame.transfer(x_2);
+                    rt::lean_dec_ref(x_2);
+                    __frame.transfer(x_5);
+                    x_6 = l_List_reverse___redArg(x_5);
+                    __frame.own(x_6, 1);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_6);
+                    return x_6;
+                }
+                1 => {
+                    x_7 = rt::lean_ctor_get(x_4, 0);
+                    x_8 = rt::lean_ctor_get(x_4, 1);
+                    x_27 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_4)) as u8;
+                    match x_27 as u32 {
+                        0 => {
+                            {
+                                let t_0 = x_4;
+                                let t_1 = x_27;
+                                x_10 = t_0;
+                                x_11 = t_1;
+                            }
+                            __blk = 1;
+                            continue 'body;
+                        }
+                        1 => {
+                            rt::lean_inc(x_8);
+                            __frame.own(x_8, 1);
+                            rt::lean_inc(x_7);
+                            __frame.own(x_7, 1);
+                            __frame.transfer(x_4);
+                            rt::lean_dec(x_4);
+                            {
+                                let t_0 = rt::lean_box(0);
+                                let t_1 = x_27;
+                                x_10 = t_0;
+                                x_11 = t_1;
+                            }
+                            __blk = 1;
+                            continue 'body;
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            1 => {
+                x_19 = rt::lean_ctor_get(x_7, 1);
+                x_20 = l_model_isForeignKey(x_19);
+                rt::check_pending_panic();
+                match x_20 as u32 {
+                    0 => {
+                        {
+                            let t_0 = x_20;
+                            x_13 = t_0;
+                        }
+                        __blk = 2;
+                        continue 'body;
+                    }
+                    1 => {
+                        x_21 = rt::lean_ctor_get(x_2, 2);
+                        x_22 = l_model_wellFormed___closed__0();
+                        rt::check_pending_panic();
+                        x_23 = l_model_tableKey(x_1);
+                        __frame.own(x_23, 1);
+                        rt::check_pending_panic();
+                        rt::lean_inc(x_21);
+                        __frame.own(x_21, 1);
+                        __frame.transfer(x_22);
+                        __frame.transfer(x_23);
+                        __frame.transfer(x_21);
+                        x_24 = l_model_lookup___redArg(x_22, x_23, x_21);
+                        __frame.own(x_24, 1);
+                        rt::check_pending_panic();
+                        rt::lean_inc(x_7);
+                        __frame.own(x_7, 1);
+                        rt::lean_inc_ref(x_2);
+                        __frame.own(x_2, 1);
+                        rt::lean_inc_ref(x_3);
+                        __frame.own(x_3, 1);
+                        __frame.transfer(x_3);
+                        __frame.transfer(x_2);
+                        __frame.transfer(x_24);
+                        __frame.transfer(x_7);
+                        x_25 = l_model_keptConstraint(x_3, x_2, x_24, x_7);
+                        rt::check_pending_panic();
+                        match x_25 as u32 {
+                            0 => {
+                                {
+                                    let t_0 = x_20;
+                                    x_13 = t_0;
+                                }
+                                __blk = 2;
+                                continue 'body;
+                            }
+                            1 => {
+                                __frame.transfer(x_10);
+                                rt::lean_del_object(x_10);
+                                __frame.transfer(x_7);
+                                rt::lean_dec(x_7);
+                                {
+                                    let t_0 = x_1;
+                                    let t_1 = x_2;
+                                    let t_2 = x_3;
+                                    let t_3 = x_8;
+                                    let t_4 = x_5;
+                                    x_1 = t_0;
+                                    x_2 = t_1;
+                                    x_3 = t_2;
+                                    x_4 = t_3;
+                                    x_5 = t_4;
+                                }
+                                __blk = 0;
+                                continue 'body;
+                            }
+                            _ => rt::lean_internal_panic_unreachable(),
+                        }
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            2 => match x_13 as u32 {
+                0 => {
+                    __frame.transfer(x_10);
+                    rt::lean_del_object(x_10);
+                    __frame.transfer(x_7);
+                    rt::lean_dec(x_7);
+                    {
+                        let t_0 = x_1;
+                        let t_1 = x_2;
+                        let t_2 = x_3;
+                        let t_3 = x_8;
+                        let t_4 = x_5;
+                        x_1 = t_0;
+                        x_2 = t_1;
+                        x_3 = t_2;
+                        x_4 = t_3;
+                        x_5 = t_4;
+                    }
+                    __blk = 0;
+                    continue 'body;
+                }
+                1 => match x_11 as u32 {
+                    0 => {
+                        __frame.transfer(x_5);
+                        rt::lean_ctor_set(x_10, 1, x_5);
+                        {
+                            let t_0 = x_10;
+                            x_16 = t_0;
+                        }
+                        __blk = 3;
+                        continue 'body;
+                    }
+                    1 => {
+                        __frame.transfer(x_7);
+                        __frame.transfer(x_5);
+                        x_18 =
+                            rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                        rt::lean_ctor_set(x_18, 0, x_7);
+                        rt::lean_ctor_set(x_18, 1, x_5);
+                        __frame.own(x_18, 1);
+                        {
+                            let t_0 = x_18;
+                            x_16 = t_0;
+                        }
+                        __blk = 3;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                },
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            3 => {
+                {
+                    let t_0 = x_1;
+                    let t_1 = x_2;
+                    let t_2 = x_3;
+                    let t_3 = x_8;
+                    let t_4 = x_16;
+                    x_1 = t_0;
+                    x_2 = t_1;
+                    x_3 = t_2;
+                    x_4 = t_3;
+                    x_5 = t_4;
+                }
+                __blk = 0;
+                continue 'body;
+            }
             _ => rt::lean_internal_panic_unreachable(),
         }
     }
@@ -14800,19 +17125,18 @@ pub(crate) unsafe fn l_model_dropIndexOps(mut x_1: Obj, mut x_2: Obj, mut x_3: u
     x_4 = rt::lean_ctor_get(x_1, 3);
     rt::lean_inc(x_4);
     __frame.own(x_4, 1);
-    __frame.transfer(x_1);
-    rt::lean_dec_ref(x_1);
     x_5 = rt::lean_box(0);
     __frame.own(x_5, 1);
     __frame.transfer(x_2);
+    __frame.transfer(x_1);
     __frame.transfer(x_4);
     __frame.transfer(x_5);
-    x_6 = l_List_filterTR_loop___at___00model_dropIndexOps_spec__1(x_2, x_4, x_5);
+    x_6 = l_List_filterTR_loop___at___00model_dropIndexOps_spec__0(x_2, x_1, x_4, x_5);
     __frame.own(x_6, 1);
     rt::check_pending_panic();
     __frame.transfer(x_6);
     __frame.transfer(x_5);
-    x_7 = l_List_mapTR_loop___at___00model_dropIndexOps_spec__2(x_3, x_6, x_5);
+    x_7 = l_List_mapTR_loop___at___00model_dropIndexOps_spec__1(x_3, x_6, x_5);
     __frame.own(x_7, 1);
     rt::check_pending_panic();
     __frame.transfer(x_7);
@@ -14829,72 +17153,72 @@ pub(crate) unsafe fn l_model_dropIndexOps(mut x_1: Obj, mut x_2: Obj, mut x_3: u
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropIndexOps_spec__1(
+pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropIndexOps_spec__0(
     mut x_1: Obj,
     mut x_2: Obj,
     mut x_3: Obj,
+    mut x_4: Obj,
 ) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_1, 1);
     __frame.own(x_2, 1);
     __frame.own(x_3, 1);
-    let mut x_4: Obj = rt::lean_box(0);
+    __frame.own(x_4, 1);
     let mut x_5: Obj = rt::lean_box(0);
     let mut x_6: Obj = rt::lean_box(0);
-    let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: u8 = 0;
-    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: u8 = 0;
     let mut x_11: Obj = rt::lean_box(0);
-    let mut x_12: Obj = rt::lean_box(0);
-    let mut x_13: Obj = rt::lean_box(0);
+    let mut x_12: u8 = 0;
     let mut x_14: Obj = rt::lean_box(0);
-    let mut x_15: u8 = 0;
+    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_16: Obj = rt::lean_box(0);
     let mut x_17: Obj = rt::lean_box(0);
-    let mut x_18: Obj = rt::lean_box(0);
-    let mut x_19: Obj = rt::lean_box(0);
-    let mut x_20: Obj = rt::lean_box(0);
-    let mut x_21: u8 = 0;
+    let mut x_18: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
-            0 => match rt::lean_obj_tag(x_2) {
+            0 => match rt::lean_obj_tag(x_3) {
                 0 => {
+                    __frame.transfer(x_2);
+                    rt::lean_dec_ref(x_2);
                     __frame.transfer(x_1);
                     rt::lean_dec_ref(x_1);
-                    __frame.transfer(x_3);
-                    x_4 = l_List_reverse___redArg(x_3);
-                    __frame.own(x_4, 1);
-                    rt::check_pending_panic();
                     __frame.transfer(x_4);
-                    return x_4;
+                    x_5 = l_List_reverse___redArg(x_4);
+                    __frame.own(x_5, 1);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_5);
+                    return x_5;
                 }
                 1 => {
-                    x_5 = rt::lean_ctor_get(x_2, 0);
-                    x_6 = rt::lean_ctor_get(x_2, 1);
-                    x_21 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2)) as u8;
-                    match x_21 as u32 {
+                    x_6 = rt::lean_ctor_get(x_3, 0);
+                    x_7 = rt::lean_ctor_get(x_3, 1);
+                    x_18 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
+                    match x_18 as u32 {
                         0 => {
                             {
-                                let t_0 = x_2;
-                                let t_1 = x_21;
-                                x_8 = t_0;
-                                x_9 = t_1;
+                                let t_0 = x_3;
+                                let t_1 = x_18;
+                                x_9 = t_0;
+                                x_10 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
                         }
                         1 => {
+                            rt::lean_inc(x_7);
+                            __frame.own(x_7, 1);
                             rt::lean_inc(x_6);
                             __frame.own(x_6, 1);
-                            rt::lean_inc(x_5);
-                            __frame.own(x_5, 1);
-                            __frame.transfer(x_2);
-                            rt::lean_dec(x_2);
+                            __frame.transfer(x_3);
+                            rt::lean_dec(x_3);
                             {
                                 let t_0 = rt::lean_box(0);
-                                let t_1 = x_21;
-                                x_8 = t_0;
-                                x_9 = t_1;
+                                let t_1 = x_18;
+                                x_9 = t_0;
+                                x_10 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
@@ -14905,56 +17229,47 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropIndexOps_spec__1(
                 _ => rt::lean_internal_panic_unreachable(),
             },
             1 => {
-                x_10 = rt::lean_ctor_get(x_1, 3);
-                x_11 = l_model_wellFormed___closed__1();
-                rt::check_pending_panic();
-                x_12 = l_model_indexKey(x_5);
-                __frame.own(x_12, 1);
-                rt::check_pending_panic();
-                rt::lean_inc(x_10);
-                __frame.own(x_10, 1);
+                x_11 = rt::lean_ctor_get(x_1, 3);
+                rt::lean_inc(x_6);
+                __frame.own(x_6, 1);
+                rt::lean_inc(x_11);
+                __frame.own(x_11, 1);
+                rt::lean_inc_ref(x_1);
+                __frame.own(x_1, 1);
+                rt::lean_inc_ref(x_2);
+                __frame.own(x_2, 1);
+                __frame.transfer(x_2);
+                __frame.transfer(x_1);
                 __frame.transfer(x_11);
-                __frame.transfer(x_12);
-                __frame.transfer(x_10);
-                x_13 = l_model_lookup___redArg(x_11, x_12, x_10);
-                __frame.own(x_13, 1);
+                __frame.transfer(x_6);
+                x_12 = l_model_keptIndex(x_2, x_1, x_11, x_6);
                 rt::check_pending_panic();
-                rt::lean_inc(x_5);
-                __frame.own(x_5, 1);
-                __frame.transfer(x_5);
-                x_14 = rt::lean_alloc_ctor(1, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                rt::lean_ctor_set(x_14, 0, x_5);
-                __frame.own(x_14, 1);
-                __frame.transfer(x_13);
-                __frame.transfer(x_14);
-                x_15 = l_Option_instBEq_beq___at___00model_dropIndexOps_spec__0(x_13, x_14);
-                rt::check_pending_panic();
-                match x_15 as u32 {
-                    0 => match x_9 as u32 {
+                match x_12 as u32 {
+                    0 => match x_10 as u32 {
                         0 => {
-                            __frame.transfer(x_3);
-                            rt::lean_ctor_set(x_8, 1, x_3);
+                            __frame.transfer(x_4);
+                            rt::lean_ctor_set(x_9, 1, x_4);
                             {
-                                let t_0 = x_8;
-                                x_17 = t_0;
+                                let t_0 = x_9;
+                                x_14 = t_0;
                             }
                             __blk = 2;
                             continue 'body;
                         }
                         1 => {
-                            __frame.transfer(x_5);
-                            __frame.transfer(x_3);
-                            x_19 = rt::lean_alloc_ctor(
+                            __frame.transfer(x_6);
+                            __frame.transfer(x_4);
+                            x_16 = rt::lean_alloc_ctor(
                                 1,
                                 2,
                                 0 * core::mem::size_of::<usize>() as u32 + 0,
                             );
-                            rt::lean_ctor_set(x_19, 0, x_5);
-                            rt::lean_ctor_set(x_19, 1, x_3);
-                            __frame.own(x_19, 1);
+                            rt::lean_ctor_set(x_16, 0, x_6);
+                            rt::lean_ctor_set(x_16, 1, x_4);
+                            __frame.own(x_16, 1);
                             {
-                                let t_0 = x_19;
-                                x_17 = t_0;
+                                let t_0 = x_16;
+                                x_14 = t_0;
                             }
                             __blk = 2;
                             continue 'body;
@@ -14962,17 +17277,19 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropIndexOps_spec__1(
                         _ => rt::lean_internal_panic_unreachable(),
                     },
                     1 => {
-                        __frame.transfer(x_8);
-                        rt::lean_del_object(x_8);
-                        __frame.transfer(x_5);
-                        rt::lean_dec(x_5);
+                        __frame.transfer(x_9);
+                        rt::lean_del_object(x_9);
+                        __frame.transfer(x_6);
+                        rt::lean_dec(x_6);
                         {
                             let t_0 = x_1;
-                            let t_1 = x_6;
-                            let t_2 = x_3;
+                            let t_1 = x_2;
+                            let t_2 = x_7;
+                            let t_3 = x_4;
                             x_1 = t_0;
                             x_2 = t_1;
                             x_3 = t_2;
+                            x_4 = t_3;
                         }
                         __blk = 0;
                         continue 'body;
@@ -14983,11 +17300,13 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropIndexOps_spec__1(
             2 => {
                 {
                     let t_0 = x_1;
-                    let t_1 = x_6;
-                    let t_2 = x_17;
+                    let t_1 = x_2;
+                    let t_2 = x_7;
+                    let t_3 = x_14;
                     x_1 = t_0;
                     x_2 = t_1;
                     x_3 = t_2;
+                    x_4 = t_3;
                 }
                 __blk = 0;
                 continue 'body;
@@ -15007,343 +17326,136 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropIndexOps_spec__1(
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_Option_instBEq_beq___at___00model_dropIndexOps_spec__0(
+pub(crate) unsafe fn l_model_keptIndex(
     mut x_1: Obj,
     mut x_2: Obj,
+    mut x_3: Obj,
+    mut x_4: Obj,
 ) -> u8 {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_1, 1);
     __frame.own(x_2, 1);
-    let mut x_3: u8 = 0;
-    let mut x_4: u8 = 0;
-    let mut x_5: u8 = 0;
+    __frame.own(x_3, 1);
+    __frame.own(x_4, 1);
+    let mut x_5: Obj = rt::lean_box(0);
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
-    let mut x_8: u8 = 0;
-    match rt::lean_obj_tag(x_1) {
-        0 => match rt::lean_obj_tag(x_2) {
-            0 => {
-                x_3 = 1u8;
-                return x_3;
-            }
-            1 => {
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                x_4 = 0u8;
-                return x_4;
-            }
-            _ => rt::lean_internal_panic_unreachable(),
-        },
-        1 => match rt::lean_obj_tag(x_2) {
-            0 => {
-                __frame.transfer(x_1);
-                rt::lean_dec_ref(x_1);
-                x_5 = 0u8;
-                return x_5;
-            }
-            1 => {
-                x_6 = rt::lean_ctor_get(x_1, 0);
-                rt::lean_inc(x_6);
-                __frame.own(x_6, 1);
-                __frame.transfer(x_1);
-                rt::lean_dec_ref(x_1);
-                x_7 = rt::lean_ctor_get(x_2, 0);
-                rt::lean_inc(x_7);
-                __frame.own(x_7, 1);
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                __frame.transfer(x_6);
-                __frame.transfer(x_7);
-                x_8 = l_model_instDecidableEqIndexDef_decEq(x_6, x_7);
-                rt::check_pending_panic();
-                return x_8;
-            }
-            _ => rt::lean_internal_panic_unreachable(),
-        },
-        _ => rt::lean_internal_panic_unreachable(),
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_model_instDecidableEqIndexDef_decEq(mut x_1: Obj, mut x_2: Obj) -> u8 {
-    let mut __frame = rt::PanicFrame::new();
-    __frame.own(x_1, 1);
-    __frame.own(x_2, 1);
-    let mut x_3: Obj = rt::lean_box(0);
-    let mut x_4: Obj = rt::lean_box(0);
-    let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: u8 = 0;
-    let mut x_7: Obj = rt::lean_box(0);
     let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: Obj = rt::lean_box(0);
-    let mut x_11: Obj = rt::lean_box(0);
-    let mut x_12: Obj = rt::lean_box(0);
-    let mut x_13: u8 = 0;
+    let mut x_9: u8 = 0;
+    let mut x_11: u8 = 0;
+    let mut x_12: u8 = 0;
+    let mut x_13: Obj = rt::lean_box(0);
     let mut x_14: Obj = rt::lean_box(0);
-    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_15: u8 = 0;
     let mut x_16: Obj = rt::lean_box(0);
-    let mut x_18: u8 = 0;
+    let mut x_17: Obj = rt::lean_box(0);
+    let mut x_18: Obj = rt::lean_box(0);
     let mut x_19: u8 = 0;
-    let mut x_20: Obj = rt::lean_box(0);
-    let mut x_21: u8 = 0;
-    let mut x_22: u8 = 0;
-    let mut x_23: u8 = 0;
-    let mut x_24: u8 = 0;
-    let mut x_25: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
             0 => {
-                x_3 = rt::lean_ctor_get(x_1, 0);
-                rt::lean_inc_ref(x_3);
-                __frame.own(x_3, 1);
-                x_4 = rt::lean_ctor_get(x_1, 1);
+                x_5 = l_model_wellFormed___closed__1();
+                rt::check_pending_panic();
+                x_6 = l_model_indexKey(x_4);
+                __frame.own(x_6, 1);
+                rt::check_pending_panic();
+                __frame.transfer(x_5);
+                __frame.transfer(x_6);
+                __frame.transfer(x_3);
+                x_7 = l_model_lookup___redArg(x_5, x_6, x_3);
+                __frame.own(x_7, 1);
+                rt::check_pending_panic();
                 rt::lean_inc_ref(x_4);
                 __frame.own(x_4, 1);
-                x_5 = rt::lean_ctor_get(x_1, 2);
-                rt::lean_inc_ref(x_5);
-                __frame.own(x_5, 1);
-                x_6 = rt::lean_ctor_get_uint8(x_1, 6 * core::mem::size_of::<usize>() as u32 + 0);
-                x_7 = rt::lean_ctor_get(x_1, 3);
-                rt::lean_inc_ref(x_7);
-                __frame.own(x_7, 1);
-                x_8 = rt::lean_ctor_get(x_1, 4);
-                rt::lean_inc(x_8);
+                __frame.transfer(x_4);
+                x_8 = rt::lean_alloc_ctor(1, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                rt::lean_ctor_set(x_8, 0, x_4);
                 __frame.own(x_8, 1);
-                x_9 = rt::lean_ctor_get(x_1, 5);
-                rt::lean_inc(x_9);
-                __frame.own(x_9, 1);
-                __frame.transfer(x_1);
-                rt::lean_dec_ref(x_1);
-                x_10 = rt::lean_ctor_get(x_2, 0);
-                rt::lean_inc_ref(x_10);
-                __frame.own(x_10, 1);
-                x_11 = rt::lean_ctor_get(x_2, 1);
-                rt::lean_inc_ref(x_11);
-                __frame.own(x_11, 1);
-                x_12 = rt::lean_ctor_get(x_2, 2);
-                rt::lean_inc_ref(x_12);
-                __frame.own(x_12, 1);
-                x_13 = rt::lean_ctor_get_uint8(x_2, 6 * core::mem::size_of::<usize>() as u32 + 0);
-                x_14 = rt::lean_ctor_get(x_2, 3);
-                rt::lean_inc_ref(x_14);
-                __frame.own(x_14, 1);
-                x_15 = rt::lean_ctor_get(x_2, 4);
-                rt::lean_inc(x_15);
-                __frame.own(x_15, 1);
-                x_16 = rt::lean_ctor_get(x_2, 5);
-                rt::lean_inc(x_16);
-                __frame.own(x_16, 1);
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                x_23 = rt::lean_string_dec_eq(x_3, x_10);
+                __frame.transfer(x_7);
+                __frame.transfer(x_8);
+                x_9 = l_Option_instBEq_beq___at___00model_keysChanged_spec__0(x_7, x_8);
                 rt::check_pending_panic();
-                __frame.transfer(x_10);
-                rt::lean_dec_ref(x_10);
-                __frame.transfer(x_3);
-                rt::lean_dec_ref(x_3);
-                match x_23 as u32 {
+                match x_9 as u32 {
                     0 => {
-                        __frame.transfer(x_16);
-                        rt::lean_dec(x_16);
-                        __frame.transfer(x_15);
-                        rt::lean_dec(x_15);
-                        __frame.transfer(x_14);
-                        rt::lean_dec_ref(x_14);
-                        __frame.transfer(x_12);
-                        rt::lean_dec_ref(x_12);
-                        __frame.transfer(x_11);
-                        rt::lean_dec_ref(x_11);
-                        __frame.transfer(x_9);
-                        rt::lean_dec(x_9);
-                        __frame.transfer(x_8);
-                        rt::lean_dec(x_8);
-                        __frame.transfer(x_7);
-                        rt::lean_dec_ref(x_7);
-                        __frame.transfer(x_5);
-                        rt::lean_dec_ref(x_5);
                         __frame.transfer(x_4);
                         rt::lean_dec_ref(x_4);
-                        return x_23;
+                        __frame.transfer(x_2);
+                        rt::lean_dec_ref(x_2);
+                        __frame.transfer(x_1);
+                        rt::lean_dec_ref(x_1);
+                        return x_9;
                     }
                     1 => {
-                        x_24 = rt::lean_string_dec_eq(x_4, x_11);
-                        rt::check_pending_panic();
-                        __frame.transfer(x_11);
-                        rt::lean_dec_ref(x_11);
+                        x_13 = rt::lean_ctor_get(x_4, 0);
+                        rt::lean_inc_ref(x_13);
+                        __frame.own(x_13, 1);
+                        x_14 = rt::lean_ctor_get(x_4, 1);
+                        rt::lean_inc_ref(x_14);
+                        __frame.own(x_14, 1);
+                        x_15 = rt::lean_ctor_get_uint8(
+                            x_4,
+                            6 * core::mem::size_of::<usize>() as u32 + 0,
+                        );
                         __frame.transfer(x_4);
                         rt::lean_dec_ref(x_4);
-                        match x_24 as u32 {
+                        x_16 = rt::lean_box(0);
+                        __frame.own(x_16, 1);
+                        __frame.transfer(x_14);
+                        __frame.transfer(x_16);
+                        x_17 =
+                            rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                        rt::lean_ctor_set(x_17, 0, x_14);
+                        rt::lean_ctor_set(x_17, 1, x_16);
+                        __frame.own(x_17, 1);
+                        __frame.transfer(x_13);
+                        __frame.transfer(x_17);
+                        x_18 =
+                            rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                        rt::lean_ctor_set(x_18, 0, x_13);
+                        rt::lean_ctor_set(x_18, 1, x_17);
+                        __frame.own(x_18, 1);
+                        __frame.transfer(x_1);
+                        __frame.transfer(x_2);
+                        __frame.transfer(x_18);
+                        x_19 = l_model_retypedTable(x_1, x_2, x_18);
+                        rt::check_pending_panic();
+                        match x_19 as u32 {
                             0 => {
-                                __frame.transfer(x_16);
-                                rt::lean_dec(x_16);
-                                __frame.transfer(x_15);
-                                rt::lean_dec(x_15);
-                                __frame.transfer(x_14);
-                                rt::lean_dec_ref(x_14);
-                                __frame.transfer(x_12);
-                                rt::lean_dec_ref(x_12);
-                                __frame.transfer(x_9);
-                                rt::lean_dec(x_9);
-                                __frame.transfer(x_8);
-                                rt::lean_dec(x_8);
-                                __frame.transfer(x_7);
-                                rt::lean_dec_ref(x_7);
-                                __frame.transfer(x_5);
-                                rt::lean_dec_ref(x_5);
-                                return x_24;
-                            }
-                            1 => {
-                                x_25 = rt::lean_string_dec_eq(x_5, x_12);
-                                rt::check_pending_panic();
-                                __frame.transfer(x_12);
-                                rt::lean_dec_ref(x_12);
-                                __frame.transfer(x_5);
-                                rt::lean_dec_ref(x_5);
-                                match x_25 as u32 {
-                                    0 => {
-                                        __frame.transfer(x_16);
-                                        rt::lean_dec(x_16);
-                                        __frame.transfer(x_15);
-                                        rt::lean_dec(x_15);
-                                        __frame.transfer(x_14);
-                                        rt::lean_dec_ref(x_14);
-                                        __frame.transfer(x_9);
-                                        rt::lean_dec(x_9);
-                                        __frame.transfer(x_8);
-                                        rt::lean_dec(x_8);
-                                        __frame.transfer(x_7);
-                                        rt::lean_dec_ref(x_7);
-                                        return x_25;
-                                    }
-                                    1 => match x_13 as u32 {
-                                        0 => match x_6 as u32 {
-                                            0 => {
-                                                {
-                                                    let t_0 = x_25;
-                                                    x_18 = t_0;
-                                                }
-                                                __blk = 1;
-                                                continue 'body;
-                                            }
-                                            1 => {
-                                                __frame.transfer(x_16);
-                                                rt::lean_dec(x_16);
-                                                __frame.transfer(x_15);
-                                                rt::lean_dec(x_15);
-                                                __frame.transfer(x_14);
-                                                rt::lean_dec_ref(x_14);
-                                                __frame.transfer(x_9);
-                                                rt::lean_dec(x_9);
-                                                __frame.transfer(x_8);
-                                                rt::lean_dec(x_8);
-                                                __frame.transfer(x_7);
-                                                rt::lean_dec_ref(x_7);
-                                                return x_13;
-                                            }
-                                            _ => rt::lean_internal_panic_unreachable(),
-                                        },
-                                        1 => {
-                                            {
-                                                let t_0 = x_6;
-                                                x_18 = t_0;
-                                            }
-                                            __blk = 1;
-                                            continue 'body;
-                                        }
-                                        _ => rt::lean_internal_panic_unreachable(),
-                                    },
-                                    _ => rt::lean_internal_panic_unreachable(),
+                                {
+                                    let t_0 = x_19;
+                                    x_11 = t_0;
                                 }
+                                __blk = 1;
+                                continue 'body;
                             }
+                            1 => match x_15 as u32 {
+                                0 => {
+                                    {
+                                        let t_0 = x_19;
+                                        x_11 = t_0;
+                                    }
+                                    __blk = 1;
+                                    continue 'body;
+                                }
+                                1 => {
+                                    return x_9;
+                                }
+                                _ => rt::lean_internal_panic_unreachable(),
+                            },
                             _ => rt::lean_internal_panic_unreachable(),
                         }
                     }
                     _ => rt::lean_internal_panic_unreachable(),
                 }
             }
-            1 => match x_18 as u32 {
+            1 => match x_11 as u32 {
                 0 => {
-                    __frame.transfer(x_16);
-                    rt::lean_dec(x_16);
-                    __frame.transfer(x_15);
-                    rt::lean_dec(x_15);
-                    __frame.transfer(x_14);
-                    rt::lean_dec_ref(x_14);
-                    __frame.transfer(x_9);
-                    rt::lean_dec(x_9);
-                    __frame.transfer(x_8);
-                    rt::lean_dec(x_8);
-                    __frame.transfer(x_7);
-                    rt::lean_dec_ref(x_7);
-                    return x_18;
+                    return x_9;
                 }
                 1 => {
-                    x_19 = rt::lean_string_dec_eq(x_7, x_14);
-                    rt::check_pending_panic();
-                    __frame.transfer(x_14);
-                    rt::lean_dec_ref(x_14);
-                    __frame.transfer(x_7);
-                    rt::lean_dec_ref(x_7);
-                    match x_19 as u32 {
-                        0 => {
-                            __frame.transfer(x_16);
-                            rt::lean_dec(x_16);
-                            __frame.transfer(x_15);
-                            rt::lean_dec(x_15);
-                            __frame.transfer(x_9);
-                            rt::lean_dec(x_9);
-                            __frame.transfer(x_8);
-                            rt::lean_dec(x_8);
-                            return x_19;
-                        }
-                        1 => {
-                            x_20 = rt::lean_alloc_closure(
-                                l_instDecidableEqString___boxed as *const (),
-                                2,
-                                0,
-                            );
-                            __frame.own(x_20, 1);
-                            rt::lean_inc_ref(x_20);
-                            __frame.own(x_20, 1);
-                            __frame.transfer(x_20);
-                            __frame.transfer(x_8);
-                            __frame.transfer(x_15);
-                            x_21 = l_instDecidableEqList___redArg(x_20, x_8, x_15);
-                            rt::check_pending_panic();
-                            match x_21 as u32 {
-                                0 => {
-                                    __frame.transfer(x_20);
-                                    rt::lean_dec_ref(x_20);
-                                    __frame.transfer(x_16);
-                                    rt::lean_dec(x_16);
-                                    __frame.transfer(x_9);
-                                    rt::lean_dec(x_9);
-                                    return x_21;
-                                }
-                                1 => {
-                                    __frame.transfer(x_20);
-                                    __frame.transfer(x_9);
-                                    __frame.transfer(x_16);
-                                    x_22 = l_Option_instDecidableEq___redArg(x_20, x_9, x_16);
-                                    rt::check_pending_panic();
-                                    return x_22;
-                                }
-                                _ => rt::lean_internal_panic_unreachable(),
-                            }
-                        }
-                        _ => rt::lean_internal_panic_unreachable(),
-                    }
+                    x_12 = 0u8;
+                    return x_12;
                 }
                 _ => rt::lean_internal_panic_unreachable(),
             },
@@ -15362,86 +17474,7 @@ pub(crate) unsafe fn l_model_instDecidableEqIndexDef_decEq(mut x_1: Obj, mut x_2
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_Option_instDecidableEq___redArg(
-    mut x_1: Obj,
-    mut x_2: Obj,
-    mut x_3: Obj,
-) -> u8 {
-    let mut __frame = rt::PanicFrame::new();
-    __frame.own(x_1, 1);
-    __frame.own(x_2, 1);
-    __frame.own(x_3, 1);
-    let mut x_4: u8 = 0;
-    let mut x_5: u8 = 0;
-    let mut x_6: u8 = 0;
-    let mut x_7: Obj = rt::lean_box(0);
-    let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: u8 = 0;
-    match rt::lean_obj_tag(x_2) {
-        0 => {
-            __frame.transfer(x_1);
-            rt::lean_dec_ref(x_1);
-            match rt::lean_obj_tag(x_3) {
-                0 => {
-                    x_4 = 1u8;
-                    return x_4;
-                }
-                1 => {
-                    __frame.transfer(x_3);
-                    rt::lean_dec_ref(x_3);
-                    x_5 = 0u8;
-                    return x_5;
-                }
-                _ => rt::lean_internal_panic_unreachable(),
-            }
-        }
-        1 => match rt::lean_obj_tag(x_3) {
-            0 => {
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                __frame.transfer(x_1);
-                rt::lean_dec_ref(x_1);
-                x_6 = 0u8;
-                return x_6;
-            }
-            1 => {
-                x_7 = rt::lean_ctor_get(x_2, 0);
-                rt::lean_inc(x_7);
-                __frame.own(x_7, 1);
-                __frame.transfer(x_2);
-                rt::lean_dec_ref(x_2);
-                x_8 = rt::lean_ctor_get(x_3, 0);
-                rt::lean_inc(x_8);
-                __frame.own(x_8, 1);
-                __frame.transfer(x_3);
-                rt::lean_dec_ref(x_3);
-                __frame.transfer(x_1);
-                __frame.transfer(x_7);
-                __frame.transfer(x_8);
-                x_9 = rt::lean_apply_2(x_1, x_7, x_8);
-                __frame.own(x_9, 1);
-                rt::check_pending_panic();
-                x_10 = rt::lean_unbox(x_9) as u8;
-                return x_10;
-            }
-            _ => rt::lean_internal_panic_unreachable(),
-        },
-        _ => rt::lean_internal_panic_unreachable(),
-    }
-}
-
-#[allow(
-    dead_code,
-    non_snake_case,
-    unused_mut,
-    unused_assignments,
-    unused_variables,
-    unreachable_code,
-    unused_unsafe,
-    clippy::all
-)]
-pub(crate) unsafe fn l_List_mapTR_loop___at___00model_dropIndexOps_spec__2(
+pub(crate) unsafe fn l_List_mapTR_loop___at___00model_dropIndexOps_spec__1(
     mut x_1: u8,
     mut x_2: Obj,
     mut x_3: Obj,
@@ -15598,18 +17631,15 @@ pub(crate) unsafe fn l_model_dropEnumOps(mut x_1: Obj, mut x_2: Obj) -> Obj {
     rt::lean_dec_ref(x_1);
     x_4 = rt::lean_box(0);
     __frame.own(x_4, 1);
-    rt::lean_inc_ref(x_2);
-    __frame.own(x_2, 1);
     __frame.transfer(x_2);
     __frame.transfer(x_3);
     __frame.transfer(x_4);
     x_5 = l_List_filterTR_loop___at___00model_dropEnumOps_spec__0(x_2, x_3, x_4);
     __frame.own(x_5, 1);
     rt::check_pending_panic();
-    __frame.transfer(x_2);
     __frame.transfer(x_5);
     __frame.transfer(x_4);
-    x_6 = l_List_mapTR_loop___at___00model_dropEnumOps_spec__1(x_2, x_5, x_4);
+    x_6 = l_List_mapTR_loop___at___00model_dropEnumOps_spec__1(x_5, x_4);
     __frame.own(x_6, 1);
     rt::check_pending_panic();
     __frame.transfer(x_6);
@@ -15640,12 +17670,17 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropEnumOps_spec__0(
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_8: Obj = rt::lean_box(0);
     let mut x_9: u8 = 0;
-    let mut x_10: u8 = 0;
     let mut x_12: Obj = rt::lean_box(0);
     let mut x_13: Obj = rt::lean_box(0);
     let mut x_14: Obj = rt::lean_box(0);
-    let mut x_15: Obj = rt::lean_box(0);
-    let mut x_16: u8 = 0;
+    let mut x_15: u8 = 0;
+    let mut x_16: Obj = rt::lean_box(0);
+    let mut x_17: Obj = rt::lean_box(0);
+    let mut x_18: Obj = rt::lean_box(0);
+    let mut x_19: Obj = rt::lean_box(0);
+    let mut x_20: Obj = rt::lean_box(0);
+    let mut x_21: Obj = rt::lean_box(0);
+    let mut x_22: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
@@ -15663,12 +17698,12 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropEnumOps_spec__0(
                 1 => {
                     x_5 = rt::lean_ctor_get(x_2, 0);
                     x_6 = rt::lean_ctor_get(x_2, 1);
-                    x_16 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2)) as u8;
-                    match x_16 as u32 {
+                    x_22 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2)) as u8;
+                    match x_22 as u32 {
                         0 => {
                             {
                                 let t_0 = x_2;
-                                let t_1 = x_16;
+                                let t_1 = x_22;
                                 x_8 = t_0;
                                 x_9 = t_1;
                             }
@@ -15684,7 +17719,7 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropEnumOps_spec__0(
                             rt::lean_dec(x_2);
                             {
                                 let t_0 = rt::lean_box(0);
-                                let t_1 = x_16;
+                                let t_1 = x_22;
                                 x_8 = t_0;
                                 x_9 = t_1;
                             }
@@ -15700,40 +17735,59 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropEnumOps_spec__0(
                 rt::lean_inc_ref(x_1);
                 __frame.own(x_1, 1);
                 __frame.transfer(x_1);
-                x_10 = l_model_enumKept(x_1, x_5);
+                x_15 = l_model_enumKept(x_1, x_5);
                 rt::check_pending_panic();
-                match x_10 as u32 {
-                    0 => match x_9 as u32 {
-                        0 => {
-                            __frame.transfer(x_3);
-                            rt::lean_ctor_set(x_8, 1, x_3);
-                            {
-                                let t_0 = x_8;
-                                x_12 = t_0;
+                match x_15 as u32 {
+                    0 => {
+                        x_16 = rt::lean_ctor_get(x_1, 1);
+                        x_17 = l_model_wellFormed___closed__3();
+                        rt::check_pending_panic();
+                        x_18 = l_model_enumKey(x_5);
+                        __frame.own(x_18, 1);
+                        rt::check_pending_panic();
+                        rt::lean_inc(x_16);
+                        __frame.own(x_16, 1);
+                        __frame.transfer(x_17);
+                        __frame.transfer(x_18);
+                        __frame.transfer(x_16);
+                        x_19 = l_model_lookup___redArg(x_17, x_18, x_16);
+                        __frame.own(x_19, 1);
+                        rt::check_pending_panic();
+                        match rt::lean_obj_tag(x_19) {
+                            0 => match x_15 as u32 {
+                                0 => {
+                                    __frame.transfer(x_8);
+                                    rt::lean_del_object(x_8);
+                                    __frame.transfer(x_5);
+                                    rt::lean_dec(x_5);
+                                    {
+                                        let t_0 = x_1;
+                                        let t_1 = x_6;
+                                        let t_2 = x_3;
+                                        x_1 = t_0;
+                                        x_2 = t_1;
+                                        x_3 = t_2;
+                                    }
+                                    __blk = 0;
+                                    continue 'body;
+                                }
+                                1 => {
+                                    {}
+                                    __blk = 2;
+                                    continue 'body;
+                                }
+                                _ => rt::lean_internal_panic_unreachable(),
+                            },
+                            1 => {
+                                __frame.transfer(x_19);
+                                rt::lean_dec_ref(x_19);
+                                {}
+                                __blk = 2;
+                                continue 'body;
                             }
-                            __blk = 2;
-                            continue 'body;
+                            _ => rt::lean_internal_panic_unreachable(),
                         }
-                        1 => {
-                            __frame.transfer(x_5);
-                            __frame.transfer(x_3);
-                            x_14 = rt::lean_alloc_ctor(
-                                1,
-                                2,
-                                0 * core::mem::size_of::<usize>() as u32 + 0,
-                            );
-                            rt::lean_ctor_set(x_14, 0, x_5);
-                            rt::lean_ctor_set(x_14, 1, x_3);
-                            __frame.own(x_14, 1);
-                            {
-                                let t_0 = x_14;
-                                x_12 = t_0;
-                            }
-                            __blk = 2;
-                            continue 'body;
-                        }
-                        _ => rt::lean_internal_panic_unreachable(),
-                    },
+                    }
                     1 => {
                         __frame.transfer(x_8);
                         rt::lean_del_object(x_8);
@@ -15753,7 +17807,34 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropEnumOps_spec__0(
                     _ => rt::lean_internal_panic_unreachable(),
                 }
             }
-            2 => {
+            2 => match x_9 as u32 {
+                0 => {
+                    __frame.transfer(x_3);
+                    rt::lean_ctor_set(x_8, 1, x_3);
+                    {
+                        let t_0 = x_8;
+                        x_12 = t_0;
+                    }
+                    __blk = 3;
+                    continue 'body;
+                }
+                1 => {
+                    __frame.transfer(x_5);
+                    __frame.transfer(x_3);
+                    x_14 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_14, 0, x_5);
+                    rt::lean_ctor_set(x_14, 1, x_3);
+                    __frame.own(x_14, 1);
+                    {
+                        let t_0 = x_14;
+                        x_12 = t_0;
+                    }
+                    __blk = 3;
+                    continue 'body;
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            3 => {
                 {
                     let t_0 = x_1;
                     let t_1 = x_6;
@@ -15783,73 +17864,62 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_dropEnumOps_spec__0(
 pub(crate) unsafe fn l_List_mapTR_loop___at___00model_dropEnumOps_spec__1(
     mut x_1: Obj,
     mut x_2: Obj,
-    mut x_3: Obj,
 ) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_1, 1);
     __frame.own(x_2, 1);
-    __frame.own(x_3, 1);
+    let mut x_3: Obj = rt::lean_box(0);
     let mut x_4: Obj = rt::lean_box(0);
     let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
-    let mut x_8: Obj = rt::lean_box(0);
-    let mut x_9: u8 = 0;
-    let mut x_11: Obj = rt::lean_box(0);
-    let mut x_13: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_8: u8 = 0;
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
+    let mut x_12: Obj = rt::lean_box(0);
     let mut x_14: Obj = rt::lean_box(0);
     let mut x_15: Obj = rt::lean_box(0);
     let mut x_16: Obj = rt::lean_box(0);
-    let mut x_17: Obj = rt::lean_box(0);
-    let mut x_18: Obj = rt::lean_box(0);
-    let mut x_19: Obj = rt::lean_box(0);
-    let mut x_20: Obj = rt::lean_box(0);
-    let mut x_21: Obj = rt::lean_box(0);
-    let mut x_22: u8 = 0;
-    let mut x_23: Obj = rt::lean_box(0);
-    let mut x_24: u8 = 0;
-    let mut x_25: Obj = rt::lean_box(0);
-    let mut x_26: u8 = 0;
+    let mut x_17: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
-            0 => match rt::lean_obj_tag(x_2) {
+            0 => match rt::lean_obj_tag(x_1) {
                 0 => {
-                    __frame.transfer(x_1);
-                    rt::lean_dec_ref(x_1);
-                    __frame.transfer(x_3);
-                    x_4 = l_List_reverse___redArg(x_3);
-                    __frame.own(x_4, 1);
+                    __frame.transfer(x_2);
+                    x_3 = l_List_reverse___redArg(x_2);
+                    __frame.own(x_3, 1);
                     rt::check_pending_panic();
-                    __frame.transfer(x_4);
-                    return x_4;
+                    __frame.transfer(x_3);
+                    return x_3;
                 }
                 1 => {
-                    x_5 = rt::lean_ctor_get(x_2, 0);
-                    x_6 = rt::lean_ctor_get(x_2, 1);
-                    x_26 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2)) as u8;
-                    match x_26 as u32 {
+                    x_4 = rt::lean_ctor_get(x_1, 0);
+                    x_5 = rt::lean_ctor_get(x_1, 1);
+                    x_17 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_1)) as u8;
+                    match x_17 as u32 {
                         0 => {
                             {
-                                let t_0 = x_2;
-                                let t_1 = x_26;
-                                x_8 = t_0;
-                                x_9 = t_1;
+                                let t_0 = x_1;
+                                let t_1 = x_17;
+                                x_7 = t_0;
+                                x_8 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
                         }
                         1 => {
-                            rt::lean_inc(x_6);
-                            __frame.own(x_6, 1);
                             rt::lean_inc(x_5);
                             __frame.own(x_5, 1);
-                            __frame.transfer(x_2);
-                            rt::lean_dec(x_2);
+                            rt::lean_inc(x_4);
+                            __frame.own(x_4, 1);
+                            __frame.transfer(x_1);
+                            rt::lean_dec(x_1);
                             {
                                 let t_0 = rt::lean_box(0);
-                                let t_1 = x_26;
-                                x_8 = t_0;
-                                x_9 = t_1;
+                                let t_1 = x_17;
+                                x_7 = t_0;
+                                x_8 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
@@ -15860,69 +17930,46 @@ pub(crate) unsafe fn l_List_mapTR_loop___at___00model_dropEnumOps_spec__1(
                 _ => rt::lean_internal_panic_unreachable(),
             },
             1 => {
-                x_16 = rt::lean_ctor_get(x_5, 0);
-                rt::lean_inc_ref(x_16);
-                __frame.own(x_16, 1);
-                x_17 = rt::lean_ctor_get(x_5, 1);
-                rt::lean_inc_ref(x_17);
-                __frame.own(x_17, 1);
-                x_18 = rt::lean_ctor_get(x_1, 1);
-                x_19 = l_model_wellFormed___closed__3();
-                rt::check_pending_panic();
-                x_20 = l_model_enumKey(x_5);
-                __frame.own(x_20, 1);
-                rt::check_pending_panic();
-                __frame.transfer(x_5);
-                rt::lean_dec(x_5);
-                rt::lean_inc(x_18);
-                __frame.own(x_18, 1);
-                __frame.transfer(x_19);
-                __frame.transfer(x_20);
-                __frame.transfer(x_18);
-                x_21 = l_model_lookup___redArg(x_19, x_20, x_18);
-                __frame.own(x_21, 1);
-                rt::check_pending_panic();
-                match rt::lean_obj_tag(x_21) {
+                x_9 = rt::lean_ctor_get(x_4, 0);
+                rt::lean_inc_ref(x_9);
+                __frame.own(x_9, 1);
+                x_10 = rt::lean_ctor_get(x_4, 1);
+                rt::lean_inc_ref(x_10);
+                __frame.own(x_10, 1);
+                __frame.transfer(x_4);
+                rt::lean_dec(x_4);
+                x_11 = 1u8;
+                __frame.transfer(x_9);
+                __frame.transfer(x_10);
+                x_12 = rt::lean_alloc_ctor(4, 2, 0 * core::mem::size_of::<usize>() as u32 + 1);
+                rt::lean_ctor_set(x_12, 0, x_9);
+                rt::lean_ctor_set(x_12, 1, x_10);
+                __frame.own(x_12, 1);
+                rt::lean_ctor_set_uint8(x_12, 2 * core::mem::size_of::<usize>() as u32 + 0, x_11);
+                match x_8 as u32 {
                     0 => {
-                        x_22 = 0u8;
-                        __frame.transfer(x_16);
-                        __frame.transfer(x_17);
-                        x_23 =
-                            rt::lean_alloc_ctor(4, 2, 0 * core::mem::size_of::<usize>() as u32 + 1);
-                        rt::lean_ctor_set(x_23, 0, x_16);
-                        rt::lean_ctor_set(x_23, 1, x_17);
-                        __frame.own(x_23, 1);
-                        rt::lean_ctor_set_uint8(
-                            x_23,
-                            2 * core::mem::size_of::<usize>() as u32 + 0,
-                            x_22,
-                        );
+                        __frame.transfer(x_2);
+                        rt::lean_ctor_set(x_7, 1, x_2);
+                        __frame.transfer(x_12);
+                        rt::lean_ctor_set(x_7, 0, x_12);
                         {
-                            let t_0 = x_23;
-                            x_11 = t_0;
+                            let t_0 = x_7;
+                            x_14 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
                     }
                     1 => {
-                        __frame.transfer(x_21);
-                        rt::lean_dec_ref(x_21);
-                        x_24 = 1u8;
-                        __frame.transfer(x_16);
-                        __frame.transfer(x_17);
-                        x_25 =
-                            rt::lean_alloc_ctor(4, 2, 0 * core::mem::size_of::<usize>() as u32 + 1);
-                        rt::lean_ctor_set(x_25, 0, x_16);
-                        rt::lean_ctor_set(x_25, 1, x_17);
-                        __frame.own(x_25, 1);
-                        rt::lean_ctor_set_uint8(
-                            x_25,
-                            2 * core::mem::size_of::<usize>() as u32 + 0,
-                            x_24,
-                        );
+                        __frame.transfer(x_12);
+                        __frame.transfer(x_2);
+                        x_16 =
+                            rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                        rt::lean_ctor_set(x_16, 0, x_12);
+                        rt::lean_ctor_set(x_16, 1, x_2);
+                        __frame.own(x_16, 1);
                         {
-                            let t_0 = x_25;
-                            x_11 = t_0;
+                            let t_0 = x_16;
+                            x_14 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
@@ -15930,43 +17977,12 @@ pub(crate) unsafe fn l_List_mapTR_loop___at___00model_dropEnumOps_spec__1(
                     _ => rt::lean_internal_panic_unreachable(),
                 }
             }
-            2 => match x_9 as u32 {
-                0 => {
-                    __frame.transfer(x_3);
-                    rt::lean_ctor_set(x_8, 1, x_3);
-                    __frame.transfer(x_11);
-                    rt::lean_ctor_set(x_8, 0, x_11);
-                    {
-                        let t_0 = x_8;
-                        x_13 = t_0;
-                    }
-                    __blk = 3;
-                    continue 'body;
-                }
-                1 => {
-                    __frame.transfer(x_11);
-                    __frame.transfer(x_3);
-                    x_15 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                    rt::lean_ctor_set(x_15, 0, x_11);
-                    rt::lean_ctor_set(x_15, 1, x_3);
-                    __frame.own(x_15, 1);
-                    {
-                        let t_0 = x_15;
-                        x_13 = t_0;
-                    }
-                    __blk = 3;
-                    continue 'body;
-                }
-                _ => rt::lean_internal_panic_unreachable(),
-            },
-            3 => {
+            2 => {
                 {
-                    let t_0 = x_1;
-                    let t_1 = x_6;
-                    let t_2 = x_13;
+                    let t_0 = x_5;
+                    let t_1 = x_14;
                     x_1 = t_0;
                     x_2 = t_1;
-                    x_3 = t_2;
                 }
                 __blk = 0;
                 continue 'body;
@@ -15996,16 +18012,15 @@ pub(crate) unsafe fn l_model_createTableOps(mut x_1: Obj, mut x_2: Obj, mut x_3:
     x_4 = rt::lean_ctor_get(x_2, 2);
     rt::lean_inc(x_4);
     __frame.own(x_4, 1);
-    __frame.transfer(x_2);
-    rt::lean_dec_ref(x_2);
     x_5 = l_model_dropForeignKeyOps___closed__0();
     rt::check_pending_panic();
     __frame.transfer(x_1);
+    __frame.transfer(x_2);
     __frame.transfer(x_4);
     __frame.transfer(x_5);
     x_6 =
         l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_createTableOps_spec__4(
-            x_3, x_1, x_4, x_5,
+            x_3, x_1, x_2, x_4, x_5,
         );
     __frame.own(x_6, 1);
     rt::check_pending_panic();
@@ -16028,17 +18043,18 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
     mut x_2: Obj,
     mut x_3: Obj,
     mut x_4: Obj,
+    mut x_5: Obj,
 ) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_2, 1);
     __frame.own(x_3, 1);
     __frame.own(x_4, 1);
-    let mut x_5: Obj = rt::lean_box(0);
+    __frame.own(x_5, 1);
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: u8 = 0;
-    let mut x_12: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
     let mut x_13: Obj = rt::lean_box(0);
     let mut x_14: Obj = rt::lean_box(0);
     let mut x_15: Obj = rt::lean_box(0);
@@ -16048,7 +18064,7 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
     let mut x_19: Obj = rt::lean_box(0);
     let mut x_20: Obj = rt::lean_box(0);
     let mut x_21: Obj = rt::lean_box(0);
-    let mut x_23: Obj = rt::lean_box(0);
+    let mut x_22: Obj = rt::lean_box(0);
     let mut x_24: Obj = rt::lean_box(0);
     let mut x_25: Obj = rt::lean_box(0);
     let mut x_26: Obj = rt::lean_box(0);
@@ -16063,48 +18079,51 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
     let mut x_35: Obj = rt::lean_box(0);
     let mut x_36: Obj = rt::lean_box(0);
     let mut x_37: Obj = rt::lean_box(0);
-    let mut x_38: u8 = 0;
+    let mut x_38: Obj = rt::lean_box(0);
+    let mut x_39: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
-            0 => match rt::lean_obj_tag(x_3) {
+            0 => match rt::lean_obj_tag(x_4) {
                 0 => {
+                    __frame.transfer(x_3);
+                    rt::lean_dec_ref(x_3);
                     __frame.transfer(x_2);
                     rt::lean_dec_ref(x_2);
-                    __frame.transfer(x_4);
-                    x_5 = rt::lean_array_to_list(x_4);
-                    __frame.own(x_5, 1);
-                    rt::check_pending_panic();
                     __frame.transfer(x_5);
-                    return x_5;
+                    x_6 = rt::lean_array_to_list(x_5);
+                    __frame.own(x_6, 1);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_6);
+                    return x_6;
                 }
                 1 => {
-                    x_6 = rt::lean_ctor_get(x_3, 0);
-                    x_7 = rt::lean_ctor_get(x_3, 1);
-                    x_38 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
-                    match x_38 as u32 {
+                    x_7 = rt::lean_ctor_get(x_4, 0);
+                    x_8 = rt::lean_ctor_get(x_4, 1);
+                    x_39 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_4)) as u8;
+                    match x_39 as u32 {
                         0 => {
                             {
-                                let t_0 = x_3;
-                                let t_1 = x_38;
-                                x_9 = t_0;
-                                x_10 = t_1;
+                                let t_0 = x_4;
+                                let t_1 = x_39;
+                                x_10 = t_0;
+                                x_11 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
                         }
                         1 => {
+                            rt::lean_inc(x_8);
+                            __frame.own(x_8, 1);
                             rt::lean_inc(x_7);
                             __frame.own(x_7, 1);
-                            rt::lean_inc(x_6);
-                            __frame.own(x_6, 1);
-                            __frame.transfer(x_3);
-                            rt::lean_dec(x_3);
+                            __frame.transfer(x_4);
+                            rt::lean_dec(x_4);
                             {
                                 let t_0 = rt::lean_box(0);
-                                let t_1 = x_38;
-                                x_9 = t_0;
-                                x_10 = t_1;
+                                let t_1 = x_39;
+                                x_10 = t_0;
+                                x_11 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
@@ -16115,60 +18134,60 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
                 _ => rt::lean_internal_panic_unreachable(),
             },
             1 => {
-                x_15 = rt::lean_ctor_get(x_2, 2);
-                x_16 = l_model_wellFormed___closed__0();
+                x_16 = rt::lean_ctor_get(x_2, 2);
+                x_17 = l_model_wellFormed___closed__0();
                 rt::check_pending_panic();
-                x_17 = l_model_tableKey(x_6);
-                __frame.own(x_17, 1);
-                rt::check_pending_panic();
-                rt::lean_inc(x_15);
-                __frame.own(x_15, 1);
-                __frame.transfer(x_16);
-                __frame.transfer(x_17);
-                __frame.transfer(x_15);
-                x_18 = l_model_lookup___redArg(x_16, x_17, x_15);
+                x_18 = l_model_tableKey(x_7);
                 __frame.own(x_18, 1);
                 rt::check_pending_panic();
-                match rt::lean_obj_tag(x_18) {
+                rt::lean_inc(x_16);
+                __frame.own(x_16, 1);
+                __frame.transfer(x_17);
+                __frame.transfer(x_18);
+                __frame.transfer(x_16);
+                x_19 = l_model_lookup___redArg(x_17, x_18, x_16);
+                __frame.own(x_19, 1);
+                rt::check_pending_panic();
+                match rt::lean_obj_tag(x_19) {
                     0 => {
-                        __frame.transfer(x_6);
-                        x_19 = l_model_stripForeignKeys(x_6);
-                        __frame.own(x_19, 1);
-                        rt::check_pending_panic();
-                        __frame.transfer(x_19);
-                        x_20 =
-                            rt::lean_alloc_ctor(5, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                        rt::lean_ctor_set(x_20, 0, x_19);
+                        __frame.transfer(x_7);
+                        x_20 = l_model_stripForeignKeys(x_7);
                         __frame.own(x_20, 1);
-                        x_21 = rt::lean_box(0);
+                        rt::check_pending_panic();
+                        __frame.transfer(x_20);
+                        x_21 =
+                            rt::lean_alloc_ctor(5, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                        rt::lean_ctor_set(x_21, 0, x_20);
                         __frame.own(x_21, 1);
-                        match x_10 as u32 {
+                        x_22 = rt::lean_box(0);
+                        __frame.own(x_22, 1);
+                        match x_11 as u32 {
                             0 => {
+                                __frame.transfer(x_22);
+                                rt::lean_ctor_set(x_10, 1, x_22);
                                 __frame.transfer(x_21);
-                                rt::lean_ctor_set(x_9, 1, x_21);
-                                __frame.transfer(x_20);
-                                rt::lean_ctor_set(x_9, 0, x_20);
+                                rt::lean_ctor_set(x_10, 0, x_21);
                                 {
-                                    let t_0 = x_9;
-                                    x_23 = t_0;
+                                    let t_0 = x_10;
+                                    x_24 = t_0;
                                 }
                                 __blk = 3;
                                 continue 'body;
                             }
                             1 => {
-                                __frame.transfer(x_20);
                                 __frame.transfer(x_21);
-                                x_24 = rt::lean_alloc_ctor(
+                                __frame.transfer(x_22);
+                                x_25 = rt::lean_alloc_ctor(
                                     1,
                                     2,
                                     0 * core::mem::size_of::<usize>() as u32 + 0,
                                 );
-                                rt::lean_ctor_set(x_24, 0, x_20);
-                                rt::lean_ctor_set(x_24, 1, x_21);
-                                __frame.own(x_24, 1);
+                                rt::lean_ctor_set(x_25, 0, x_21);
+                                rt::lean_ctor_set(x_25, 1, x_22);
+                                __frame.own(x_25, 1);
                                 {
-                                    let t_0 = x_24;
-                                    x_23 = t_0;
+                                    let t_0 = x_25;
+                                    x_24 = t_0;
                                 }
                                 __blk = 3;
                                 continue 'body;
@@ -16177,80 +18196,86 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
                         }
                     }
                     1 => {
-                        __frame.transfer(x_9);
-                        rt::lean_del_object(x_9);
-                        x_25 = rt::lean_ctor_get(x_18, 0);
-                        rt::lean_inc_n(x_25, 3);
-                        __frame.own(x_25, 3);
-                        x_26 = rt::lean_ctor_get(x_6, 2);
-                        x_27 = rt::lean_ctor_get(x_6, 3);
-                        x_28 = rt::lean_box(0);
-                        __frame.own(x_28, 1);
-                        rt::lean_inc_n(x_26, 2);
-                        __frame.own(x_26, 2);
-                        __frame.transfer(x_25);
-                        __frame.transfer(x_26);
-                        __frame.transfer(x_28);
-                        x_29 = l_List_filterTR_loop___at___00model_dropTableOps_spec__1(
-                            x_25, x_26, x_28,
-                        );
+                        __frame.transfer(x_10);
+                        rt::lean_del_object(x_10);
+                        x_26 = rt::lean_ctor_get(x_19, 0);
+                        rt::lean_inc_n(x_26, 3);
+                        __frame.own(x_26, 3);
+                        x_27 = rt::lean_ctor_get(x_7, 2);
+                        x_28 = rt::lean_ctor_get(x_7, 3);
+                        x_29 = rt::lean_box(0);
                         __frame.own(x_29, 1);
-                        rt::check_pending_panic();
+                        rt::lean_inc_n(x_27, 2);
+                        __frame.own(x_27, 2);
+                        __frame.transfer(x_26);
+                        __frame.transfer(x_27);
                         __frame.transfer(x_29);
-                        __frame.transfer(x_28);
-                        x_30 = l_List_mapTR_loop___at___00model_createTableOps_spec__0(
-                            x_6, x_29, x_28,
+                        x_30 = l_List_filterTR_loop___at___00model_dropTableOps_spec__1(
+                            x_26, x_27, x_29,
                         );
                         __frame.own(x_30, 1);
                         rt::check_pending_panic();
-                        __frame.transfer(x_25);
-                        __frame.transfer(x_26);
-                        __frame.transfer(x_28);
-                        x_31 = l_List_filterTR_loop___at___00model_createTableOps_spec__1(
-                            x_25, x_26, x_28,
+                        __frame.transfer(x_30);
+                        __frame.transfer(x_29);
+                        x_31 = l_List_mapTR_loop___at___00model_createTableOps_spec__0(
+                            x_7, x_30, x_29,
                         );
                         __frame.own(x_31, 1);
                         rt::check_pending_panic();
-                        x_32 = l_model_dropForeignKeyOps___closed__0();
+                        __frame.transfer(x_26);
+                        __frame.transfer(x_27);
+                        __frame.transfer(x_29);
+                        x_32 = l_List_filterTR_loop___at___00model_createTableOps_spec__1(
+                            x_26, x_27, x_29,
+                        );
+                        __frame.own(x_32, 1);
                         rt::check_pending_panic();
-                        rt::lean_inc(x_6);
-                        __frame.own(x_6, 1);
-                        __frame.transfer(x_25);
-                        __frame.transfer(x_6);
-                        __frame.transfer(x_31);
+                        x_33 = l_model_dropForeignKeyOps___closed__0();
+                        rt::check_pending_panic();
+                        rt::lean_inc(x_7);
+                        __frame.own(x_7, 1);
+                        __frame.transfer(x_26);
+                        __frame.transfer(x_7);
                         __frame.transfer(x_32);
-                        x_33 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_createTableOps_spec__2(x_25, x_6, x_1, x_31, x_32);
-                        __frame.own(x_33, 1);
-                        rt::check_pending_panic();
-                        __frame.transfer(x_30);
                         __frame.transfer(x_33);
-                        x_34 = l_List_appendTR___redArg(x_30, x_33);
+                        x_34 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_createTableOps_spec__2(x_26, x_7, x_1, x_32, x_33);
                         __frame.own(x_34, 1);
                         rt::check_pending_panic();
-                        rt::lean_inc(x_27);
-                        __frame.own(x_27, 1);
-                        __frame.transfer(x_18);
-                        __frame.transfer(x_27);
-                        __frame.transfer(x_28);
-                        x_35 = l_List_filterTR_loop___at___00model_dropTableOps_spec__0(
-                            x_18, x_27, x_28,
-                        );
+                        __frame.transfer(x_31);
+                        __frame.transfer(x_34);
+                        x_35 = l_List_appendTR___redArg(x_31, x_34);
                         __frame.own(x_35, 1);
                         rt::check_pending_panic();
-                        __frame.transfer(x_6);
-                        __frame.transfer(x_35);
-                        __frame.transfer(x_32);
-                        x_36 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_createTableOps_spec__3(x_6, x_1, x_35, x_32);
+                        rt::lean_inc(x_28);
+                        __frame.own(x_28, 1);
+                        rt::lean_inc_ref(x_3);
+                        __frame.own(x_3, 1);
+                        rt::lean_inc_ref(x_2);
+                        __frame.own(x_2, 1);
+                        __frame.transfer(x_2);
+                        __frame.transfer(x_3);
+                        __frame.transfer(x_19);
+                        __frame.transfer(x_28);
+                        __frame.transfer(x_29);
+                        x_36 = l_List_filterTR_loop___at___00model_dropTableOps_spec__0(
+                            x_2, x_3, x_19, x_28, x_29,
+                        );
                         __frame.own(x_36, 1);
                         rt::check_pending_panic();
-                        __frame.transfer(x_34);
+                        __frame.transfer(x_7);
                         __frame.transfer(x_36);
-                        x_37 = l_List_appendTR___redArg(x_34, x_36);
+                        __frame.transfer(x_33);
+                        x_37 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_createTableOps_spec__3(x_7, x_1, x_36, x_33);
                         __frame.own(x_37, 1);
                         rt::check_pending_panic();
+                        __frame.transfer(x_35);
+                        __frame.transfer(x_37);
+                        x_38 = l_List_appendTR___redArg(x_35, x_37);
+                        __frame.own(x_38, 1);
+                        rt::check_pending_panic();
                         {
-                            let t_0 = x_37;
-                            x_12 = t_0;
+                            let t_0 = x_38;
+                            x_13 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
@@ -16259,24 +18284,25 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
                 }
             }
             2 => {
-                __frame.transfer(x_4);
-                __frame.transfer(x_12);
-                x_13 = l_List_foldl___at___00Array_appendList_spec__0___redArg(x_4, x_12);
-                __frame.own(x_13, 1);
-                rt::check_pending_panic();
-                __frame.transfer(x_2);
-                __frame.transfer(x_7);
+                __frame.transfer(x_5);
                 __frame.transfer(x_13);
-                x_14 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_createTableOps_spec__4_spec__4(x_2, x_1, x_7, x_13);
+                x_14 = l_List_foldl___at___00Array_appendList_spec__0___redArg(x_5, x_13);
                 __frame.own(x_14, 1);
                 rt::check_pending_panic();
+                __frame.transfer(x_2);
+                __frame.transfer(x_3);
+                __frame.transfer(x_8);
                 __frame.transfer(x_14);
-                return x_14;
+                x_15 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_createTableOps_spec__4_spec__4(x_2, x_1, x_3, x_8, x_14);
+                __frame.own(x_15, 1);
+                rt::check_pending_panic();
+                __frame.transfer(x_15);
+                return x_15;
             }
             3 => {
                 {
-                    let t_0 = x_23;
-                    x_12 = t_0;
+                    let t_0 = x_24;
+                    x_13 = t_0;
                 }
                 __blk = 2;
                 continue 'body;
@@ -16301,17 +18327,18 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
     mut x_2: u8,
     mut x_3: Obj,
     mut x_4: Obj,
+    mut x_5: Obj,
 ) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_1, 1);
     __frame.own(x_3, 1);
     __frame.own(x_4, 1);
-    let mut x_5: Obj = rt::lean_box(0);
+    __frame.own(x_5, 1);
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: u8 = 0;
-    let mut x_12: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
     let mut x_13: Obj = rt::lean_box(0);
     let mut x_14: Obj = rt::lean_box(0);
     let mut x_15: Obj = rt::lean_box(0);
@@ -16321,7 +18348,7 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
     let mut x_19: Obj = rt::lean_box(0);
     let mut x_20: Obj = rt::lean_box(0);
     let mut x_21: Obj = rt::lean_box(0);
-    let mut x_23: Obj = rt::lean_box(0);
+    let mut x_22: Obj = rt::lean_box(0);
     let mut x_24: Obj = rt::lean_box(0);
     let mut x_25: Obj = rt::lean_box(0);
     let mut x_26: Obj = rt::lean_box(0);
@@ -16336,48 +18363,51 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
     let mut x_35: Obj = rt::lean_box(0);
     let mut x_36: Obj = rt::lean_box(0);
     let mut x_37: Obj = rt::lean_box(0);
-    let mut x_38: u8 = 0;
+    let mut x_38: Obj = rt::lean_box(0);
+    let mut x_39: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
-            0 => match rt::lean_obj_tag(x_3) {
+            0 => match rt::lean_obj_tag(x_4) {
                 0 => {
+                    __frame.transfer(x_3);
+                    rt::lean_dec_ref(x_3);
                     __frame.transfer(x_1);
                     rt::lean_dec_ref(x_1);
-                    __frame.transfer(x_4);
-                    x_5 = rt::lean_array_to_list(x_4);
-                    __frame.own(x_5, 1);
-                    rt::check_pending_panic();
                     __frame.transfer(x_5);
-                    return x_5;
+                    x_6 = rt::lean_array_to_list(x_5);
+                    __frame.own(x_6, 1);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_6);
+                    return x_6;
                 }
                 1 => {
-                    x_6 = rt::lean_ctor_get(x_3, 0);
-                    x_7 = rt::lean_ctor_get(x_3, 1);
-                    x_38 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
-                    match x_38 as u32 {
+                    x_7 = rt::lean_ctor_get(x_4, 0);
+                    x_8 = rt::lean_ctor_get(x_4, 1);
+                    x_39 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_4)) as u8;
+                    match x_39 as u32 {
                         0 => {
                             {
-                                let t_0 = x_3;
-                                let t_1 = x_38;
-                                x_9 = t_0;
-                                x_10 = t_1;
+                                let t_0 = x_4;
+                                let t_1 = x_39;
+                                x_10 = t_0;
+                                x_11 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
                         }
                         1 => {
+                            rt::lean_inc(x_8);
+                            __frame.own(x_8, 1);
                             rt::lean_inc(x_7);
                             __frame.own(x_7, 1);
-                            rt::lean_inc(x_6);
-                            __frame.own(x_6, 1);
-                            __frame.transfer(x_3);
-                            rt::lean_dec(x_3);
+                            __frame.transfer(x_4);
+                            rt::lean_dec(x_4);
                             {
                                 let t_0 = rt::lean_box(0);
-                                let t_1 = x_38;
-                                x_9 = t_0;
-                                x_10 = t_1;
+                                let t_1 = x_39;
+                                x_10 = t_0;
+                                x_11 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
@@ -16388,60 +18418,60 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
                 _ => rt::lean_internal_panic_unreachable(),
             },
             1 => {
-                x_15 = rt::lean_ctor_get(x_1, 2);
-                x_16 = l_model_wellFormed___closed__0();
+                x_16 = rt::lean_ctor_get(x_1, 2);
+                x_17 = l_model_wellFormed___closed__0();
                 rt::check_pending_panic();
-                x_17 = l_model_tableKey(x_6);
-                __frame.own(x_17, 1);
-                rt::check_pending_panic();
-                rt::lean_inc(x_15);
-                __frame.own(x_15, 1);
-                __frame.transfer(x_16);
-                __frame.transfer(x_17);
-                __frame.transfer(x_15);
-                x_18 = l_model_lookup___redArg(x_16, x_17, x_15);
+                x_18 = l_model_tableKey(x_7);
                 __frame.own(x_18, 1);
                 rt::check_pending_panic();
-                match rt::lean_obj_tag(x_18) {
+                rt::lean_inc(x_16);
+                __frame.own(x_16, 1);
+                __frame.transfer(x_17);
+                __frame.transfer(x_18);
+                __frame.transfer(x_16);
+                x_19 = l_model_lookup___redArg(x_17, x_18, x_16);
+                __frame.own(x_19, 1);
+                rt::check_pending_panic();
+                match rt::lean_obj_tag(x_19) {
                     0 => {
-                        __frame.transfer(x_6);
-                        x_19 = l_model_stripForeignKeys(x_6);
-                        __frame.own(x_19, 1);
-                        rt::check_pending_panic();
-                        __frame.transfer(x_19);
-                        x_20 =
-                            rt::lean_alloc_ctor(5, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                        rt::lean_ctor_set(x_20, 0, x_19);
+                        __frame.transfer(x_7);
+                        x_20 = l_model_stripForeignKeys(x_7);
                         __frame.own(x_20, 1);
-                        x_21 = rt::lean_box(0);
+                        rt::check_pending_panic();
+                        __frame.transfer(x_20);
+                        x_21 =
+                            rt::lean_alloc_ctor(5, 1, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                        rt::lean_ctor_set(x_21, 0, x_20);
                         __frame.own(x_21, 1);
-                        match x_10 as u32 {
+                        x_22 = rt::lean_box(0);
+                        __frame.own(x_22, 1);
+                        match x_11 as u32 {
                             0 => {
+                                __frame.transfer(x_22);
+                                rt::lean_ctor_set(x_10, 1, x_22);
                                 __frame.transfer(x_21);
-                                rt::lean_ctor_set(x_9, 1, x_21);
-                                __frame.transfer(x_20);
-                                rt::lean_ctor_set(x_9, 0, x_20);
+                                rt::lean_ctor_set(x_10, 0, x_21);
                                 {
-                                    let t_0 = x_9;
-                                    x_23 = t_0;
+                                    let t_0 = x_10;
+                                    x_24 = t_0;
                                 }
                                 __blk = 3;
                                 continue 'body;
                             }
                             1 => {
-                                __frame.transfer(x_20);
                                 __frame.transfer(x_21);
-                                x_24 = rt::lean_alloc_ctor(
+                                __frame.transfer(x_22);
+                                x_25 = rt::lean_alloc_ctor(
                                     1,
                                     2,
                                     0 * core::mem::size_of::<usize>() as u32 + 0,
                                 );
-                                rt::lean_ctor_set(x_24, 0, x_20);
-                                rt::lean_ctor_set(x_24, 1, x_21);
-                                __frame.own(x_24, 1);
+                                rt::lean_ctor_set(x_25, 0, x_21);
+                                rt::lean_ctor_set(x_25, 1, x_22);
+                                __frame.own(x_25, 1);
                                 {
-                                    let t_0 = x_24;
-                                    x_23 = t_0;
+                                    let t_0 = x_25;
+                                    x_24 = t_0;
                                 }
                                 __blk = 3;
                                 continue 'body;
@@ -16450,80 +18480,86 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
                         }
                     }
                     1 => {
-                        __frame.transfer(x_9);
-                        rt::lean_del_object(x_9);
-                        x_25 = rt::lean_ctor_get(x_18, 0);
-                        rt::lean_inc_n(x_25, 3);
-                        __frame.own(x_25, 3);
-                        x_26 = rt::lean_ctor_get(x_6, 2);
-                        x_27 = rt::lean_ctor_get(x_6, 3);
-                        x_28 = rt::lean_box(0);
-                        __frame.own(x_28, 1);
-                        rt::lean_inc_n(x_26, 2);
-                        __frame.own(x_26, 2);
-                        __frame.transfer(x_25);
-                        __frame.transfer(x_26);
-                        __frame.transfer(x_28);
-                        x_29 = l_List_filterTR_loop___at___00model_dropTableOps_spec__1(
-                            x_25, x_26, x_28,
-                        );
+                        __frame.transfer(x_10);
+                        rt::lean_del_object(x_10);
+                        x_26 = rt::lean_ctor_get(x_19, 0);
+                        rt::lean_inc_n(x_26, 3);
+                        __frame.own(x_26, 3);
+                        x_27 = rt::lean_ctor_get(x_7, 2);
+                        x_28 = rt::lean_ctor_get(x_7, 3);
+                        x_29 = rt::lean_box(0);
                         __frame.own(x_29, 1);
-                        rt::check_pending_panic();
+                        rt::lean_inc_n(x_27, 2);
+                        __frame.own(x_27, 2);
+                        __frame.transfer(x_26);
+                        __frame.transfer(x_27);
                         __frame.transfer(x_29);
-                        __frame.transfer(x_28);
-                        x_30 = l_List_mapTR_loop___at___00model_createTableOps_spec__0(
-                            x_6, x_29, x_28,
+                        x_30 = l_List_filterTR_loop___at___00model_dropTableOps_spec__1(
+                            x_26, x_27, x_29,
                         );
                         __frame.own(x_30, 1);
                         rt::check_pending_panic();
-                        __frame.transfer(x_25);
-                        __frame.transfer(x_26);
-                        __frame.transfer(x_28);
-                        x_31 = l_List_filterTR_loop___at___00model_createTableOps_spec__1(
-                            x_25, x_26, x_28,
+                        __frame.transfer(x_30);
+                        __frame.transfer(x_29);
+                        x_31 = l_List_mapTR_loop___at___00model_createTableOps_spec__0(
+                            x_7, x_30, x_29,
                         );
                         __frame.own(x_31, 1);
                         rt::check_pending_panic();
-                        x_32 = l_model_dropForeignKeyOps___closed__0();
+                        __frame.transfer(x_26);
+                        __frame.transfer(x_27);
+                        __frame.transfer(x_29);
+                        x_32 = l_List_filterTR_loop___at___00model_createTableOps_spec__1(
+                            x_26, x_27, x_29,
+                        );
+                        __frame.own(x_32, 1);
                         rt::check_pending_panic();
-                        rt::lean_inc(x_6);
-                        __frame.own(x_6, 1);
-                        __frame.transfer(x_25);
-                        __frame.transfer(x_6);
-                        __frame.transfer(x_31);
+                        x_33 = l_model_dropForeignKeyOps___closed__0();
+                        rt::check_pending_panic();
+                        rt::lean_inc(x_7);
+                        __frame.own(x_7, 1);
+                        __frame.transfer(x_26);
+                        __frame.transfer(x_7);
                         __frame.transfer(x_32);
-                        x_33 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_createTableOps_spec__2(x_25, x_6, x_2, x_31, x_32);
-                        __frame.own(x_33, 1);
-                        rt::check_pending_panic();
-                        __frame.transfer(x_30);
                         __frame.transfer(x_33);
-                        x_34 = l_List_appendTR___redArg(x_30, x_33);
+                        x_34 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_createTableOps_spec__2(x_26, x_7, x_2, x_32, x_33);
                         __frame.own(x_34, 1);
                         rt::check_pending_panic();
-                        rt::lean_inc(x_27);
-                        __frame.own(x_27, 1);
-                        __frame.transfer(x_18);
-                        __frame.transfer(x_27);
-                        __frame.transfer(x_28);
-                        x_35 = l_List_filterTR_loop___at___00model_dropTableOps_spec__0(
-                            x_18, x_27, x_28,
-                        );
+                        __frame.transfer(x_31);
+                        __frame.transfer(x_34);
+                        x_35 = l_List_appendTR___redArg(x_31, x_34);
                         __frame.own(x_35, 1);
                         rt::check_pending_panic();
-                        __frame.transfer(x_6);
-                        __frame.transfer(x_35);
-                        __frame.transfer(x_32);
-                        x_36 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_createTableOps_spec__3(x_6, x_2, x_35, x_32);
+                        rt::lean_inc(x_28);
+                        __frame.own(x_28, 1);
+                        rt::lean_inc_ref(x_3);
+                        __frame.own(x_3, 1);
+                        rt::lean_inc_ref(x_1);
+                        __frame.own(x_1, 1);
+                        __frame.transfer(x_1);
+                        __frame.transfer(x_3);
+                        __frame.transfer(x_19);
+                        __frame.transfer(x_28);
+                        __frame.transfer(x_29);
+                        x_36 = l_List_filterTR_loop___at___00model_dropTableOps_spec__0(
+                            x_1, x_3, x_19, x_28, x_29,
+                        );
                         __frame.own(x_36, 1);
                         rt::check_pending_panic();
-                        __frame.transfer(x_34);
+                        __frame.transfer(x_7);
                         __frame.transfer(x_36);
-                        x_37 = l_List_appendTR___redArg(x_34, x_36);
+                        __frame.transfer(x_33);
+                        x_37 = l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00model_createTableOps_spec__3(x_7, x_2, x_36, x_33);
                         __frame.own(x_37, 1);
                         rt::check_pending_panic();
+                        __frame.transfer(x_35);
+                        __frame.transfer(x_37);
+                        x_38 = l_List_appendTR___redArg(x_35, x_37);
+                        __frame.own(x_38, 1);
+                        rt::check_pending_panic();
                         {
-                            let t_0 = x_37;
-                            x_12 = t_0;
+                            let t_0 = x_38;
+                            x_13 = t_0;
                         }
                         __blk = 2;
                         continue 'body;
@@ -16532,28 +18568,30 @@ pub(crate) unsafe fn l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at__
                 }
             }
             2 => {
-                __frame.transfer(x_4);
-                __frame.transfer(x_12);
-                x_13 = l_List_foldl___at___00Array_appendList_spec__0___redArg(x_4, x_12);
-                __frame.own(x_13, 1);
+                __frame.transfer(x_5);
+                __frame.transfer(x_13);
+                x_14 = l_List_foldl___at___00Array_appendList_spec__0___redArg(x_5, x_13);
+                __frame.own(x_14, 1);
                 rt::check_pending_panic();
                 {
                     let t_0 = x_1;
                     let t_1 = x_2;
-                    let t_2 = x_7;
-                    let t_3 = x_13;
+                    let t_2 = x_3;
+                    let t_3 = x_8;
+                    let t_4 = x_14;
                     x_1 = t_0;
                     x_2 = t_1;
                     x_3 = t_2;
                     x_4 = t_3;
+                    x_5 = t_4;
                 }
                 __blk = 0;
                 continue 'body;
             }
             3 => {
                 {
-                    let t_0 = x_23;
-                    x_12 = t_0;
+                    let t_0 = x_24;
+                    x_13 = t_0;
                 }
                 __blk = 2;
                 continue 'body;
@@ -17230,8 +19268,8 @@ pub(crate) unsafe fn l_model_alterColumn(
     let mut x_43: Obj = rt::lean_box(0);
     let mut x_44: Obj = rt::lean_box(0);
     let mut x_45: Obj = rt::lean_box(0);
-    let mut x_47: u8 = 0;
-    let mut x_48: Obj = rt::lean_box(0);
+    let mut x_47: Obj = rt::lean_box(0);
+    let mut x_48: u8 = 0;
     let mut x_49: Obj = rt::lean_box(0);
     let mut x_50: Obj = rt::lean_box(0);
     let mut x_51: Obj = rt::lean_box(0);
@@ -17543,9 +19581,9 @@ pub(crate) unsafe fn l_model_alterColumn(
                 continue 'body;
             }
             8 => {
-                __frame.transfer(x_48);
+                __frame.transfer(x_47);
                 __frame.transfer(x_49);
-                x_50 = l_List_appendTR___redArg(x_48, x_49);
+                x_50 = l_List_appendTR___redArg(x_47, x_49);
                 __frame.own(x_50, 1);
                 rt::check_pending_panic();
                 match rt::lean_obj_tag(x_16) {
@@ -17561,7 +19599,7 @@ pub(crate) unsafe fn l_model_alterColumn(
                         __blk = 5;
                         continue 'body;
                     }
-                    1 => match x_47 as u32 {
+                    1 => match x_48 as u32 {
                         0 => {
                             x_52 = rt::lean_ctor_get(x_16, 0);
                             rt::lean_inc(x_52);
@@ -17626,8 +19664,8 @@ pub(crate) unsafe fn l_model_alterColumn(
                     x_59 = rt::lean_box(0);
                     __frame.own(x_59, 1);
                     {
-                        let t_0 = x_57;
-                        let t_1 = x_58;
+                        let t_0 = x_58;
+                        let t_1 = x_57;
                         let t_2 = x_59;
                         x_47 = t_0;
                         x_48 = t_1;
@@ -17662,8 +19700,8 @@ pub(crate) unsafe fn l_model_alterColumn(
                     rt::lean_ctor_set(x_62, 1, x_61);
                     __frame.own(x_62, 1);
                     {
-                        let t_0 = x_57;
-                        let t_1 = x_58;
+                        let t_0 = x_58;
+                        let t_1 = x_57;
                         let t_2 = x_62;
                         x_47 = t_0;
                         x_48 = t_1;
@@ -17966,19 +20004,18 @@ pub(crate) unsafe fn l_model_createIndexOps(mut x_1: Obj, mut x_2: Obj, mut x_3:
     x_4 = rt::lean_ctor_get(x_2, 3);
     rt::lean_inc(x_4);
     __frame.own(x_4, 1);
-    __frame.transfer(x_2);
-    rt::lean_dec_ref(x_2);
     x_5 = rt::lean_box(0);
     __frame.own(x_5, 1);
     __frame.transfer(x_1);
+    __frame.transfer(x_2);
     __frame.transfer(x_4);
     __frame.transfer(x_5);
-    x_6 = l_List_filterTR_loop___at___00model_dropIndexOps_spec__1(x_1, x_4, x_5);
+    x_6 = l_List_filterTR_loop___at___00model_createIndexOps_spec__0(x_1, x_2, x_4, x_5);
     __frame.own(x_6, 1);
     rt::check_pending_panic();
     __frame.transfer(x_6);
     __frame.transfer(x_5);
-    x_7 = l_List_mapTR_loop___at___00model_createIndexOps_spec__0(x_3, x_6, x_5);
+    x_7 = l_List_mapTR_loop___at___00model_createIndexOps_spec__1(x_3, x_6, x_5);
     __frame.own(x_7, 1);
     rt::check_pending_panic();
     __frame.transfer(x_7);
@@ -17995,7 +20032,180 @@ pub(crate) unsafe fn l_model_createIndexOps(mut x_1: Obj, mut x_2: Obj, mut x_3:
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_List_mapTR_loop___at___00model_createIndexOps_spec__0(
+pub(crate) unsafe fn l_List_filterTR_loop___at___00model_createIndexOps_spec__0(
+    mut x_1: Obj,
+    mut x_2: Obj,
+    mut x_3: Obj,
+    mut x_4: Obj,
+) -> Obj {
+    let mut __frame = rt::PanicFrame::new();
+    __frame.own(x_1, 1);
+    __frame.own(x_2, 1);
+    __frame.own(x_3, 1);
+    __frame.own(x_4, 1);
+    let mut x_5: Obj = rt::lean_box(0);
+    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_7: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_10: u8 = 0;
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: u8 = 0;
+    let mut x_14: Obj = rt::lean_box(0);
+    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_16: Obj = rt::lean_box(0);
+    let mut x_17: Obj = rt::lean_box(0);
+    let mut x_18: u8 = 0;
+    let mut __blk: u32 = 0;
+    'body: loop {
+        match __blk {
+            0 => match rt::lean_obj_tag(x_3) {
+                0 => {
+                    __frame.transfer(x_2);
+                    rt::lean_dec_ref(x_2);
+                    __frame.transfer(x_1);
+                    rt::lean_dec_ref(x_1);
+                    __frame.transfer(x_4);
+                    x_5 = l_List_reverse___redArg(x_4);
+                    __frame.own(x_5, 1);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_5);
+                    return x_5;
+                }
+                1 => {
+                    x_6 = rt::lean_ctor_get(x_3, 0);
+                    x_7 = rt::lean_ctor_get(x_3, 1);
+                    x_18 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
+                    match x_18 as u32 {
+                        0 => {
+                            {
+                                let t_0 = x_3;
+                                let t_1 = x_18;
+                                x_9 = t_0;
+                                x_10 = t_1;
+                            }
+                            __blk = 1;
+                            continue 'body;
+                        }
+                        1 => {
+                            rt::lean_inc(x_7);
+                            __frame.own(x_7, 1);
+                            rt::lean_inc(x_6);
+                            __frame.own(x_6, 1);
+                            __frame.transfer(x_3);
+                            rt::lean_dec(x_3);
+                            {
+                                let t_0 = rt::lean_box(0);
+                                let t_1 = x_18;
+                                x_9 = t_0;
+                                x_10 = t_1;
+                            }
+                            __blk = 1;
+                            continue 'body;
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    }
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            },
+            1 => {
+                x_11 = rt::lean_ctor_get(x_1, 3);
+                rt::lean_inc(x_6);
+                __frame.own(x_6, 1);
+                rt::lean_inc(x_11);
+                __frame.own(x_11, 1);
+                rt::lean_inc_ref(x_2);
+                __frame.own(x_2, 1);
+                rt::lean_inc_ref(x_1);
+                __frame.own(x_1, 1);
+                __frame.transfer(x_1);
+                __frame.transfer(x_2);
+                __frame.transfer(x_11);
+                __frame.transfer(x_6);
+                x_12 = l_model_keptIndex(x_1, x_2, x_11, x_6);
+                rt::check_pending_panic();
+                match x_12 as u32 {
+                    0 => match x_10 as u32 {
+                        0 => {
+                            __frame.transfer(x_4);
+                            rt::lean_ctor_set(x_9, 1, x_4);
+                            {
+                                let t_0 = x_9;
+                                x_14 = t_0;
+                            }
+                            __blk = 2;
+                            continue 'body;
+                        }
+                        1 => {
+                            __frame.transfer(x_6);
+                            __frame.transfer(x_4);
+                            x_16 = rt::lean_alloc_ctor(
+                                1,
+                                2,
+                                0 * core::mem::size_of::<usize>() as u32 + 0,
+                            );
+                            rt::lean_ctor_set(x_16, 0, x_6);
+                            rt::lean_ctor_set(x_16, 1, x_4);
+                            __frame.own(x_16, 1);
+                            {
+                                let t_0 = x_16;
+                                x_14 = t_0;
+                            }
+                            __blk = 2;
+                            continue 'body;
+                        }
+                        _ => rt::lean_internal_panic_unreachable(),
+                    },
+                    1 => {
+                        __frame.transfer(x_9);
+                        rt::lean_del_object(x_9);
+                        __frame.transfer(x_6);
+                        rt::lean_dec(x_6);
+                        {
+                            let t_0 = x_1;
+                            let t_1 = x_2;
+                            let t_2 = x_7;
+                            let t_3 = x_4;
+                            x_1 = t_0;
+                            x_2 = t_1;
+                            x_3 = t_2;
+                            x_4 = t_3;
+                        }
+                        __blk = 0;
+                        continue 'body;
+                    }
+                    _ => rt::lean_internal_panic_unreachable(),
+                }
+            }
+            2 => {
+                {
+                    let t_0 = x_1;
+                    let t_1 = x_2;
+                    let t_2 = x_7;
+                    let t_3 = x_14;
+                    x_1 = t_0;
+                    x_2 = t_1;
+                    x_3 = t_2;
+                    x_4 = t_3;
+                }
+                __blk = 0;
+                continue 'body;
+            }
+            _ => rt::lean_internal_panic_unreachable(),
+        }
+    }
+}
+
+#[allow(
+    dead_code,
+    non_snake_case,
+    unused_mut,
+    unused_assignments,
+    unused_variables,
+    unreachable_code,
+    unused_unsafe,
+    clippy::all
+)]
+pub(crate) unsafe fn l_List_mapTR_loop___at___00model_createIndexOps_spec__1(
     mut x_1: u8,
     mut x_2: Obj,
     mut x_3: Obj,
@@ -18125,81 +20335,83 @@ pub(crate) unsafe fn l_List_mapTR_loop___at___00model_createIndexOps_spec__0(
     unused_unsafe,
     clippy::all
 )]
-pub(crate) unsafe fn l_model_p0Table(mut x_1: Obj, mut x_2: Obj) -> Obj {
+pub(crate) unsafe fn l_model_p0Table(mut x_1: Obj, mut x_2: Obj, mut x_3: Obj) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_1, 1);
     __frame.own(x_2, 1);
-    let mut x_3: Obj = rt::lean_box(0);
+    __frame.own(x_3, 1);
     let mut x_4: Obj = rt::lean_box(0);
     let mut x_5: Obj = rt::lean_box(0);
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
     let mut x_8: Obj = rt::lean_box(0);
-    let mut x_10: Obj = rt::lean_box(0);
-    let mut x_11: u8 = 0;
-    let mut x_13: Obj = rt::lean_box(0);
+    let mut x_9: Obj = rt::lean_box(0);
+    let mut x_11: Obj = rt::lean_box(0);
+    let mut x_12: u8 = 0;
     let mut x_14: Obj = rt::lean_box(0);
-    let mut x_15: u8 = 0;
-    let mut x_16: Obj = rt::lean_box(0);
+    let mut x_15: Obj = rt::lean_box(0);
+    let mut x_16: u8 = 0;
     let mut x_17: Obj = rt::lean_box(0);
     let mut x_18: Obj = rt::lean_box(0);
     let mut x_19: Obj = rt::lean_box(0);
+    let mut x_20: Obj = rt::lean_box(0);
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
             0 => {
-                x_3 = rt::lean_ctor_get(x_2, 0);
-                rt::lean_inc_ref(x_3);
-                __frame.own(x_3, 1);
-                x_4 = rt::lean_ctor_get(x_2, 1);
+                x_4 = rt::lean_ctor_get(x_3, 0);
                 rt::lean_inc_ref(x_4);
                 __frame.own(x_4, 1);
-                x_5 = rt::lean_ctor_get(x_2, 2);
-                rt::lean_inc(x_5);
+                x_5 = rt::lean_ctor_get(x_3, 1);
+                rt::lean_inc_ref(x_5);
                 __frame.own(x_5, 1);
-                x_6 = rt::lean_ctor_get(x_2, 3);
-                x_7 = rt::lean_box(0);
-                __frame.own(x_7, 1);
+                x_6 = rt::lean_ctor_get(x_3, 2);
                 rt::lean_inc(x_6);
                 __frame.own(x_6, 1);
-                __frame.transfer(x_1);
-                __frame.transfer(x_6);
-                __frame.transfer(x_7);
-                x_8 = l_List_filterTR_loop___at___00model_p0Table_spec__0(x_2, x_1, x_6, x_7);
+                x_7 = rt::lean_ctor_get(x_3, 3);
+                x_8 = rt::lean_box(0);
                 __frame.own(x_8, 1);
+                rt::lean_inc(x_7);
+                __frame.own(x_7, 1);
+                __frame.transfer(x_2);
+                __frame.transfer(x_1);
+                __frame.transfer(x_7);
+                __frame.transfer(x_8);
+                x_9 = l_List_filterTR_loop___at___00model_p0Table_spec__0(x_3, x_2, x_1, x_7, x_8);
+                __frame.own(x_9, 1);
                 rt::check_pending_panic();
-                x_15 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_2)) as u8;
-                match x_15 as u32 {
+                x_16 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
+                match x_16 as u32 {
                     0 => {
-                        x_16 = rt::lean_ctor_get(x_2, 3);
-                        __frame.transfer(x_16);
-                        rt::lean_dec(x_16);
-                        x_17 = rt::lean_ctor_get(x_2, 2);
+                        x_17 = rt::lean_ctor_get(x_3, 3);
                         __frame.transfer(x_17);
                         rt::lean_dec(x_17);
-                        x_18 = rt::lean_ctor_get(x_2, 1);
+                        x_18 = rt::lean_ctor_get(x_3, 2);
                         __frame.transfer(x_18);
                         rt::lean_dec(x_18);
-                        x_19 = rt::lean_ctor_get(x_2, 0);
+                        x_19 = rt::lean_ctor_get(x_3, 1);
                         __frame.transfer(x_19);
                         rt::lean_dec(x_19);
+                        x_20 = rt::lean_ctor_get(x_3, 0);
+                        __frame.transfer(x_20);
+                        rt::lean_dec(x_20);
                         {
-                            let t_0 = x_2;
-                            let t_1 = x_15;
-                            x_10 = t_0;
-                            x_11 = t_1;
+                            let t_0 = x_3;
+                            let t_1 = x_16;
+                            x_11 = t_0;
+                            x_12 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
                     }
                     1 => {
-                        __frame.transfer(x_2);
-                        rt::lean_dec(x_2);
+                        __frame.transfer(x_3);
+                        rt::lean_dec(x_3);
                         {
                             let t_0 = rt::lean_box(0);
-                            let t_1 = x_15;
-                            x_10 = t_0;
-                            x_11 = t_1;
+                            let t_1 = x_16;
+                            x_11 = t_0;
+                            x_12 = t_1;
                         }
                         __blk = 1;
                         continue 'body;
@@ -18207,31 +20419,31 @@ pub(crate) unsafe fn l_model_p0Table(mut x_1: Obj, mut x_2: Obj) -> Obj {
                     _ => rt::lean_internal_panic_unreachable(),
                 }
             }
-            1 => match x_11 as u32 {
+            1 => match x_12 as u32 {
                 0 => {
-                    __frame.transfer(x_8);
-                    rt::lean_ctor_set(x_10, 3, x_8);
+                    __frame.transfer(x_9);
+                    rt::lean_ctor_set(x_11, 3, x_9);
                     {
-                        let t_0 = x_10;
-                        x_13 = t_0;
+                        let t_0 = x_11;
+                        x_14 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
                 }
                 1 => {
-                    __frame.transfer(x_3);
                     __frame.transfer(x_4);
                     __frame.transfer(x_5);
-                    __frame.transfer(x_8);
-                    x_14 = rt::lean_alloc_ctor(0, 4, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                    rt::lean_ctor_set(x_14, 0, x_3);
-                    rt::lean_ctor_set(x_14, 1, x_4);
-                    rt::lean_ctor_set(x_14, 2, x_5);
-                    rt::lean_ctor_set(x_14, 3, x_8);
-                    __frame.own(x_14, 1);
+                    __frame.transfer(x_6);
+                    __frame.transfer(x_9);
+                    x_15 = rt::lean_alloc_ctor(0, 4, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_15, 0, x_4);
+                    rt::lean_ctor_set(x_15, 1, x_5);
+                    rt::lean_ctor_set(x_15, 2, x_6);
+                    rt::lean_ctor_set(x_15, 3, x_9);
+                    __frame.own(x_15, 1);
                     {
-                        let t_0 = x_14;
-                        x_13 = t_0;
+                        let t_0 = x_15;
+                        x_14 = t_0;
                     }
                     __blk = 2;
                     continue 'body;
@@ -18239,8 +20451,8 @@ pub(crate) unsafe fn l_model_p0Table(mut x_1: Obj, mut x_2: Obj) -> Obj {
                 _ => rt::lean_internal_panic_unreachable(),
             },
             2 => {
-                __frame.transfer(x_13);
-                return x_13;
+                __frame.transfer(x_14);
+                return x_14;
             }
             _ => rt::lean_internal_panic_unreachable(),
         }
@@ -18262,71 +20474,75 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_p0Table_spec__0(
     mut x_2: Obj,
     mut x_3: Obj,
     mut x_4: Obj,
+    mut x_5: Obj,
 ) -> Obj {
     let mut __frame = rt::PanicFrame::new();
     __frame.own(x_2, 1);
     __frame.own(x_3, 1);
     __frame.own(x_4, 1);
-    let mut x_5: Obj = rt::lean_box(0);
+    __frame.own(x_5, 1);
     let mut x_6: Obj = rt::lean_box(0);
     let mut x_7: Obj = rt::lean_box(0);
-    let mut x_9: Obj = rt::lean_box(0);
-    let mut x_10: u8 = 0;
-    let mut x_13: Obj = rt::lean_box(0);
+    let mut x_8: Obj = rt::lean_box(0);
+    let mut x_10: Obj = rt::lean_box(0);
+    let mut x_11: u8 = 0;
     let mut x_14: Obj = rt::lean_box(0);
     let mut x_15: Obj = rt::lean_box(0);
-    let mut x_17: u8 = 0;
-    let mut x_18: Obj = rt::lean_box(0);
+    let mut x_16: Obj = rt::lean_box(0);
+    let mut x_18: u8 = 0;
     let mut x_19: Obj = rt::lean_box(0);
-    let mut x_20: u8 = 0;
-    let mut x_21: Obj = rt::lean_box(0);
+    let mut x_20: Obj = rt::lean_box(0);
+    let mut x_21: u8 = 0;
     let mut x_22: Obj = rt::lean_box(0);
     let mut x_23: Obj = rt::lean_box(0);
     let mut x_24: Obj = rt::lean_box(0);
-    let mut x_25: u8 = 0;
-    let mut x_26: Obj = rt::lean_box(0);
-    let mut x_27: u8 = 0;
+    let mut x_25: Obj = rt::lean_box(0);
+    let mut x_26: u8 = 0;
+    let mut x_27: Obj = rt::lean_box(0);
+    let mut x_28: u8 = 0;
     let mut __blk: u32 = 0;
     'body: loop {
         match __blk {
-            0 => match rt::lean_obj_tag(x_3) {
+            0 => match rt::lean_obj_tag(x_4) {
                 0 => {
+                    __frame.transfer(x_3);
+                    rt::lean_dec_ref(x_3);
                     __frame.transfer(x_2);
                     rt::lean_dec_ref(x_2);
-                    __frame.transfer(x_4);
-                    x_5 = l_List_reverse___redArg(x_4);
-                    __frame.own(x_5, 1);
-                    rt::check_pending_panic();
                     __frame.transfer(x_5);
-                    return x_5;
+                    x_6 = l_List_reverse___redArg(x_5);
+                    __frame.own(x_6, 1);
+                    rt::check_pending_panic();
+                    __frame.transfer(x_6);
+                    return x_6;
                 }
                 1 => {
-                    x_6 = rt::lean_ctor_get(x_3, 0);
-                    x_7 = rt::lean_ctor_get(x_3, 1);
-                    x_27 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_3)) as u8;
-                    match x_27 as u32 {
+                    x_7 = rt::lean_ctor_get(x_4, 0);
+                    x_8 = rt::lean_ctor_get(x_4, 1);
+                    x_28 = (rt::spec_panics_enabled() || !rt::lean_is_exclusive(x_4)) as u8;
+                    match x_28 as u32 {
                         0 => {
                             {
-                                let t_0 = x_3;
-                                let t_1 = x_27;
-                                x_9 = t_0;
-                                x_10 = t_1;
+                                let t_0 = x_4;
+                                let t_1 = x_28;
+                                x_10 = t_0;
+                                x_11 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
                         }
                         1 => {
+                            rt::lean_inc(x_8);
+                            __frame.own(x_8, 1);
                             rt::lean_inc(x_7);
                             __frame.own(x_7, 1);
-                            rt::lean_inc(x_6);
-                            __frame.own(x_6, 1);
-                            __frame.transfer(x_3);
-                            rt::lean_dec(x_3);
+                            __frame.transfer(x_4);
+                            rt::lean_dec(x_4);
                             {
                                 let t_0 = rt::lean_box(0);
-                                let t_1 = x_27;
-                                x_9 = t_0;
-                                x_10 = t_1;
+                                let t_1 = x_28;
+                                x_10 = t_0;
+                                x_11 = t_1;
                             }
                             __blk = 1;
                             continue 'body;
@@ -18337,63 +20553,71 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_p0Table_spec__0(
                 _ => rt::lean_internal_panic_unreachable(),
             },
             1 => {
-                x_19 = rt::lean_ctor_get(x_6, 1);
-                x_20 = l_model_isForeignKey(x_19);
+                x_20 = rt::lean_ctor_get(x_7, 1);
+                x_21 = l_model_isForeignKey(x_20);
                 rt::check_pending_panic();
-                match x_20 as u32 {
+                match x_21 as u32 {
                     0 => {
                         {
-                            let t_0 = x_20;
-                            x_17 = t_0;
+                            let t_0 = x_21;
+                            x_18 = t_0;
                         }
                         __blk = 4;
                         continue 'body;
                     }
                     1 => {
-                        x_21 = rt::lean_ctor_get(x_2, 2);
-                        x_22 = l_model_wellFormed___closed__0();
+                        x_22 = rt::lean_ctor_get(x_2, 2);
+                        x_23 = l_model_wellFormed___closed__0();
                         rt::check_pending_panic();
-                        x_23 = l_model_tableKey(x_1);
-                        __frame.own(x_23, 1);
-                        rt::check_pending_panic();
-                        rt::lean_inc(x_21);
-                        __frame.own(x_21, 1);
-                        __frame.transfer(x_22);
-                        __frame.transfer(x_23);
-                        __frame.transfer(x_21);
-                        x_24 = l_model_lookup___redArg(x_22, x_23, x_21);
+                        x_24 = l_model_tableKey(x_1);
                         __frame.own(x_24, 1);
                         rt::check_pending_panic();
-                        rt::lean_inc(x_6);
-                        __frame.own(x_6, 1);
+                        rt::lean_inc(x_22);
+                        __frame.own(x_22, 1);
+                        __frame.transfer(x_23);
                         __frame.transfer(x_24);
-                        __frame.transfer(x_6);
-                        x_25 = l_model_keptConstraint(x_24, x_6);
+                        __frame.transfer(x_22);
+                        x_25 = l_model_lookup___redArg(x_23, x_24, x_22);
+                        __frame.own(x_25, 1);
                         rt::check_pending_panic();
-                        match x_25 as u32 {
+                        rt::lean_inc(x_7);
+                        __frame.own(x_7, 1);
+                        rt::lean_inc_ref(x_2);
+                        __frame.own(x_2, 1);
+                        rt::lean_inc_ref(x_3);
+                        __frame.own(x_3, 1);
+                        __frame.transfer(x_3);
+                        __frame.transfer(x_2);
+                        __frame.transfer(x_25);
+                        __frame.transfer(x_7);
+                        x_26 = l_model_keptConstraint(x_3, x_2, x_25, x_7);
+                        rt::check_pending_panic();
+                        match x_26 as u32 {
                             0 => {
                                 {
-                                    let t_0 = x_20;
-                                    x_17 = t_0;
+                                    let t_0 = x_21;
+                                    x_18 = t_0;
                                 }
                                 __blk = 4;
                                 continue 'body;
                             }
-                            1 => match x_25 as u32 {
+                            1 => match x_26 as u32 {
                                 0 => {
-                                    __frame.transfer(x_9);
-                                    rt::lean_del_object(x_9);
-                                    __frame.transfer(x_6);
-                                    rt::lean_dec(x_6);
+                                    __frame.transfer(x_10);
+                                    rt::lean_del_object(x_10);
+                                    __frame.transfer(x_7);
+                                    rt::lean_dec(x_7);
                                     {
                                         let t_0 = x_1;
                                         let t_1 = x_2;
-                                        let t_2 = x_7;
-                                        let t_3 = x_4;
+                                        let t_2 = x_3;
+                                        let t_3 = x_8;
+                                        let t_4 = x_5;
                                         x_1 = t_0;
                                         x_2 = t_1;
                                         x_3 = t_2;
                                         x_4 = t_3;
+                                        x_5 = t_4;
                                     }
                                     __blk = 0;
                                     continue 'body;
@@ -18411,27 +20635,27 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_p0Table_spec__0(
                     _ => rt::lean_internal_panic_unreachable(),
                 }
             }
-            2 => match x_10 as u32 {
+            2 => match x_11 as u32 {
                 0 => {
-                    __frame.transfer(x_4);
-                    rt::lean_ctor_set(x_9, 1, x_4);
+                    __frame.transfer(x_5);
+                    rt::lean_ctor_set(x_10, 1, x_5);
                     {
-                        let t_0 = x_9;
-                        x_13 = t_0;
+                        let t_0 = x_10;
+                        x_14 = t_0;
                     }
                     __blk = 3;
                     continue 'body;
                 }
                 1 => {
-                    __frame.transfer(x_6);
-                    __frame.transfer(x_4);
-                    x_15 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
-                    rt::lean_ctor_set(x_15, 0, x_6);
-                    rt::lean_ctor_set(x_15, 1, x_4);
-                    __frame.own(x_15, 1);
+                    __frame.transfer(x_7);
+                    __frame.transfer(x_5);
+                    x_16 = rt::lean_alloc_ctor(1, 2, 0 * core::mem::size_of::<usize>() as u32 + 0);
+                    rt::lean_ctor_set(x_16, 0, x_7);
+                    rt::lean_ctor_set(x_16, 1, x_5);
+                    __frame.own(x_16, 1);
                     {
-                        let t_0 = x_15;
-                        x_13 = t_0;
+                        let t_0 = x_16;
+                        x_14 = t_0;
                     }
                     __blk = 3;
                     continue 'body;
@@ -18442,36 +20666,40 @@ pub(crate) unsafe fn l_List_filterTR_loop___at___00model_p0Table_spec__0(
                 {
                     let t_0 = x_1;
                     let t_1 = x_2;
-                    let t_2 = x_7;
-                    let t_3 = x_13;
+                    let t_2 = x_3;
+                    let t_3 = x_8;
+                    let t_4 = x_14;
                     x_1 = t_0;
                     x_2 = t_1;
                     x_3 = t_2;
                     x_4 = t_3;
+                    x_5 = t_4;
                 }
                 __blk = 0;
                 continue 'body;
             }
-            4 => match x_17 as u32 {
+            4 => match x_18 as u32 {
                 0 => {
                     {}
                     __blk = 2;
                     continue 'body;
                 }
                 1 => {
-                    __frame.transfer(x_9);
-                    rt::lean_del_object(x_9);
-                    __frame.transfer(x_6);
-                    rt::lean_dec(x_6);
+                    __frame.transfer(x_10);
+                    rt::lean_del_object(x_10);
+                    __frame.transfer(x_7);
+                    rt::lean_dec(x_7);
                     {
                         let t_0 = x_1;
                         let t_1 = x_2;
-                        let t_2 = x_7;
-                        let t_3 = x_4;
+                        let t_2 = x_3;
+                        let t_3 = x_8;
+                        let t_4 = x_5;
                         x_1 = t_0;
                         x_2 = t_1;
                         x_3 = t_2;
                         x_4 = t_3;
+                        x_5 = t_4;
                     }
                     __blk = 0;
                     continue 'body;
@@ -19503,13 +21731,15 @@ pub(crate) unsafe fn l_model_opPhase(mut x_1: Obj) -> Obj {
     let mut x_3: Obj = rt::lean_box(0);
     let mut x_4: Obj = rt::lean_box(0);
     let mut x_5: Obj = rt::lean_box(0);
-    let mut x_6: Obj = rt::lean_box(0);
+    let mut x_6: u8 = 0;
     let mut x_7: Obj = rt::lean_box(0);
     let mut x_8: Obj = rt::lean_box(0);
     let mut x_9: Obj = rt::lean_box(0);
     let mut x_10: Obj = rt::lean_box(0);
     let mut x_11: Obj = rt::lean_box(0);
     let mut x_12: Obj = rt::lean_box(0);
+    let mut x_13: Obj = rt::lean_box(0);
+    let mut x_14: Obj = rt::lean_box(0);
     match rt::lean_obj_tag(x_1) {
         16 => {
             x_2 = rt::lean_unsigned_to_nat(0u32);
@@ -19536,46 +21766,58 @@ pub(crate) unsafe fn l_model_opPhase(mut x_1: Obj) -> Obj {
             return x_5;
         }
         4 => {
-            x_6 = rt::lean_unsigned_to_nat(1u32);
-            __frame.own(x_6, 1);
-            __frame.transfer(x_6);
-            return x_6;
+            x_6 = rt::lean_ctor_get_uint8(x_1, 2 * core::mem::size_of::<usize>() as u32 + 0);
+            match x_6 as u32 {
+                0 => {
+                    x_7 = rt::lean_unsigned_to_nat(6u32);
+                    __frame.own(x_7, 1);
+                    __frame.transfer(x_7);
+                    return x_7;
+                }
+                1 => {
+                    x_8 = rt::lean_unsigned_to_nat(1u32);
+                    __frame.own(x_8, 1);
+                    __frame.transfer(x_8);
+                    return x_8;
+                }
+                _ => rt::lean_internal_panic_unreachable(),
+            }
         }
         0 => {
-            x_7 = rt::lean_unsigned_to_nat(2u32);
-            __frame.own(x_7, 1);
-            __frame.transfer(x_7);
-            return x_7;
-        }
-        2 => {
-            x_8 = rt::lean_unsigned_to_nat(3u32);
-            __frame.own(x_8, 1);
-            __frame.transfer(x_8);
-            return x_8;
-        }
-        3 => {
-            x_9 = rt::lean_unsigned_to_nat(3u32);
+            x_9 = rt::lean_unsigned_to_nat(2u32);
             __frame.own(x_9, 1);
             __frame.transfer(x_9);
             return x_9;
         }
-        17 => {
-            x_10 = rt::lean_unsigned_to_nat(5u32);
+        2 => {
+            x_10 = rt::lean_unsigned_to_nat(3u32);
             __frame.own(x_10, 1);
             __frame.transfer(x_10);
             return x_10;
         }
-        1 => {
-            x_11 = rt::lean_unsigned_to_nat(6u32);
+        3 => {
+            x_11 = rt::lean_unsigned_to_nat(3u32);
             __frame.own(x_11, 1);
             __frame.transfer(x_11);
             return x_11;
         }
-        _ => {
-            x_12 = rt::lean_unsigned_to_nat(4u32);
+        17 => {
+            x_12 = rt::lean_unsigned_to_nat(5u32);
             __frame.own(x_12, 1);
             __frame.transfer(x_12);
             return x_12;
+        }
+        1 => {
+            x_13 = rt::lean_unsigned_to_nat(7u32);
+            __frame.own(x_13, 1);
+            __frame.transfer(x_13);
+            return x_13;
+        }
+        _ => {
+            x_14 = rt::lean_unsigned_to_nat(4u32);
+            __frame.own(x_14, 1);
+            __frame.transfer(x_14);
+            return x_14;
         }
     }
 }
@@ -21007,6 +23249,65 @@ unsafe impl rt::IntoLean<IndexDef> for IndexDef {
     }
 }
 
+#[doc = "Lean type `model.Schema` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Schema {
+    pub schemas: Vec<String>,
+    pub enums: Vec<EnumDef>,
+    pub tables: Vec<TableDef>,
+    pub indexes: Vec<IndexDef>,
+}
+impl rt::ToLean for Schema {
+    unsafe fn to_lean(self) -> Obj {
+        let Schema {
+            schemas: f0,
+            enums: f1,
+            tables: f2,
+            indexes: f3,
+        } = self;
+        {
+            let o = rt::lean_alloc_ctor(0, 4, 0 * core::mem::size_of::<usize>() as u32 + 0);
+            rt::lean_ctor_set(o, 0, rt::list_to_lean(f0, |v0| rt::ToLean::to_lean(v0)));
+            rt::lean_ctor_set(o, 1, rt::list_to_lean(f1, |v0| rt::ToLean::to_lean(v0)));
+            rt::lean_ctor_set(o, 2, rt::list_to_lean(f2, |v0| rt::ToLean::to_lean(v0)));
+            rt::lean_ctor_set(o, 3, rt::list_to_lean(f3, |v0| rt::ToLean::to_lean(v0)));
+            o
+        }
+    }
+}
+impl rt::FromLean for Schema {
+    unsafe fn from_lean(o: Obj) -> Self {
+        Schema {
+            schemas: rt::list_from_lean(rt::lean_ctor_get(o, 0), |v0| {
+                <String as rt::FromLean>::from_lean(v0)
+            }),
+            enums: rt::list_from_lean(rt::lean_ctor_get(o, 1), |v0| {
+                <EnumDef as rt::FromLean>::from_lean(v0)
+            }),
+            tables: rt::list_from_lean(rt::lean_ctor_get(o, 2), |v0| {
+                <TableDef as rt::FromLean>::from_lean(v0)
+            }),
+            indexes: rt::list_from_lean(rt::lean_ctor_get(o, 3), |v0| {
+                <IndexDef as rt::FromLean>::from_lean(v0)
+            }),
+        }
+    }
+}
+unsafe impl rt::LeanRepr for Schema {
+    type Value = Schema;
+    unsafe fn to_obj(value: Schema) -> Obj {
+        rt::ToLean::to_lean(value)
+    }
+    unsafe fn from_obj(o: Obj) -> Schema {
+        <Schema as rt::FromLean>::from_lean(o)
+    }
+}
+unsafe impl rt::IntoLean<Schema> for Schema {
+    unsafe fn into_obj(self) -> Obj {
+        rt::ToLean::to_lean(self)
+    }
+}
+
 #[doc = "Lean type `model.MigrationOp` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum MigrationOp {
@@ -21555,65 +23856,6 @@ unsafe impl rt::IntoLean<HazardCode> for HazardCode {
     }
 }
 
-#[doc = "Lean type `model.Schema` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct Schema {
-    pub schemas: Vec<String>,
-    pub enums: Vec<EnumDef>,
-    pub tables: Vec<TableDef>,
-    pub indexes: Vec<IndexDef>,
-}
-impl rt::ToLean for Schema {
-    unsafe fn to_lean(self) -> Obj {
-        let Schema {
-            schemas: f0,
-            enums: f1,
-            tables: f2,
-            indexes: f3,
-        } = self;
-        {
-            let o = rt::lean_alloc_ctor(0, 4, 0 * core::mem::size_of::<usize>() as u32 + 0);
-            rt::lean_ctor_set(o, 0, rt::list_to_lean(f0, |v0| rt::ToLean::to_lean(v0)));
-            rt::lean_ctor_set(o, 1, rt::list_to_lean(f1, |v0| rt::ToLean::to_lean(v0)));
-            rt::lean_ctor_set(o, 2, rt::list_to_lean(f2, |v0| rt::ToLean::to_lean(v0)));
-            rt::lean_ctor_set(o, 3, rt::list_to_lean(f3, |v0| rt::ToLean::to_lean(v0)));
-            o
-        }
-    }
-}
-impl rt::FromLean for Schema {
-    unsafe fn from_lean(o: Obj) -> Self {
-        Schema {
-            schemas: rt::list_from_lean(rt::lean_ctor_get(o, 0), |v0| {
-                <String as rt::FromLean>::from_lean(v0)
-            }),
-            enums: rt::list_from_lean(rt::lean_ctor_get(o, 1), |v0| {
-                <EnumDef as rt::FromLean>::from_lean(v0)
-            }),
-            tables: rt::list_from_lean(rt::lean_ctor_get(o, 2), |v0| {
-                <TableDef as rt::FromLean>::from_lean(v0)
-            }),
-            indexes: rt::list_from_lean(rt::lean_ctor_get(o, 3), |v0| {
-                <IndexDef as rt::FromLean>::from_lean(v0)
-            }),
-        }
-    }
-}
-unsafe impl rt::LeanRepr for Schema {
-    type Value = Schema;
-    unsafe fn to_obj(value: Schema) -> Obj {
-        rt::ToLean::to_lean(value)
-    }
-    unsafe fn from_obj(o: Obj) -> Schema {
-        <Schema as rt::FromLean>::from_lean(o)
-    }
-}
-unsafe impl rt::IntoLean<Schema> for Schema {
-    unsafe fn into_obj(self) -> Obj {
-        rt::ToLean::to_lean(self)
-    }
-}
-
 #[doc = "Lean type `model.HazardSeverity` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum HazardSeverity {
@@ -21784,6 +24026,25 @@ pub fn is_check(arg0: ConstraintKind) -> bool {
     }
 }
 
+#[doc = "Lean: `model.keysChanged : model.Schema → model.Schema → List String → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+#[::leanfran::exported("model.keysChanged")]
+pub fn keys_changed(a: Schema, b: Schema, k: Vec<String>) -> bool {
+    unsafe {
+        let mut __frame = rt::PanicFrame::new();
+        let __a0: Obj = rt::ToLean::to_lean(a);
+        __frame.own(__a0, 1);
+        let __a1: Obj = rt::ToLean::to_lean(b);
+        __frame.own(__a1, 1);
+        let __a2: Obj = rt::list_to_lean(k, |v0| rt::ToLean::to_lean(v0));
+        __frame.own(__a2, 1);
+        __frame.transfer(__a0);
+        __frame.transfer(__a1);
+        __frame.transfer(__a2);
+        let __r: u8 = l_model_keysChanged(__a0, __a1, __a2);
+        (__r) != 0
+    }
+}
+
 #[doc = "Lean: `model.opLockLevel : model.MigrationOp → model.LockLevel` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
 #[::leanfran::exported("model.opLockLevel")]
 pub fn op_lock_level(arg0: MigrationOp) -> LockLevel {
@@ -21830,18 +24091,24 @@ pub fn has_column(t: TableDef, c: ColumnDef) -> bool {
     }
 }
 
-#[doc = "Lean: `model.midTable : model.TableDef → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+#[doc = "Lean: `model.midTable : model.Schema → model.Schema → model.TableDef → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
 #[::leanfran::exported("model.midTable")]
-pub fn mid_table(t: TableDef, bt: TableDef) -> TableDef {
+pub fn mid_table(a: Schema, b: Schema, t: TableDef, bt: TableDef) -> TableDef {
     unsafe {
         let mut __frame = rt::PanicFrame::new();
-        let __a0: Obj = rt::ToLean::to_lean(t);
+        let __a0: Obj = rt::ToLean::to_lean(a);
         __frame.own(__a0, 1);
-        let __a1: Obj = rt::ToLean::to_lean(bt);
+        let __a1: Obj = rt::ToLean::to_lean(b);
         __frame.own(__a1, 1);
+        let __a2: Obj = rt::ToLean::to_lean(t);
+        __frame.own(__a2, 1);
+        let __a3: Obj = rt::ToLean::to_lean(bt);
+        __frame.own(__a3, 1);
         __frame.transfer(__a0);
         __frame.transfer(__a1);
-        let __r: Obj = l_model_midTable(__a0, __a1);
+        __frame.transfer(__a2);
+        __frame.transfer(__a3);
+        let __r: Obj = l_model_midTable(__a0, __a1, __a2, __a3);
         __frame.own(__r, 1);
         let __v = <TableDef as rt::FromLean>::from_lean(__r);
         __frame.transfer(__r);
@@ -21880,6 +24147,26 @@ pub fn create_schema_ops(a: Schema, b: Schema) -> Vec<MigrationOp> {
         __frame.transfer(__a0);
         __frame.transfer(__a1);
         let __r: Obj = l_model_createSchemaOps(__a0, __a1);
+        __frame.own(__r, 1);
+        let __v = rt::list_from_lean(__r, |v0| <MigrationOp as rt::FromLean>::from_lean(v0));
+        __frame.transfer(__r);
+        rt::lean_dec(__r);
+        __v
+    }
+}
+
+#[doc = "Lean: `model.dropRemovedEnumOps : model.Schema → model.Schema → List model.MigrationOp` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+#[::leanfran::exported("model.dropRemovedEnumOps")]
+pub fn drop_removed_enum_ops(a: Schema, b: Schema) -> Vec<MigrationOp> {
+    unsafe {
+        let mut __frame = rt::PanicFrame::new();
+        let __a0: Obj = rt::ToLean::to_lean(a);
+        __frame.own(__a0, 1);
+        let __a1: Obj = rt::ToLean::to_lean(b);
+        __frame.own(__a1, 1);
+        __frame.transfer(__a0);
+        __frame.transfer(__a1);
+        let __r: Obj = l_model_dropRemovedEnumOps(__a0, __a1);
         __frame.own(__r, 1);
         let __v = rt::list_from_lean(__r, |v0| <MigrationOp as rt::FromLean>::from_lean(v0));
         __frame.transfer(__r);
@@ -21965,6 +24252,28 @@ pub fn classify_op(op: MigrationOp) -> PlannedStep {
         __frame.transfer(__r);
         rt::lean_dec(__r);
         __v
+    }
+}
+
+#[doc = "Lean: `model.rebuildConstraint : model.Schema → model.Schema → List String → model.ConstraintDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+#[::leanfran::exported("model.rebuildConstraint")]
+pub fn rebuild_constraint(a: Schema, b: Schema, k: Vec<String>, c: ConstraintDef) -> bool {
+    unsafe {
+        let mut __frame = rt::PanicFrame::new();
+        let __a0: Obj = rt::ToLean::to_lean(a);
+        __frame.own(__a0, 1);
+        let __a1: Obj = rt::ToLean::to_lean(b);
+        __frame.own(__a1, 1);
+        let __a2: Obj = rt::list_to_lean(k, |v0| rt::ToLean::to_lean(v0));
+        __frame.own(__a2, 1);
+        let __a3: Obj = rt::ToLean::to_lean(c);
+        __frame.own(__a3, 1);
+        __frame.transfer(__a0);
+        __frame.transfer(__a1);
+        __frame.transfer(__a2);
+        __frame.transfer(__a3);
+        let __r: u8 = l_model_rebuildConstraint(__a0, __a1, __a2, __a3);
+        (__r) != 0
     }
 }
 
@@ -22057,6 +24366,20 @@ pub fn drop_table_ops(a: Schema, b: Schema) -> Vec<MigrationOp> {
     }
 }
 
+#[doc = "Lean: `model.isKey : model.ConstraintKind → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+#[::leanfran::exported("model.isKey")]
+pub fn is_key(arg0: ConstraintKind) -> bool {
+    unsafe {
+        let mut __frame = rt::PanicFrame::new();
+        let __a0: Obj = rt::ToLean::to_lean(arg0);
+        __frame.own(__a0, 1);
+        let __r: u8 = l_model_isKey(__a0);
+        __frame.transfer(__a0);
+        rt::lean_dec(__a0);
+        (__r) != 0
+    }
+}
+
 #[doc = "Lean: `model.dropSchemaOps : model.Schema → model.Schema → List model.MigrationOp` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
 #[::leanfran::exported("model.dropSchemaOps")]
 pub fn drop_schema_ops(a: Schema, b: Schema) -> Vec<MigrationOp> {
@@ -22094,18 +24417,37 @@ pub fn normalize_enum(e: EnumDef) -> EnumDef {
     }
 }
 
-#[doc = "Lean: `model.p6Table : model.Schema → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+#[doc = "Lean: `model.sameConstraint : Option model.TableDef → model.ConstraintDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+#[::leanfran::exported("model.sameConstraint")]
+pub fn same_constraint(other: Option<TableDef>, c: ConstraintDef) -> bool {
+    unsafe {
+        let mut __frame = rt::PanicFrame::new();
+        let __a0: Obj = rt::option_to_lean(other, |v0| rt::ToLean::to_lean(v0));
+        __frame.own(__a0, 1);
+        let __a1: Obj = rt::ToLean::to_lean(c);
+        __frame.own(__a1, 1);
+        __frame.transfer(__a0);
+        __frame.transfer(__a1);
+        let __r: u8 = l_model_sameConstraint(__a0, __a1);
+        (__r) != 0
+    }
+}
+
+#[doc = "Lean: `model.p6Table : model.Schema → model.Schema → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
 #[::leanfran::exported("model.p6Table")]
-pub fn p6_table(a: Schema, bt: TableDef) -> TableDef {
+pub fn p6_table(a: Schema, b: Schema, bt: TableDef) -> TableDef {
     unsafe {
         let mut __frame = rt::PanicFrame::new();
         let __a0: Obj = rt::ToLean::to_lean(a);
         __frame.own(__a0, 1);
-        let __a1: Obj = rt::ToLean::to_lean(bt);
+        let __a1: Obj = rt::ToLean::to_lean(b);
         __frame.own(__a1, 1);
+        let __a2: Obj = rt::ToLean::to_lean(bt);
+        __frame.own(__a2, 1);
         __frame.transfer(__a0);
         __frame.transfer(__a1);
-        let __r: Obj = l_model_p6Table(__a0, __a1);
+        __frame.transfer(__a2);
+        let __r: Obj = l_model_p6Table(__a0, __a1, __a2);
         __frame.own(__r, 1);
         let __v = <TableDef as rt::FromLean>::from_lean(__r);
         __frame.transfer(__r);
@@ -22180,18 +24522,21 @@ pub fn diff_schema(a: Schema, b: Schema, online: bool) -> Vec<MigrationOp> {
     }
 }
 
-#[doc = "Lean: `model.p0Table : model.Schema → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+#[doc = "Lean: `model.p0Table : model.Schema → model.Schema → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
 #[::leanfran::exported("model.p0Table")]
-pub fn p0_table(b: Schema, t: TableDef) -> TableDef {
+pub fn p0_table(a: Schema, b: Schema, t: TableDef) -> TableDef {
     unsafe {
         let mut __frame = rt::PanicFrame::new();
-        let __a0: Obj = rt::ToLean::to_lean(b);
+        let __a0: Obj = rt::ToLean::to_lean(a);
         __frame.own(__a0, 1);
-        let __a1: Obj = rt::ToLean::to_lean(t);
+        let __a1: Obj = rt::ToLean::to_lean(b);
         __frame.own(__a1, 1);
+        let __a2: Obj = rt::ToLean::to_lean(t);
+        __frame.own(__a2, 1);
         __frame.transfer(__a0);
         __frame.transfer(__a1);
-        let __r: Obj = l_model_p0Table(__a0, __a1);
+        __frame.transfer(__a2);
+        let __r: Obj = l_model_p0Table(__a0, __a1, __a2);
         __frame.own(__r, 1);
         let __v = <TableDef as rt::FromLean>::from_lean(__r);
         __frame.transfer(__r);
@@ -22476,18 +24821,24 @@ pub fn is_foreign_key(arg0: ConstraintKind) -> bool {
     }
 }
 
-#[doc = "Lean: `model.keptConstraint : Option model.TableDef → model.ConstraintDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+#[doc = "Lean: `model.keptConstraint : model.Schema → model.Schema → Option model.TableDef → model.ConstraintDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
 #[::leanfran::exported("model.keptConstraint")]
-pub fn kept_constraint(other: Option<TableDef>, c: ConstraintDef) -> bool {
+pub fn kept_constraint(a: Schema, b: Schema, other: Option<TableDef>, c: ConstraintDef) -> bool {
     unsafe {
         let mut __frame = rt::PanicFrame::new();
-        let __a0: Obj = rt::option_to_lean(other, |v0| rt::ToLean::to_lean(v0));
+        let __a0: Obj = rt::ToLean::to_lean(a);
         __frame.own(__a0, 1);
-        let __a1: Obj = rt::ToLean::to_lean(c);
+        let __a1: Obj = rt::ToLean::to_lean(b);
         __frame.own(__a1, 1);
+        let __a2: Obj = rt::option_to_lean(other, |v0| rt::ToLean::to_lean(v0));
+        __frame.own(__a2, 1);
+        let __a3: Obj = rt::ToLean::to_lean(c);
+        __frame.own(__a3, 1);
         __frame.transfer(__a0);
         __frame.transfer(__a1);
-        let __r: u8 = l_model_keptConstraint(__a0, __a1);
+        __frame.transfer(__a2);
+        __frame.transfer(__a3);
+        let __r: u8 = l_model_keptConstraint(__a0, __a1, __a2, __a3);
         (__r) != 0
     }
 }
@@ -22686,6 +25037,28 @@ pub fn name_key(n: impl AsRef<str>) -> Vec<String> {
     }
 }
 
+#[doc = "Lean: `model.keptIndex : model.Schema → model.Schema → List model.IndexDef → model.IndexDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+#[::leanfran::exported("model.keptIndex")]
+pub fn kept_index(a: Schema, b: Schema, other: Vec<IndexDef>, i: IndexDef) -> bool {
+    unsafe {
+        let mut __frame = rt::PanicFrame::new();
+        let __a0: Obj = rt::ToLean::to_lean(a);
+        __frame.own(__a0, 1);
+        let __a1: Obj = rt::ToLean::to_lean(b);
+        __frame.own(__a1, 1);
+        let __a2: Obj = rt::list_to_lean(other, |v0| rt::ToLean::to_lean(v0));
+        __frame.own(__a2, 1);
+        let __a3: Obj = rt::ToLean::to_lean(i);
+        __frame.own(__a3, 1);
+        __frame.transfer(__a0);
+        __frame.transfer(__a1);
+        __frame.transfer(__a2);
+        __frame.transfer(__a3);
+        let __r: u8 = l_model_keptIndex(__a0, __a1, __a2, __a3);
+        (__r) != 0
+    }
+}
+
 #[doc = "Lean: `model.normalizeSchema : model.Schema → model.Schema` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
 #[::leanfran::exported("model.normalizeSchema")]
 pub fn normalize_schema(s: Schema) -> Schema {
@@ -22821,6 +25194,25 @@ pub fn enum_key(e: EnumDef) -> Vec<String> {
     }
 }
 
+#[doc = "Lean: `model.retypedTable : model.Schema → model.Schema → List String → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+#[::leanfran::exported("model.retypedTable")]
+pub fn retyped_table(a: Schema, b: Schema, k: Vec<String>) -> bool {
+    unsafe {
+        let mut __frame = rt::PanicFrame::new();
+        let __a0: Obj = rt::ToLean::to_lean(a);
+        __frame.own(__a0, 1);
+        let __a1: Obj = rt::ToLean::to_lean(b);
+        __frame.own(__a1, 1);
+        let __a2: Obj = rt::list_to_lean(k, |v0| rt::ToLean::to_lean(v0));
+        __frame.own(__a2, 1);
+        __frame.transfer(__a0);
+        __frame.transfer(__a1);
+        __frame.transfer(__a2);
+        let __r: u8 = l_model_retypedTable(__a0, __a1, __a2);
+        (__r) != 0
+    }
+}
+
 #[doc = "Lean: `model.dedupFrom : List String → List String → List String` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
 #[::leanfran::exported("model.dedupFrom")]
 pub fn dedup_from(seen: Vec<String>, arg1: Vec<String>) -> Vec<String> {
@@ -22893,6 +25285,27 @@ pub mod lean {
             rt::Lean::from_owned(rt::lean_box(__r as usize))
         }
     }
+    #[doc = "`keys_changed` on handles. Lean: `model.keysChanged : model.Schema → model.Schema → List String → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    pub fn keys_changed(
+        a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
+        k: impl rt::IntoLean<rt::List<String>>,
+    ) -> rt::Lean<bool> {
+        unsafe {
+            let mut __frame = rt::PanicFrame::new();
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
+            __frame.own(__a0, 1);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
+            __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<rt::List<String>>::into_obj(k);
+            __frame.own(__a2, 1);
+            __frame.transfer(__a0);
+            __frame.transfer(__a1);
+            __frame.transfer(__a2);
+            let __r: u8 = l_model_keysChanged(__a0, __a1, __a2);
+            rt::Lean::from_owned(rt::lean_box(__r as usize))
+        }
+    }
     #[doc = "`op_lock_level` on handles. Lean: `model.opLockLevel : model.MigrationOp → model.LockLevel` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
     pub fn op_lock_level(arg0: impl rt::IntoLean<MigrationOp>) -> rt::Lean<LockLevel> {
         unsafe {
@@ -22937,20 +25350,28 @@ pub mod lean {
             rt::Lean::from_owned(rt::lean_box(__r as usize))
         }
     }
-    #[doc = "`mid_table` on handles. Lean: `model.midTable : model.TableDef → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    #[doc = "`mid_table` on handles. Lean: `model.midTable : model.Schema → model.Schema → model.TableDef → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
     pub fn mid_table(
+        a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
         t: impl rt::IntoLean<TableDef>,
         bt: impl rt::IntoLean<TableDef>,
     ) -> rt::Lean<TableDef> {
         unsafe {
             let mut __frame = rt::PanicFrame::new();
-            let __a0: Obj = rt::IntoLean::<TableDef>::into_obj(t);
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
             __frame.own(__a0, 1);
-            let __a1: Obj = rt::IntoLean::<TableDef>::into_obj(bt);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
             __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<TableDef>::into_obj(t);
+            __frame.own(__a2, 1);
+            let __a3: Obj = rt::IntoLean::<TableDef>::into_obj(bt);
+            __frame.own(__a3, 1);
             __frame.transfer(__a0);
             __frame.transfer(__a1);
-            let __r: Obj = l_model_midTable(__a0, __a1);
+            __frame.transfer(__a2);
+            __frame.transfer(__a3);
+            let __r: Obj = l_model_midTable(__a0, __a1, __a2, __a3);
             rt::Lean::from_owned(__r)
         }
     }
@@ -22980,6 +25401,23 @@ pub mod lean {
             __frame.transfer(__a0);
             __frame.transfer(__a1);
             let __r: Obj = l_model_createSchemaOps(__a0, __a1);
+            rt::Lean::from_owned(__r)
+        }
+    }
+    #[doc = "`drop_removed_enum_ops` on handles. Lean: `model.dropRemovedEnumOps : model.Schema → model.Schema → List model.MigrationOp` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    pub fn drop_removed_enum_ops(
+        a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
+    ) -> rt::Lean<rt::List<MigrationOp>> {
+        unsafe {
+            let mut __frame = rt::PanicFrame::new();
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
+            __frame.own(__a0, 1);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
+            __frame.own(__a1, 1);
+            __frame.transfer(__a0);
+            __frame.transfer(__a1);
+            let __r: Obj = l_model_dropRemovedEnumOps(__a0, __a1);
             rt::Lean::from_owned(__r)
         }
     }
@@ -23047,6 +25485,31 @@ pub mod lean {
             __frame.transfer(__a0);
             let __r: Obj = l_model_classifyOp(__a0);
             rt::Lean::from_owned(__r)
+        }
+    }
+    #[doc = "`rebuild_constraint` on handles. Lean: `model.rebuildConstraint : model.Schema → model.Schema → List String → model.ConstraintDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    pub fn rebuild_constraint(
+        a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
+        k: impl rt::IntoLean<rt::List<String>>,
+        c: impl rt::IntoLean<ConstraintDef>,
+    ) -> rt::Lean<bool> {
+        unsafe {
+            let mut __frame = rt::PanicFrame::new();
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
+            __frame.own(__a0, 1);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
+            __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<rt::List<String>>::into_obj(k);
+            __frame.own(__a2, 1);
+            let __a3: Obj = rt::IntoLean::<ConstraintDef>::into_obj(c);
+            __frame.own(__a3, 1);
+            __frame.transfer(__a0);
+            __frame.transfer(__a1);
+            __frame.transfer(__a2);
+            __frame.transfer(__a3);
+            let __r: u8 = l_model_rebuildConstraint(__a0, __a1, __a2, __a3);
+            rt::Lean::from_owned(rt::lean_box(__r as usize))
         }
     }
     #[doc = "`enum_kept` on handles. Lean: `model.enumKept : model.Schema → model.EnumDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
@@ -23123,6 +25586,18 @@ pub mod lean {
             rt::Lean::from_owned(__r)
         }
     }
+    #[doc = "`is_key` on handles. Lean: `model.isKey : model.ConstraintKind → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    pub fn is_key(arg0: impl rt::IntoLean<ConstraintKind>) -> rt::Lean<bool> {
+        unsafe {
+            let mut __frame = rt::PanicFrame::new();
+            let __a0: Obj = rt::IntoLean::<ConstraintKind>::into_obj(arg0);
+            __frame.own(__a0, 1);
+            let __r: u8 = l_model_isKey(__a0);
+            __frame.transfer(__a0);
+            rt::lean_dec(__a0);
+            rt::Lean::from_owned(rt::lean_box(__r as usize))
+        }
+    }
     #[doc = "`drop_schema_ops` on handles. Lean: `model.dropSchemaOps : model.Schema → model.Schema → List model.MigrationOp` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
     pub fn drop_schema_ops(
         a: impl rt::IntoLean<Schema>,
@@ -23151,20 +25626,41 @@ pub mod lean {
             rt::Lean::from_owned(__r)
         }
     }
-    #[doc = "`p6_table` on handles. Lean: `model.p6Table : model.Schema → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    #[doc = "`same_constraint` on handles. Lean: `model.sameConstraint : Option model.TableDef → model.ConstraintDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    pub fn same_constraint(
+        other: impl rt::IntoLean<Option<TableDef>>,
+        c: impl rt::IntoLean<ConstraintDef>,
+    ) -> rt::Lean<bool> {
+        unsafe {
+            let mut __frame = rt::PanicFrame::new();
+            let __a0: Obj = rt::IntoLean::<Option<TableDef>>::into_obj(other);
+            __frame.own(__a0, 1);
+            let __a1: Obj = rt::IntoLean::<ConstraintDef>::into_obj(c);
+            __frame.own(__a1, 1);
+            __frame.transfer(__a0);
+            __frame.transfer(__a1);
+            let __r: u8 = l_model_sameConstraint(__a0, __a1);
+            rt::Lean::from_owned(rt::lean_box(__r as usize))
+        }
+    }
+    #[doc = "`p6_table` on handles. Lean: `model.p6Table : model.Schema → model.Schema → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
     pub fn p6_table(
         a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
         bt: impl rt::IntoLean<TableDef>,
     ) -> rt::Lean<TableDef> {
         unsafe {
             let mut __frame = rt::PanicFrame::new();
             let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
             __frame.own(__a0, 1);
-            let __a1: Obj = rt::IntoLean::<TableDef>::into_obj(bt);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
             __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<TableDef>::into_obj(bt);
+            __frame.own(__a2, 1);
             __frame.transfer(__a0);
             __frame.transfer(__a1);
-            let __r: Obj = l_model_p6Table(__a0, __a1);
+            __frame.transfer(__a2);
+            let __r: Obj = l_model_p6Table(__a0, __a1, __a2);
             rt::Lean::from_owned(__r)
         }
     }
@@ -23233,20 +25729,24 @@ pub mod lean {
             rt::Lean::from_owned(__r)
         }
     }
-    #[doc = "`p0_table` on handles. Lean: `model.p0Table : model.Schema → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    #[doc = "`p0_table` on handles. Lean: `model.p0Table : model.Schema → model.Schema → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
     pub fn p0_table(
+        a: impl rt::IntoLean<Schema>,
         b: impl rt::IntoLean<Schema>,
         t: impl rt::IntoLean<TableDef>,
     ) -> rt::Lean<TableDef> {
         unsafe {
             let mut __frame = rt::PanicFrame::new();
-            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(b);
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
             __frame.own(__a0, 1);
-            let __a1: Obj = rt::IntoLean::<TableDef>::into_obj(t);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
             __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<TableDef>::into_obj(t);
+            __frame.own(__a2, 1);
             __frame.transfer(__a0);
             __frame.transfer(__a1);
-            let __r: Obj = l_model_p0Table(__a0, __a1);
+            __frame.transfer(__a2);
+            let __r: Obj = l_model_p0Table(__a0, __a1, __a2);
             rt::Lean::from_owned(__r)
         }
     }
@@ -23492,20 +25992,28 @@ pub mod lean {
             rt::Lean::from_owned(rt::lean_box(__r as usize))
         }
     }
-    #[doc = "`kept_constraint` on handles. Lean: `model.keptConstraint : Option model.TableDef → model.ConstraintDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    #[doc = "`kept_constraint` on handles. Lean: `model.keptConstraint : model.Schema → model.Schema → Option model.TableDef → model.ConstraintDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
     pub fn kept_constraint(
+        a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
         other: impl rt::IntoLean<Option<TableDef>>,
         c: impl rt::IntoLean<ConstraintDef>,
     ) -> rt::Lean<bool> {
         unsafe {
             let mut __frame = rt::PanicFrame::new();
-            let __a0: Obj = rt::IntoLean::<Option<TableDef>>::into_obj(other);
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
             __frame.own(__a0, 1);
-            let __a1: Obj = rt::IntoLean::<ConstraintDef>::into_obj(c);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
             __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<Option<TableDef>>::into_obj(other);
+            __frame.own(__a2, 1);
+            let __a3: Obj = rt::IntoLean::<ConstraintDef>::into_obj(c);
+            __frame.own(__a3, 1);
             __frame.transfer(__a0);
             __frame.transfer(__a1);
-            let __r: u8 = l_model_keptConstraint(__a0, __a1);
+            __frame.transfer(__a2);
+            __frame.transfer(__a3);
+            let __r: u8 = l_model_keptConstraint(__a0, __a1, __a2, __a3);
             rt::Lean::from_owned(rt::lean_box(__r as usize))
         }
     }
@@ -23670,6 +26178,31 @@ pub mod lean {
             rt::Lean::from_owned(__r)
         }
     }
+    #[doc = "`kept_index` on handles. Lean: `model.keptIndex : model.Schema → model.Schema → List model.IndexDef → model.IndexDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    pub fn kept_index(
+        a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
+        other: impl rt::IntoLean<rt::List<IndexDef>>,
+        i: impl rt::IntoLean<IndexDef>,
+    ) -> rt::Lean<bool> {
+        unsafe {
+            let mut __frame = rt::PanicFrame::new();
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
+            __frame.own(__a0, 1);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
+            __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<rt::List<IndexDef>>::into_obj(other);
+            __frame.own(__a2, 1);
+            let __a3: Obj = rt::IntoLean::<IndexDef>::into_obj(i);
+            __frame.own(__a3, 1);
+            __frame.transfer(__a0);
+            __frame.transfer(__a1);
+            __frame.transfer(__a2);
+            __frame.transfer(__a3);
+            let __r: u8 = l_model_keptIndex(__a0, __a1, __a2, __a3);
+            rt::Lean::from_owned(rt::lean_box(__r as usize))
+        }
+    }
     #[doc = "`normalize_schema` on handles. Lean: `model.normalizeSchema : model.Schema → model.Schema` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
     pub fn normalize_schema(s: impl rt::IntoLean<Schema>) -> rt::Lean<Schema> {
         unsafe {
@@ -23776,6 +26309,27 @@ pub mod lean {
             rt::Lean::from_owned(__r)
         }
     }
+    #[doc = "`retyped_table` on handles. Lean: `model.retypedTable : model.Schema → model.Schema → List String → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    pub fn retyped_table(
+        a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
+        k: impl rt::IntoLean<rt::List<String>>,
+    ) -> rt::Lean<bool> {
+        unsafe {
+            let mut __frame = rt::PanicFrame::new();
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
+            __frame.own(__a0, 1);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
+            __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<rt::List<String>>::into_obj(k);
+            __frame.own(__a2, 1);
+            __frame.transfer(__a0);
+            __frame.transfer(__a1);
+            __frame.transfer(__a2);
+            let __r: u8 = l_model_retypedTable(__a0, __a1, __a2);
+            rt::Lean::from_owned(rt::lean_box(__r as usize))
+        }
+    }
     #[doc = "`dedup_from` on handles. Lean: `model.dedupFrom : List String → List String → List String` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
     pub fn dedup_from(
         seen: impl rt::IntoLean<rt::List<String>>,
@@ -23851,6 +26405,27 @@ pub mod local {
             rt::Local::from_owned(rt::lean_box(__r as usize))
         }
     }
+    #[doc = "`keys_changed` on handles. Lean: `model.keysChanged : model.Schema → model.Schema → List String → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    pub fn keys_changed(
+        a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
+        k: impl rt::IntoLean<rt::List<String>>,
+    ) -> rt::Local<bool> {
+        unsafe {
+            let mut __frame = rt::PanicFrame::new();
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
+            __frame.own(__a0, 1);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
+            __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<rt::List<String>>::into_obj(k);
+            __frame.own(__a2, 1);
+            __frame.transfer(__a0);
+            __frame.transfer(__a1);
+            __frame.transfer(__a2);
+            let __r: u8 = l_model_keysChanged(__a0, __a1, __a2);
+            rt::Local::from_owned(rt::lean_box(__r as usize))
+        }
+    }
     #[doc = "`op_lock_level` on handles. Lean: `model.opLockLevel : model.MigrationOp → model.LockLevel` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
     pub fn op_lock_level(arg0: impl rt::IntoLean<MigrationOp>) -> rt::Local<LockLevel> {
         unsafe {
@@ -23895,20 +26470,28 @@ pub mod local {
             rt::Local::from_owned(rt::lean_box(__r as usize))
         }
     }
-    #[doc = "`mid_table` on handles. Lean: `model.midTable : model.TableDef → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    #[doc = "`mid_table` on handles. Lean: `model.midTable : model.Schema → model.Schema → model.TableDef → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
     pub fn mid_table(
+        a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
         t: impl rt::IntoLean<TableDef>,
         bt: impl rt::IntoLean<TableDef>,
     ) -> rt::Local<TableDef> {
         unsafe {
             let mut __frame = rt::PanicFrame::new();
-            let __a0: Obj = rt::IntoLean::<TableDef>::into_obj(t);
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
             __frame.own(__a0, 1);
-            let __a1: Obj = rt::IntoLean::<TableDef>::into_obj(bt);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
             __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<TableDef>::into_obj(t);
+            __frame.own(__a2, 1);
+            let __a3: Obj = rt::IntoLean::<TableDef>::into_obj(bt);
+            __frame.own(__a3, 1);
             __frame.transfer(__a0);
             __frame.transfer(__a1);
-            let __r: Obj = l_model_midTable(__a0, __a1);
+            __frame.transfer(__a2);
+            __frame.transfer(__a3);
+            let __r: Obj = l_model_midTable(__a0, __a1, __a2, __a3);
             rt::Local::from_owned(__r)
         }
     }
@@ -23940,6 +26523,23 @@ pub mod local {
             __frame.transfer(__a0);
             __frame.transfer(__a1);
             let __r: Obj = l_model_createSchemaOps(__a0, __a1);
+            rt::Local::from_owned(__r)
+        }
+    }
+    #[doc = "`drop_removed_enum_ops` on handles. Lean: `model.dropRemovedEnumOps : model.Schema → model.Schema → List model.MigrationOp` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    pub fn drop_removed_enum_ops(
+        a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
+    ) -> rt::Local<rt::List<MigrationOp>> {
+        unsafe {
+            let mut __frame = rt::PanicFrame::new();
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
+            __frame.own(__a0, 1);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
+            __frame.own(__a1, 1);
+            __frame.transfer(__a0);
+            __frame.transfer(__a1);
+            let __r: Obj = l_model_dropRemovedEnumOps(__a0, __a1);
             rt::Local::from_owned(__r)
         }
     }
@@ -24007,6 +26607,31 @@ pub mod local {
             __frame.transfer(__a0);
             let __r: Obj = l_model_classifyOp(__a0);
             rt::Local::from_owned(__r)
+        }
+    }
+    #[doc = "`rebuild_constraint` on handles. Lean: `model.rebuildConstraint : model.Schema → model.Schema → List String → model.ConstraintDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    pub fn rebuild_constraint(
+        a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
+        k: impl rt::IntoLean<rt::List<String>>,
+        c: impl rt::IntoLean<ConstraintDef>,
+    ) -> rt::Local<bool> {
+        unsafe {
+            let mut __frame = rt::PanicFrame::new();
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
+            __frame.own(__a0, 1);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
+            __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<rt::List<String>>::into_obj(k);
+            __frame.own(__a2, 1);
+            let __a3: Obj = rt::IntoLean::<ConstraintDef>::into_obj(c);
+            __frame.own(__a3, 1);
+            __frame.transfer(__a0);
+            __frame.transfer(__a1);
+            __frame.transfer(__a2);
+            __frame.transfer(__a3);
+            let __r: u8 = l_model_rebuildConstraint(__a0, __a1, __a2, __a3);
+            rt::Local::from_owned(rt::lean_box(__r as usize))
         }
     }
     #[doc = "`enum_kept` on handles. Lean: `model.enumKept : model.Schema → model.EnumDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
@@ -24083,6 +26708,18 @@ pub mod local {
             rt::Local::from_owned(__r)
         }
     }
+    #[doc = "`is_key` on handles. Lean: `model.isKey : model.ConstraintKind → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    pub fn is_key(arg0: impl rt::IntoLean<ConstraintKind>) -> rt::Local<bool> {
+        unsafe {
+            let mut __frame = rt::PanicFrame::new();
+            let __a0: Obj = rt::IntoLean::<ConstraintKind>::into_obj(arg0);
+            __frame.own(__a0, 1);
+            let __r: u8 = l_model_isKey(__a0);
+            __frame.transfer(__a0);
+            rt::lean_dec(__a0);
+            rt::Local::from_owned(rt::lean_box(__r as usize))
+        }
+    }
     #[doc = "`drop_schema_ops` on handles. Lean: `model.dropSchemaOps : model.Schema → model.Schema → List model.MigrationOp` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
     pub fn drop_schema_ops(
         a: impl rt::IntoLean<Schema>,
@@ -24111,20 +26748,41 @@ pub mod local {
             rt::Local::from_owned(__r)
         }
     }
-    #[doc = "`p6_table` on handles. Lean: `model.p6Table : model.Schema → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    #[doc = "`same_constraint` on handles. Lean: `model.sameConstraint : Option model.TableDef → model.ConstraintDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    pub fn same_constraint(
+        other: impl rt::IntoLean<Option<TableDef>>,
+        c: impl rt::IntoLean<ConstraintDef>,
+    ) -> rt::Local<bool> {
+        unsafe {
+            let mut __frame = rt::PanicFrame::new();
+            let __a0: Obj = rt::IntoLean::<Option<TableDef>>::into_obj(other);
+            __frame.own(__a0, 1);
+            let __a1: Obj = rt::IntoLean::<ConstraintDef>::into_obj(c);
+            __frame.own(__a1, 1);
+            __frame.transfer(__a0);
+            __frame.transfer(__a1);
+            let __r: u8 = l_model_sameConstraint(__a0, __a1);
+            rt::Local::from_owned(rt::lean_box(__r as usize))
+        }
+    }
+    #[doc = "`p6_table` on handles. Lean: `model.p6Table : model.Schema → model.Schema → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
     pub fn p6_table(
         a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
         bt: impl rt::IntoLean<TableDef>,
     ) -> rt::Local<TableDef> {
         unsafe {
             let mut __frame = rt::PanicFrame::new();
             let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
             __frame.own(__a0, 1);
-            let __a1: Obj = rt::IntoLean::<TableDef>::into_obj(bt);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
             __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<TableDef>::into_obj(bt);
+            __frame.own(__a2, 1);
             __frame.transfer(__a0);
             __frame.transfer(__a1);
-            let __r: Obj = l_model_p6Table(__a0, __a1);
+            __frame.transfer(__a2);
+            let __r: Obj = l_model_p6Table(__a0, __a1, __a2);
             rt::Local::from_owned(__r)
         }
     }
@@ -24193,20 +26851,24 @@ pub mod local {
             rt::Local::from_owned(__r)
         }
     }
-    #[doc = "`p0_table` on handles. Lean: `model.p0Table : model.Schema → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    #[doc = "`p0_table` on handles. Lean: `model.p0Table : model.Schema → model.Schema → model.TableDef → model.TableDef` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
     pub fn p0_table(
+        a: impl rt::IntoLean<Schema>,
         b: impl rt::IntoLean<Schema>,
         t: impl rt::IntoLean<TableDef>,
     ) -> rt::Local<TableDef> {
         unsafe {
             let mut __frame = rt::PanicFrame::new();
-            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(b);
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
             __frame.own(__a0, 1);
-            let __a1: Obj = rt::IntoLean::<TableDef>::into_obj(t);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
             __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<TableDef>::into_obj(t);
+            __frame.own(__a2, 1);
             __frame.transfer(__a0);
             __frame.transfer(__a1);
-            let __r: Obj = l_model_p0Table(__a0, __a1);
+            __frame.transfer(__a2);
+            let __r: Obj = l_model_p0Table(__a0, __a1, __a2);
             rt::Local::from_owned(__r)
         }
     }
@@ -24452,20 +27114,28 @@ pub mod local {
             rt::Local::from_owned(rt::lean_box(__r as usize))
         }
     }
-    #[doc = "`kept_constraint` on handles. Lean: `model.keptConstraint : Option model.TableDef → model.ConstraintDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    #[doc = "`kept_constraint` on handles. Lean: `model.keptConstraint : model.Schema → model.Schema → Option model.TableDef → model.ConstraintDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
     pub fn kept_constraint(
+        a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
         other: impl rt::IntoLean<Option<TableDef>>,
         c: impl rt::IntoLean<ConstraintDef>,
     ) -> rt::Local<bool> {
         unsafe {
             let mut __frame = rt::PanicFrame::new();
-            let __a0: Obj = rt::IntoLean::<Option<TableDef>>::into_obj(other);
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
             __frame.own(__a0, 1);
-            let __a1: Obj = rt::IntoLean::<ConstraintDef>::into_obj(c);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
             __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<Option<TableDef>>::into_obj(other);
+            __frame.own(__a2, 1);
+            let __a3: Obj = rt::IntoLean::<ConstraintDef>::into_obj(c);
+            __frame.own(__a3, 1);
             __frame.transfer(__a0);
             __frame.transfer(__a1);
-            let __r: u8 = l_model_keptConstraint(__a0, __a1);
+            __frame.transfer(__a2);
+            __frame.transfer(__a3);
+            let __r: u8 = l_model_keptConstraint(__a0, __a1, __a2, __a3);
             rt::Local::from_owned(rt::lean_box(__r as usize))
         }
     }
@@ -24630,6 +27300,31 @@ pub mod local {
             rt::Local::from_owned(__r)
         }
     }
+    #[doc = "`kept_index` on handles. Lean: `model.keptIndex : model.Schema → model.Schema → List model.IndexDef → model.IndexDef → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    pub fn kept_index(
+        a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
+        other: impl rt::IntoLean<rt::List<IndexDef>>,
+        i: impl rt::IntoLean<IndexDef>,
+    ) -> rt::Local<bool> {
+        unsafe {
+            let mut __frame = rt::PanicFrame::new();
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
+            __frame.own(__a0, 1);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
+            __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<rt::List<IndexDef>>::into_obj(other);
+            __frame.own(__a2, 1);
+            let __a3: Obj = rt::IntoLean::<IndexDef>::into_obj(i);
+            __frame.own(__a3, 1);
+            __frame.transfer(__a0);
+            __frame.transfer(__a1);
+            __frame.transfer(__a2);
+            __frame.transfer(__a3);
+            let __r: u8 = l_model_keptIndex(__a0, __a1, __a2, __a3);
+            rt::Local::from_owned(rt::lean_box(__r as usize))
+        }
+    }
     #[doc = "`normalize_schema` on handles. Lean: `model.normalizeSchema : model.Schema → model.Schema` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
     pub fn normalize_schema(s: impl rt::IntoLean<Schema>) -> rt::Local<Schema> {
         unsafe {
@@ -24734,6 +27429,27 @@ pub mod local {
             __frame.transfer(__a0);
             rt::lean_dec(__a0);
             rt::Local::from_owned(__r)
+        }
+    }
+    #[doc = "`retyped_table` on handles. Lean: `model.retypedTable : model.Schema → model.Schema → List String → Bool` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
+    pub fn retyped_table(
+        a: impl rt::IntoLean<Schema>,
+        b: impl rt::IntoLean<Schema>,
+        k: impl rt::IntoLean<rt::List<String>>,
+    ) -> rt::Local<bool> {
+        unsafe {
+            let mut __frame = rt::PanicFrame::new();
+            let __a0: Obj = rt::IntoLean::<Schema>::into_obj(a);
+            __frame.own(__a0, 1);
+            let __a1: Obj = rt::IntoLean::<Schema>::into_obj(b);
+            __frame.own(__a1, 1);
+            let __a2: Obj = rt::IntoLean::<rt::List<String>>::into_obj(k);
+            __frame.own(__a2, 1);
+            __frame.transfer(__a0);
+            __frame.transfer(__a1);
+            __frame.transfer(__a2);
+            let __r: u8 = l_model_retypedTable(__a0, __a1, __a2);
+            rt::Local::from_owned(rt::lean_box(__r as usize))
         }
     }
     #[doc = "`dedup_from` on handles. Lean: `model.dedupFrom : List String → List String → List String` (module `LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model`)."]
