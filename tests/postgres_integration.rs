@@ -332,6 +332,91 @@ CREATE TABLE c (id int PRIMARY KEY, p_id int REFERENCES p(id) ON DELETE SET NULL
 }
 
 #[test]
+fn column_leaves_enum_that_is_dropped() {
+    let from = r#"
+CREATE TYPE mood AS ENUM ('a', 'b');
+CREATE TABLE t (id int PRIMARY KEY, m mood DEFAULT 'a', n mood NOT NULL);
+"#;
+    let to = r#"
+CREATE TABLE t (id int PRIMARY KEY, m text DEFAULT 'a', n text NOT NULL);
+"#;
+    check_pair(from, to);
+    check_pair(to, from);
+    let from = r#"
+CREATE SCHEMA app;
+CREATE TYPE app.mood AS ENUM ('a', 'b');
+CREATE TABLE t (id int PRIMARY KEY, m app.mood);
+"#;
+    let to = "CREATE TABLE t (id int PRIMARY KEY, m text);";
+    check_pair(from, to);
+    check_pair(to, from);
+}
+
+#[test]
+fn key_replaced_under_kept_foreign_key() {
+    let from = r#"
+CREATE TABLE p (id int, code text, CONSTRAINT p_pkey PRIMARY KEY (id), CONSTRAINT p_code_key UNIQUE (code));
+CREATE TABLE c (id int PRIMARY KEY, p_id int REFERENCES p(id), p_code text REFERENCES p(code) ON DELETE CASCADE);
+"#;
+    let to = r#"
+CREATE TABLE p (id int, code text, CONSTRAINT p_id_pk PRIMARY KEY (id), CONSTRAINT p_code_uq UNIQUE (code));
+CREATE TABLE c (id int PRIMARY KEY, p_id int REFERENCES p(id), p_code text REFERENCES p(code) ON DELETE CASCADE);
+"#;
+    check_pair(from, to);
+    check_pair(to, from);
+    let from = r#"
+CREATE TABLE p (code text UNIQUE, n int);
+CREATE TABLE c (id int PRIMARY KEY, p_code text REFERENCES p(code));
+"#;
+    let to = r#"
+CREATE TABLE p (code text PRIMARY KEY, n int);
+CREATE TABLE c (id int PRIMARY KEY, p_code text REFERENCES p(code));
+"#;
+    check_pair(from, to);
+    check_pair(to, from);
+    let from = r#"
+CREATE TABLE p (id int PRIMARY KEY, parent int, CONSTRAINT p_parent_fk FOREIGN KEY (parent) REFERENCES p(id));
+"#;
+    let to = r#"
+CREATE TABLE p (id int, parent int, CONSTRAINT p_id_pk PRIMARY KEY (id), CONSTRAINT p_parent_fk FOREIGN KEY (parent) REFERENCES p(id));
+"#;
+    check_pair(from, to);
+    check_pair(to, from);
+}
+
+#[test]
+fn column_type_change_under_check_and_index() {
+    let table = |qty: &str, note: &str| {
+        format!(
+            r#"
+CREATE TABLE p (id int PRIMARY KEY, code text UNIQUE);
+CREATE TABLE t (
+  id int PRIMARY KEY,
+  qty {qty} CHECK (qty > 0),
+  note {note},
+  p_code text REFERENCES p(code),
+  CONSTRAINT t_note_check CHECK (note <> '')
+);
+CREATE INDEX t_qty_idx ON t (qty) WHERE qty > 0;
+CREATE INDEX t_qty_expr ON t ((qty * 2));
+CREATE INDEX t_note_idx ON t (lower(note)) WHERE note <> '';
+CREATE UNIQUE INDEX t_note_key ON t (note);
+"#
+        )
+    };
+    for (from, to) in [
+        (("integer", "varchar(20)"), ("bigint", "text")),
+        (("numeric(10,2)", "text"), ("integer", "varchar(20)")),
+        (("integer", "text"), ("numeric(10,2)", "text")),
+    ] {
+        let from = table(from.0, from.1);
+        let to = table(to.0, to.1);
+        check_pair(&from, &to);
+        check_pair(&to, &from);
+    }
+}
+
+#[test]
 fn quoted_identifiers() {
     check_pair(
         "",
@@ -360,6 +445,7 @@ impl Rng {
 #[derive(Clone, Debug)]
 struct TableSpec {
     present: bool,
+    named_pk: bool,
     name_col: Option<(bool, bool)>,
     qty: Option<(usize, bool, usize)>,
     status: Option<bool>,
@@ -393,6 +479,7 @@ const MOOD: [&str; 4] = ["a", "b", "c", "d"];
 fn random_table(r: &mut Rng) -> TableSpec {
     TableSpec {
         present: r.chance(70),
+        named_pk: r.chance(50),
         name_col: r.chance(70).then(|| (r.chance(50), r.chance(30))),
         qty: r
             .chance(60)
@@ -435,38 +522,22 @@ fn mutate(r: &mut Rng, v: &Version) -> Version {
             .tables
             .iter()
             .zip(fresh.tables)
-            .map(|(old, new)| {
-                keep_dependent_qty_type(
-                    old,
-                    TableSpec {
-                        present: mix(r, &old.present, new.present),
-                        name_col: mix(r, &old.name_col, new.name_col),
-                        qty: mix(r, &old.qty, new.qty),
-                        status: mix(r, &old.status, new.status),
-                        ref_to: mix(r, &old.ref_to, new.ref_to),
-                        note: mix(r, &old.note, new.note),
-                        check_qty: mix(r, &old.check_qty, new.check_qty),
-                        unique_name: mix(r, &old.unique_name, new.unique_name),
-                        index_name: mix(r, &old.index_name, new.index_name),
-                        index_partial: mix(r, &old.index_partial, new.index_partial),
-                        index_expr: mix(r, &old.index_expr, new.index_expr),
-                    },
-                )
+            .map(|(old, new)| TableSpec {
+                present: mix(r, &old.present, new.present),
+                named_pk: mix(r, &old.named_pk, new.named_pk),
+                name_col: mix(r, &old.name_col, new.name_col),
+                qty: mix(r, &old.qty, new.qty),
+                status: mix(r, &old.status, new.status),
+                ref_to: mix(r, &old.ref_to, new.ref_to),
+                note: mix(r, &old.note, new.note),
+                check_qty: mix(r, &old.check_qty, new.check_qty),
+                unique_name: mix(r, &old.unique_name, new.unique_name),
+                index_name: mix(r, &old.index_name, new.index_name),
+                index_partial: mix(r, &old.index_partial, new.index_partial),
+                index_expr: mix(r, &old.index_expr, new.index_expr),
             })
             .collect(),
     }
-}
-
-fn keep_dependent_qty_type(old: &TableSpec, mut new: TableSpec) -> TableSpec {
-    let uses_qty = |t: &TableSpec| t.present && (t.check_qty || t.index_partial);
-    if old.present
-        && uses_qty(old)
-        && uses_qty(&new)
-        && let (Some((ty, _, _)), Some(q)) = (old.qty, new.qty.as_mut())
-    {
-        q.0 = ty;
-    }
-    new
 }
 
 fn table_present(v: &Version, i: usize) -> bool {
@@ -495,7 +566,11 @@ fn render(v: &Version) -> String {
         }
         let (schema, name) = TABLES[i];
         let q = format!("{schema}.{name}");
-        let mut cols = vec!["id integer PRIMARY KEY".to_string()];
+        let mut cols = vec![if t.named_pk {
+            "id integer".to_string()
+        } else {
+            "id integer PRIMARY KEY".to_string()
+        }];
         if let Some((not_null, default)) = t.name_col {
             cols.push(format!(
                 "name text{}{}",
@@ -515,9 +590,10 @@ fn render(v: &Version) -> String {
                 }
             ));
         }
-        if let (Some(default), Some(_)) = (t.status, v.mood) {
+        if let Some(default) = t.status {
             cols.push(format!(
-                "status mood{}",
+                "status {}{}",
+                if v.mood.is_some() { "mood" } else { "text" },
                 if default { " DEFAULT 'a'" } else { "" }
             ));
         }
@@ -533,6 +609,9 @@ fn render(v: &Version) -> String {
                 "ALTER TABLE ONLY {q} ADD CONSTRAINT {name}_ref_id_fkey FOREIGN KEY (ref_id) REFERENCES {ts}.{tn}(id) ON DELETE {};",
                 ACTIONS[action]
             ));
+        }
+        if t.named_pk {
+            cols.push(format!("CONSTRAINT {name}_id_pk PRIMARY KEY (id)"));
         }
         if t.check_qty && t.qty.is_some() {
             cols.push("CHECK (qty > 0)".to_string());
