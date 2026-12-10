@@ -447,6 +447,42 @@ CREATE UNIQUE INDEX t_qty_uq ON t ((qty * 2));
 }
 
 #[test]
+fn foreign_key_on_unique_index_in_same_migration() {
+    let plain = r#"
+CREATE TABLE p (id int PRIMARY KEY, code text);
+CREATE TABLE c (id int PRIMARY KEY, p_code text);
+"#;
+    let created = r#"
+CREATE TABLE p (id int PRIMARY KEY, code text);
+CREATE UNIQUE INDEX p_code_uidx ON p (code);
+CREATE TABLE c (id int PRIMARY KEY, p_code text REFERENCES p(code));
+"#;
+    let replaced = r#"
+CREATE TABLE p (id int PRIMARY KEY, code text);
+CREATE UNIQUE INDEX p_code_key2 ON p USING btree (code DESC);
+CREATE TABLE c (id int PRIMARY KEY, p_code text REFERENCES p(code) ON DELETE CASCADE);
+"#;
+    for (from, to) in [("", created), (plain, created), (created, replaced)] {
+        check_pair(from, to);
+        check_pair(to, from);
+    }
+    let schema = r#"
+CREATE SCHEMA app;
+CREATE TABLE app.p (id int PRIMARY KEY, a int, b int);
+CREATE UNIQUE INDEX p_ab ON app.p (a, b);
+CREATE TABLE app.c (id int PRIMARY KEY, a int, b int, CONSTRAINT c_ab_fk FOREIGN KEY (a, b) REFERENCES app.p (a, b));
+"#;
+    check_pair(
+        "CREATE SCHEMA app; CREATE TABLE app.p (id int PRIMARY KEY, a int, b int);",
+        schema,
+    );
+    check_pair(
+        schema,
+        "CREATE SCHEMA app; CREATE TABLE app.p (id int PRIMARY KEY, a int, b int);",
+    );
+}
+
+#[test]
 fn quoted_identifiers() {
     check_pair(
         "",
