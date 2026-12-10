@@ -154,6 +154,18 @@ pub fn run(
             };
         }
     };
+    if let Command::Migration {
+        command: MigrationCommand::ComputeDiff { from, to, .. },
+    } = &cli.command
+        && from == "file:///dev/stdin"
+        && to == "file:///dev/stdin"
+    {
+        let _ = writeln!(
+            stderr,
+            "migraft: --from and --to cannot both read from file:///dev/stdin"
+        );
+        return USAGE_EXIT;
+    }
     match execute(&cli, stdin, stderr) {
         Ok(text) => {
             if stdout.write_all(text.as_bytes()).is_err() {
