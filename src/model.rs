@@ -352,11 +352,13 @@ leanfran::lean! {
       values : List String
       deriving DecidableEq, Repr
 
+    /-- `typeRef` is the key of the enum that the column type names (alone or as an array), or `[]`. -/
     structure ColumnDef where
       name : String
       dataType : String
       nullable : Bool
       defaultExpr : Option String
+      typeRef : List String
       deriving DecidableEq, Repr
 
     inductive ConstraintKind where
@@ -395,17 +397,29 @@ leanfran::lean! {
       indexes : List IndexDef
       deriving DecidableEq, Repr
 
+    /-- A column converted while its enum is created again: cast through `text` to `dataType`, after dropping
+        its default when `dropDefault`, and then given `defaultExpr`. -/
+    structure EnumColumn where
+      schema : String
+      table : String
+      column : String
+      dataType : String
+      dropDefault : Bool
+      defaultExpr : Option String
+      deriving DecidableEq, Repr
+
     inductive MigrationOp where
       | createSchema (name : String)
       | dropSchema (name : String)
       | createEnum (enum : EnumDef)
       | addEnumValue (schema name value : String)
-      | dropEnum (schema name : String) (recreated : Bool)
+      | recreateEnum (enum : EnumDef) (columns : List EnumColumn)
+      | dropEnum (schema name : String)
       | createTable (table : TableDef)
       | dropTable (schema name : String)
       | addColumn (schema table : String) (column : ColumnDef)
       | dropColumn (schema table column : String)
-      | alterColumnType (schema table column dataType : String)
+      | alterColumnType (schema table : String) (column : ColumnDef)
       | setColumnDefault (schema table column expr : String)
       | dropColumnDefault (schema table column : String)
       | setColumnNotNull (schema table column : String) (online : Bool)
@@ -467,7 +481,7 @@ leanfran::lean! {
       | .dropColumn _ _ n =>
         if (lookup columnKey [n] t.columns).isSome then .ok { t with columns := setK columnKey [n] none t.columns }
         else .error "column does not exist"
-      | .alterColumnType _ _ n ty => editColumn t n fun c => { c with dataType := ty }
+      | .alterColumnType _ _ col => editColumn t col.name fun c => { c with dataType := col.dataType, typeRef := col.typeRef }
       | .setColumnDefault _ _ n e => editColumn t n fun c => { c with defaultExpr := some e }
       | .dropColumnDefault _ _ n => editColumn t n fun c => { c with defaultExpr := none }
       | .setColumnNotNull _ _ n _ => editColumn t n fun c => { c with nullable := false }
@@ -504,7 +518,10 @@ leanfran::lean! {
         | some e =>
           if e.values.contains v then .error "enum label already exists"
           else .ok { s with enums := setK enumKey [sc, n] (some { e with values := e.values ++ [v] }) s.enums }
-      | .dropEnum sc n _ =>
+      | .recreateEnum e _ =>
+        if (lookup enumKey (enumKey e) s.enums).isSome then .ok { s with enums := setK enumKey (enumKey e) (some e) s.enums }
+        else .error "type does not exist"
+      | .dropEnum sc n =>
         if (lookup enumKey [sc, n] s.enums).isSome then .ok { s with enums := setK enumKey [sc, n] none s.enums }
         else .error "type does not exist"
       | .createTable t =>
@@ -521,7 +538,7 @@ leanfran::lean! {
         else .error "index does not exist"
       | .addColumn sc n _ => editTable s sc n (tableStep op)
       | .dropColumn sc n _ => editTable s sc n (tableStep op)
-      | .alterColumnType sc n _ _ => editTable s sc n (tableStep op)
+      | .alterColumnType sc n _ => editTable s sc n (tableStep op)
       | .setColumnDefault sc n _ _ => editTable s sc n (tableStep op)
       | .dropColumnDefault sc n _ => editTable s sc n (tableStep op)
       | .setColumnNotNull sc n _ _ => editTable s sc n (tableStep op)
@@ -552,28 +569,51 @@ leanfran::lean! {
 
     def hasColumn (t : TableDef) (c : ColumnDef) : Bool := (lookup columnKey [c.name] t.columns).isSome
 
+    def enumKept (b : Schema) (e : EnumDef) : Bool :=
+      match lookup enumKey (enumKey e) b.enums with
+      | none => false
+      | some be => e.values.isPrefixOf be.values
+
+    /-- The enum at key `k` stays but loses or reorders labels, so it is created again. -/
+    def recreatedEnum (a b : Schema) (k : List String) : Bool :=
+      match lookup enumKey k a.enums with
+      | some e => (lookup enumKey k b.enums).isSome && !enumKept b e
+      | none => false
+
+    /-- The column `c` of `a` changes its type as `bc` in `b`, or its enum is created again. -/
+    def colRetyped (a b : Schema) (c bc : ColumnDef) : Bool :=
+      bc.dataType != c.dataType || bc.typeRef != c.typeRef || recreatedEnum a b c.typeRef
+
     /-- Some column of the table at key `k` exists in `a` and `b` with a different type. -/
     def retypedTable (a b : Schema) (k : List String) : Bool :=
       match lookup tableKey k a.tables, lookup tableKey k b.tables with
       | some ta, some tb => ta.columns.any fun c =>
           match lookup columnKey [c.name] tb.columns with
-          | some bc => bc.dataType != c.dataType
+          | some bc => colRetyped a b c bc
           | none => false
       | _, _ => false
 
-    /-- A primary key, unique constraint or unique index of the table at key `k` is dropped or changed. -/
+    /-- Some column of the table at key `k` uses an enum that is created again. -/
+    def swappedTable (a b : Schema) (k : List String) : Bool :=
+      match lookup tableKey k a.tables with
+      | some ta => ta.columns.any fun c => recreatedEnum a b c.typeRef
+      | none => false
+
+    /-- A primary key, unique constraint or unique index of the table at key `k` is dropped or changed,
+        or a column of the table changes to an enum that is created again. -/
     def keysChanged (a b : Schema) (k : List String) : Bool :=
       (match lookup tableKey k a.tables with
         | some ta => ta.constraints.any fun c => isKey c.kind && !sameConstraint (lookup tableKey k b.tables) c
         | none => false) ||
-        a.indexes.any fun i => i.unique && [i.schema, i.table] == k && lookup indexKey (indexKey i) b.indexes != some i
+        a.indexes.any (fun i => i.unique && [i.schema, i.table] == k && lookup indexKey (indexKey i) b.indexes != some i) ||
+        swappedTable a b k
 
     /-- A constraint of the table at key `k` that is unchanged but still has to be dropped and added again:
         a check on a table whose column types change, or a foreign key whose referenced key is dropped or rebuilt. -/
     def rebuildConstraint (a b : Schema) (k : List String) (c : ConstraintDef) : Bool :=
       match c.kind with
       | .check _ => retypedTable a b k
-      | .foreignKey _ rs rt _ _ _ => keysChanged a b [rs, rt]
+      | .foreignKey _ rs rt _ _ _ => keysChanged a b [rs, rt] || swappedTable a b k
       | _ => false
 
     def keptConstraint (a b : Schema) (other : Option TableDef) (c : ConstraintDef) : Bool :=
@@ -591,18 +631,13 @@ leanfran::lean! {
     def keptIndex (a b : Schema) (other : List IndexDef) (i : IndexDef) : Bool :=
       lookup indexKey (indexKey i) other == some i && !(retypedTable a b [i.schema, i.table] && !foreignKeyTarget i)
 
-    def enumKept (b : Schema) (e : EnumDef) : Bool :=
-      match lookup enumKey (enumKey e) b.enums with
-      | none => false
-      | some be => e.values.isPrefixOf be.values
-
     def addConstraintOps (schema table : String) (c : ConstraintDef) (notValid : Bool) : List MigrationOp :=
       [.addConstraint schema table c notValid]
 
     def alterColumn (schema table : String) (old new : ColumnDef) (online : Bool) : List MigrationOp :=
-      let retyped := old.dataType != new.dataType
+      let retyped := old.dataType != new.dataType || old.typeRef != new.typeRef
       (if old.defaultExpr.isSome && (retyped || new.defaultExpr.isNone) then [.dropColumnDefault schema table new.name] else []) ++
-      (if retyped then [.alterColumnType schema table new.name new.dataType] else []) ++
+      (if retyped then [.alterColumnType schema table new] else []) ++
       (match new.defaultExpr with
         | some d => if retyped || old.defaultExpr != some d then [.setColumnDefault schema table new.name d] else []
         | none => []) ++
@@ -630,13 +665,33 @@ leanfran::lean! {
               (fun c => .dropConstraint t.schema t.name c.name) ++
             (t.columns.filter fun c => !hasColumn bt c).map fun c => .dropColumn t.schema t.name c.name
 
-    def dropEnumOps (a b : Schema) : List MigrationOp :=
-      (a.enums.filter fun e => !enumKept b e && (lookup enumKey (enumKey e) b.enums).isSome).map
-        fun e => .dropEnum e.schema e.name true
+    /-- The columns of `a` that use the enum `e` and survive the drops: converted to `e` when they keep it in `b`,
+        otherwise to `text` until the table changes. A default is restored only when `b` keeps it; any other
+        default is set by the table changes. -/
+    def enumColumns (a b : Schema) (e : EnumDef) : List EnumColumn :=
+      a.tables.flatMap fun t =>
+        match lookup tableKey (tableKey t) b.tables with
+        | none => []
+        | some bt => t.columns.filterMap fun c =>
+          if c.typeRef == enumKey e then
+            match lookup columnKey [c.name] bt.columns with
+            | some bc =>
+              if bc.typeRef == c.typeRef then
+                some ⟨t.schema, t.name, c.name, c.dataType, c.defaultExpr.isSome,
+                  if bc.dataType == c.dataType && bc.defaultExpr == c.defaultExpr then c.defaultExpr else none⟩
+              else some ⟨t.schema, t.name, c.name, "text", c.defaultExpr.isSome, none⟩
+            | none => none
+          else none
+
+    def recreateEnumOps (a b : Schema) : List MigrationOp :=
+      b.enums.flatMap fun e =>
+        match lookup enumKey (enumKey e) a.enums with
+        | some ae => if ae.values.isPrefixOf e.values then [] else [.recreateEnum e (enumColumns a b e)]
+        | none => []
 
     def dropRemovedEnumOps (a b : Schema) : List MigrationOp :=
       (a.enums.filter fun e => (lookup enumKey (enumKey e) b.enums).isNone).map
-        fun e => .dropEnum e.schema e.name false
+        fun e => .dropEnum e.schema e.name
 
     def createSchemaOps (a b : Schema) : List MigrationOp :=
       (b.schemas.filter fun n => (lookup nameKey [n] a.schemas).isNone).map .createSchema
@@ -646,7 +701,7 @@ leanfran::lean! {
         match lookup enumKey (enumKey e) a.enums with
         | some ae =>
           if ae.values.isPrefixOf e.values then (e.values.drop ae.values.length).map (.addEnumValue e.schema e.name)
-          else [.createEnum e]
+          else []
         | none => [.createEnum e]
 
     def createTableOps (a b : Schema) (online : Bool) : List MigrationOp :=
@@ -685,7 +740,7 @@ leanfran::lean! {
       (a.schemas.filter fun n => (lookup nameKey [n] b.schemas).isNone).map .dropSchema
 
     def diffSchema (a b : Schema) (online : Bool) : List MigrationOp :=
-      dropForeignKeyOps a b ++ dropIndexOps a b online ++ dropTableOps a b ++ dropEnumOps a b ++
+      dropForeignKeyOps a b ++ dropIndexOps a b online ++ dropTableOps a b ++ recreateEnumOps a b ++
         createSchemaOps a b ++ createEnumOps a b ++ createTableOps a b online ++ createIndexOps a b online ++
         addForeignKeyOps a b online ++ validateOps a b online ++ dropRemovedEnumOps a b ++ dropSchemaOps a b
 
@@ -779,7 +834,7 @@ leanfran::lean! {
       | .constraintValidationLock => "Validates every row while holding the lock; use --online to validate separately."
       | .blockingIndexBuild => "Builds the index while blocking writes; use --online for CREATE INDEX CONCURRENTLY."
       | .blockingIndexDrop => "Drops the index under ACCESS EXCLUSIVE; use --online for DROP INDEX CONCURRENTLY."
-      | .enumRecreationRequired => "The enum lost or reordered labels, so it is dropped and created again; columns that use it must be changed first."
+      | .enumRecreationRequired => "The enum lost or reordered labels, so it is renamed, created again and every column that uses it is cast through text; rows that hold a removed label make the cast fail."
 
     def qualify (schema name : String) : String := schema ++ "." ++ name
 
@@ -788,12 +843,13 @@ leanfran::lean! {
       | .dropSchema n => n
       | .createEnum e => qualify e.schema e.name
       | .addEnumValue s n _ => qualify s n
-      | .dropEnum s n _ => qualify s n
+      | .recreateEnum e _ => qualify e.schema e.name
+      | .dropEnum s n => qualify s n
       | .createTable t => qualify t.schema t.name
       | .dropTable s n => qualify s n
       | .addColumn s t c => qualify (qualify s t) c.name
       | .dropColumn s t c => qualify (qualify s t) c
-      | .alterColumnType s t c _ => qualify (qualify s t) c
+      | .alterColumnType s t c => qualify (qualify s t) c.name
       | .setColumnDefault s t c _ => qualify (qualify s t) c
       | .dropColumnDefault s t c => qualify (qualify s t) c
       | .setColumnNotNull s t c _ => qualify (qualify s t) c
@@ -806,11 +862,12 @@ leanfran::lean! {
 
     def opHazardCodes : MigrationOp → List HazardCode
       | .dropSchema _ => [.dropSchema]
-      | .dropEnum _ _ recreated => if recreated then [.dropEnum, .enumRecreationRequired] else [.dropEnum]
+      | .recreateEnum _ columns => if columns.isEmpty then [.enumRecreationRequired] else [.enumRecreationRequired, .columnTypeRewrite]
+      | .dropEnum _ _ => [.dropEnum]
       | .dropTable _ _ => [.dropTable]
       | .addColumn _ _ c => if !c.nullable && c.defaultExpr.isNone then [.notNullWithoutDefault] else []
       | .dropColumn _ _ _ => [.dropColumn]
-      | .alterColumnType _ _ _ _ => [.columnTypeRewrite]
+      | .alterColumnType _ _ _ => [.columnTypeRewrite]
       | .setColumnNotNull _ _ _ online => if online then [.notNullRequiresBackfill] else [.notNullRequiresBackfill, .constraintValidationLock]
       | .addConstraint _ _ c notValid =>
         match c.kind with
@@ -847,7 +904,8 @@ leanfran::lean! {
 
     def isDestructiveOp : MigrationOp → Bool
       | .dropSchema _ => true
-      | .dropEnum _ _ _ => true
+      | .recreateEnum _ _ => true
+      | .dropEnum _ _ => true
       | .dropTable _ _ => true
       | .dropColumn _ _ _ => true
       | .dropConstraint _ _ _ => true
@@ -868,14 +926,14 @@ leanfran::lean! {
       | .dropIndex _ _ _ => 0
       | .dropTable _ _ => 0
       | .dropColumn _ _ _ => 0
-      | .dropEnum _ _ true => 1
+      | .recreateEnum _ _ => 1
       | .createSchema _ => 2
       | .createEnum _ => 3
       | .addEnumValue _ _ _ => 3
       | .createIndex _ _ => 5
       | .addConstraint _ _ c _ => if isForeignKey c.kind then 6 else 4
       | .validateConstraint _ _ _ => 7
-      | .dropEnum _ _ false => 8
+      | .dropEnum _ _ => 8
       | .dropSchema _ => 9
       | _ => 4
 
@@ -952,7 +1010,7 @@ leanfran::lean! {
     def opTable : MigrationOp → Option (String × String)
       | .addColumn sc n _ => some (sc, n)
       | .dropColumn sc n _ => some (sc, n)
-      | .alterColumnType sc n _ _ => some (sc, n)
+      | .alterColumnType sc n _ => some (sc, n)
       | .setColumnDefault sc n _ _ => some (sc, n)
       | .dropColumnDefault sc n _ => some (sc, n)
       | .setColumnNotNull sc n _ _ => some (sc, n)
@@ -1209,16 +1267,16 @@ leanfran::lean! {
         subst this
         rfl
 
-    theorem phase3 (a : Schema) (ha : WF a) (p : EnumDef → Bool) (r : Bool) (s : Schema) (hse : Sorted enumKey s.enums)
+    theorem phase3 (a : Schema) (ha : WF a) (p : EnumDef → Bool) (s : Schema) (hse : Sorted enumKey s.enums)
         (hs : ∀ e ∈ a.enums, p e = true → lookup enumKey (enumKey e) s.enums = some e) :
-        ∃ L, applyPlan s ((a.enums.filter p).map fun e => .dropEnum e.schema e.name r) = .ok { s with enums := L } ∧
+        ∃ L, applyPlan s ((a.enums.filter p).map fun e => .dropEnum e.schema e.name) = .ok { s with enums := L } ∧
           Sorted enumKey L ∧
           ∀ k, lookup enumKey k L = match lookup enumKey k (a.enums.filter p) with
             | some _ => none
             | none => lookup enumKey k s.enums := by
       obtain ⟨L, hL, hLs, hLk⟩ := plan_lens applyOp enumKey Schema.enums (fun s l => { s with enums := l })
         (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
-        (fun e => [MigrationOp.dropEnum e.schema e.name r]) some (fun _ => none)
+        (fun e => [MigrationOp.dropEnum e.schema e.name]) some (fun _ => none)
         (by intro _ _ e; cases e)
         (a.enums.filter p) (sorted_filter _ ha.enums)
         (by
@@ -1233,6 +1291,67 @@ leanfran::lean! {
       refine ⟨L, by rw [map_as_flatMap]; exact hL, hLs, fun k => ?_⟩
       rw [hLk k]
       cases lookup enumKey k (a.enums.filter p) <;> rfl
+
+    theorem setK_none_absent {α : Type} {key : α → List String} {k : List String} {l : List α}
+        (h : lookup key k l = none) : setK key k none l = l := by
+      simp only [setK, eraseK]
+      apply List.filter_eq_self.mpr
+      intro y hy
+      have := (lookup_none_iff.mp h) y hy
+      simp [this]
+
+    theorem setK_self {α : Type} {key : α → List String} {k : List String} {l : List α} (hs : Sorted key l) :
+        setK key k (lookup key k l) l = l := by
+      cases h : lookup key k l with
+      | none => exact setK_none_absent h
+      | some x => exact setK_lookup_self hs h
+
+    /-- The enum of `a` that is left before `createEnumOps`: an appended enum keeps its old labels,
+        a recreated one already has the labels of `b`. -/
+    def enumMid (a : Schema) (e : EnumDef) : Option EnumDef :=
+      match lookup enumKey (enumKey e) a.enums with
+      | some ae => if ae.values.isPrefixOf e.values then some ae else some e
+      | none => none
+
+    theorem enumMid_key (a : Schema) (e x : EnumDef) (h : enumMid a e = some x) : enumKey x = enumKey e := by
+      unfold enumMid at h
+      split at h
+      · rename_i ae hae
+        split at h
+        · cases h; exact lookup_key hae
+        · cases h; rfl
+      · cases h
+
+    theorem phase_recreate (a b : Schema) (ha : WF a) (hb : WF b) (s : Schema) (hs : s.enums = a.enums) :
+        ∃ L, applyPlan s (recreateEnumOps a b) = .ok { s with enums := L } ∧ Sorted enumKey L ∧
+          ∀ k, lookup enumKey k L = match lookup enumKey k b.enums with
+            | some e => enumMid a e
+            | none => lookup enumKey k a.enums := by
+      obtain ⟨L, hL, hLs, hLk⟩ := plan_lens applyOp enumKey Schema.enums (fun s l => { s with enums := l })
+        (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
+        (fun e => match lookup enumKey (enumKey e) a.enums with
+          | some ae => if ae.values.isPrefixOf e.values then [] else [.recreateEnum e (enumColumns a b e)]
+          | none => [])
+        (fun e => lookup enumKey (enumKey e) a.enums) (enumMid a) (enumMid_key a)
+        b.enums hb.enums
+        (by
+          intro e _ s' hs' hl'
+          unfold enumMid
+          cases hae : lookup enumKey (enumKey e) a.enums with
+          | none =>
+            rw [hae] at hl'
+            simp only [List.foldlM_nil]
+            rw [setK_none_absent hl']; rfl
+          | some ae =>
+            rw [hae] at hl'
+            by_cases hp : ae.values.isPrefixOf e.values = true
+            · simp only [hp, ite_true, List.foldlM_nil]
+              rw [setK_lookup_self hs' hl']; rfl
+            · simp only [hp, Bool.false_eq_true, ite_false, List.foldlM_cons, List.foldlM_nil, applyOp, hl']; rfl)
+        s (hs ▸ ha.enums) (by intro e _; rw [hs])
+      refine ⟨L, hL, hLs, fun k => ?_⟩
+      rw [hLk k, hs]
+      cases lookup enumKey k b.enums <;> rfl
 
     theorem phase4 (a b : Schema) (ha : WF a) (hb : WF b) (s : Schema) (hs : s.schemas = a.schemas) :
         ∃ L, applyPlan s (createSchemaOps a b) = .ok { s with schemas := L } ∧ Sorted nameKey L ∧
@@ -1307,7 +1426,7 @@ leanfran::lean! {
       simpa [enumKey] using h
 
     theorem phase5 (a b : Schema) (hb : WF b) (s : Schema) (hs : Sorted enumKey s.enums)
-        (hl : ∀ e ∈ b.enums, lookup enumKey (enumKey e) s.enums = (lookup enumKey (enumKey e) a.enums).filter (enumKept b)) :
+        (hl : ∀ e ∈ b.enums, lookup enumKey (enumKey e) s.enums = enumMid a e) :
         ∃ L, applyPlan s (createEnumOps a b) = .ok { s with enums := L } ∧ Sorted enumKey L ∧
           ∀ k, lookup enumKey k L = match lookup enumKey k b.enums with
             | some e => some e
@@ -1317,9 +1436,9 @@ leanfran::lean! {
         (fun e => match lookup enumKey (enumKey e) a.enums with
           | some ae =>
             if ae.values.isPrefixOf e.values then (e.values.drop ae.values.length).map (.addEnumValue e.schema e.name)
-            else [.createEnum e]
+            else []
           | none => [.createEnum e])
-        (fun e => (lookup enumKey (enumKey e) a.enums).filter (enumKept b)) some
+        (fun e => enumMid a e) some
         (by intro _ _ e; cases e; rfl)
         b.enums hb.enums
         (by
@@ -1332,17 +1451,13 @@ leanfran::lean! {
             simp only [List.foldlM_cons, List.foldlM_nil, applyOp, hn]; rfl
           cases hae : lookup enumKey (enumKey e) a.enums with
           | none =>
-            simp only [hae, Option.filter] at hl' ⊢
+            simp only [enumMid, hae] at hl' ⊢
             exact create hl'
           | some ae =>
             have hk : enumKey ae = enumKey e := lookup_key hae
-            have hkept : enumKept b ae = ae.values.isPrefixOf e.values := by
-              simp only [enumKept, hk, hbe]
-            simp only [hae] at hl' ⊢
+            simp only [enumMid, hae] at hl' ⊢
             by_cases hp : ae.values.isPrefixOf e.values = true
-            · simp only [hp, ite_true]
-              rw [Option.filter, hkept, hp] at hl'
-              simp only [ite_true] at hl'
+            · simp only [hp, ite_true] at hl' ⊢
               have ⟨h1, h2⟩ := enumKey_eq hk
               have hr := run_add_values e.schema e.name (e.values.drop ae.values.length) s' ae hs' hl'
                 (by rw [prefix_append_drop hp]; exact hb.values e he)
@@ -1351,17 +1466,15 @@ leanfran::lean! {
                 cases ae; cases e; simp_all
               rw [this] at hr
               exact hr
-            · simp only [hp, Bool.false_eq_true, ite_false]
-              rw [Option.filter, hkept] at hl'
-              simp only [hp, Bool.false_eq_true, ite_false] at hl'
-              exact create hl')
+            · simp only [hp, Bool.false_eq_true, ite_false, List.foldlM_nil] at hl' ⊢
+              rw [setK_lookup_self hs' hl']; rfl)
         s hs hl
       refine ⟨L, hL, hLs, fun k => ?_⟩
       rw [hLk k]
       cases lookup enumKey k b.enums <;> rfl
 
     def colEdit : MigrationOp → Option (String × (ColumnDef → ColumnDef))
-      | .alterColumnType _ _ n ty => some (n, fun c => { c with dataType := ty })
+      | .alterColumnType _ _ col => some (col.name, fun c => { c with dataType := col.dataType, typeRef := col.typeRef })
       | .setColumnDefault _ _ n e => some (n, fun c => { c with defaultExpr := some e })
       | .dropColumnDefault _ _ n => some (n, fun c => { c with defaultExpr := none })
       | .setColumnNotNull _ _ n _ => some (n, fun c => { c with nullable := false })
@@ -1450,17 +1563,19 @@ leanfran::lean! {
 
     theorem alter_result (sc n : String) (oc c : ColumnDef) (online : Bool) (hname : oc.name = c.name) :
         applyEdits oc (alterColumn sc n oc c online) = c := by
-      obtain ⟨n1, t1, nl1, d1⟩ := oc
-      obtain ⟨n2, t2, nl2, d2⟩ := c
+      obtain ⟨n1, t1, nl1, d1, r1⟩ := oc
+      obtain ⟨n2, t2, nl2, d2, r2⟩ := c
       simp only at hname
       subst hname
       simp only [alterColumn, applyEdits_append]
-      by_cases ht : t1 = t2
-      · subst ht
+      by_cases ht : t1 = t2 ∧ r1 = r2
+      · obtain ⟨rfl, rfl⟩ := ht
         cases d1 <;> cases d2 <;> cases nl1 <;> cases nl2
         all_goals (try (rename_i x y; by_cases hxy : x = y))
         all_goals simp_all [applyEdits, editStep, colEdit]
-      · cases d1 <;> cases d2 <;> cases nl1 <;> cases nl2
+      · have ht' : (t1 != t2 || r1 != r2) = true := by
+          by_cases h1 : t1 = t2 <;> by_cases h2 : r1 = r2 <;> simp_all
+        cases d1 <;> cases d2 <;> cases nl1 <;> cases nl2
         all_goals simp_all [applyEdits, editStep, colEdit]
 
     theorem run_alter (sc n : String) (oc c : ColumnDef) (online : Bool) (t : TableDef) (hs : Sorted columnKey t.columns)
@@ -1933,42 +2048,33 @@ leanfran::lean! {
 
     theorem applyPlan_diffSchema_of_wf (a b : Schema) (online : Bool) (ha : WF a) (hb : WF b) :
         applyPlan a (diffSchema a b online) = .ok b := by
-      let p1 : EnumDef → Bool := fun e => !enumKept b e && (lookup enumKey (enumKey e) b.enums).isSome
       let p2 : EnumDef → Bool := fun e => (lookup enumKey (enumKey e) b.enums).isNone
       obtain ⟨T0, h0, hT0s, hT0k⟩ := phase0 a b ha
       obtain ⟨I1, h1, hI1s, hI1k⟩ := phase1 a b ha online ⟨a.schemas, a.enums, T0, a.indexes⟩ rfl
       obtain ⟨T2, h2, hT2s, hT2k⟩ := phase2 a b ha ⟨a.schemas, a.enums, T0, I1⟩ hT0s hT0k
-      obtain ⟨E3, h3, hE3s, hE3k⟩ := phase3 a ha p1 true ⟨a.schemas, a.enums, T2, I1⟩ ha.enums
-        (fun e he _ => lookup_sorted_mem ha.enums he)
+      obtain ⟨E3, h3, hE3s, hE3k⟩ := phase_recreate a b ha hb ⟨a.schemas, a.enums, T2, I1⟩ rfl
       obtain ⟨S4, h4, hS4s, hS4k⟩ := phase4 a b ha hb ⟨a.schemas, E3, T2, I1⟩ rfl
       obtain ⟨E5, h5, hE5s, hE5k⟩ := phase5 a b hb ⟨S4, E3, T2, I1⟩ hE3s (by
         intro e he
         show lookup enumKey (enumKey e) E3 = _
-        rw [hE3k, lookup_filter _ _ ha.enums]
-        cases ho : lookup enumKey (enumKey e) a.enums with
-        | none => rfl
-        | some x =>
-          have hx : enumKey x = enumKey e := lookup_key ho
-          have hbx : (lookup enumKey (enumKey x) b.enums).isSome = true := by rw [hx, lookup_sorted_mem hb.enums he]; rfl
-          cases hk : enumKept b x <;> simp [Option.filter, p1, hk, hbx])
+        rw [hE3k, lookup_sorted_mem hb.enums he])
       obtain ⟨T6, h6, hT6s, hT6k⟩ := phase6 a b ha hb online ⟨S4, E5, T2, I1⟩ hT2s hT2k
       obtain ⟨I8, h8, hI8s, hI8k⟩ := phase8 a b hb online ⟨S4, E5, T6, I1⟩ hI1s hI1k
       obtain ⟨T7, h7, hT7s, hT7k⟩ := phase7 a b hb online ⟨S4, E5, T6, I8⟩ hT6s hT6k
       have eT : T7 = b.tables := sorted_ext hT7s hb.tables hT7k
       have hv := phase_validate a b hb online ⟨S4, E5, T7, I8⟩ eT
-      obtain ⟨E9, h9, hE9s, hE9k⟩ := phase3 a ha p2 false ⟨S4, E5, T7, I8⟩ hE5s (by
+      obtain ⟨E9, h9, hE9s, hE9k⟩ := phase3 a ha p2 ⟨S4, E5, T7, I8⟩ hE5s (by
         intro e he hp
         have hbn : lookup enumKey (enumKey e) b.enums = none := by simpa [p2] using hp
         show lookup enumKey (enumKey e) E5 = _
         rw [hE5k, hbn]
         show lookup enumKey (enumKey e) E3 = _
-        rw [hE3k, lookup_filter _ _ ha.enums, lookup_sorted_mem ha.enums he]
-        simp [Option.filter, p1, hbn])
+        rw [hE3k, hbn, lookup_sorted_mem ha.enums he])
       obtain ⟨S10, h10, hS10s, hS10k⟩ := phase9 a b ha hb ⟨S4, E9, T7, I8⟩ hS4s hS4k
       have c0 : applyPlan a (dropForeignKeyOps a b) = .ok ⟨a.schemas, a.enums, T0, a.indexes⟩ := h0
       have c1 := (applyPlan_append_ok c0 (dropIndexOps a b online)).trans h1
       have c2 := (applyPlan_append_ok c1 (dropTableOps a b)).trans h2
-      have c3 := (applyPlan_append_ok c2 (dropEnumOps a b)).trans h3
+      have c3 := (applyPlan_append_ok c2 (recreateEnumOps a b)).trans h3
       have c4 := (applyPlan_append_ok c3 (createSchemaOps a b)).trans h4
       have c5 := (applyPlan_append_ok c4 (createEnumOps a b)).trans h5
       have c6 := (applyPlan_append_ok c5 (createTableOps a b online)).trans h6
@@ -2007,8 +2113,7 @@ leanfran::lean! {
             show lookup enumKey k E5 = _
             rw [hE5k, hk]
             show lookup enumKey k E3 = _
-            rw [hE3k, lookup_filter _ _ ha.enums, ho]
-            rfl
+            rw [hE3k, hk, ho]
       subst eS eT eI eE
       rfl
 
@@ -2021,6 +2126,20 @@ leanfran::lean! {
       obtain ⟨n1, t1, nl1, d1⟩ := c
       cases nl1 <;> cases d1 <;> simp [alterColumn]
 
+    theorem recreated_self {s : Schema} (k : List String) : recreatedEnum s s k = false := by
+      unfold recreatedEnum
+      cases h : lookup enumKey k s.enums with
+      | none => rfl
+      | some e =>
+        have hk : enumKey e = k := lookup_key h
+        simp [enumKept, hk, h]
+
+    theorem swapped_self {s : Schema} (k : List String) : swappedTable s s k = false := by
+      unfold swappedTable
+      cases lookup tableKey k s.tables with
+      | none => rfl
+      | some t => simp [recreated_self]
+
     theorem retyped_self {s : Schema} (hs : WF s) (k : List String) : retypedTable s s k = false := by
       unfold retypedTable
       cases h : lookup tableKey k s.tables with
@@ -2029,11 +2148,11 @@ leanfran::lean! {
         simp only [List.any_eq_false]
         intro c hc
         rw [show [c.name] = columnKey c from rfl, lookup_sorted_mem (hs.columns t (lookup_mem h)) hc]
-        simp
+        simp [colRetyped, recreated_self]
 
     theorem keysChanged_self {s : Schema} (hs : WF s) (k : List String) : keysChanged s s k = false := by
       unfold keysChanged
-      rw [Bool.or_eq_false_iff]
+      rw [swapped_self, Bool.or_false, Bool.or_eq_false_iff]
       constructor
       · cases h : lookup tableKey k s.tables with
         | none => rfl
@@ -2049,7 +2168,7 @@ leanfran::lean! {
       unfold rebuildConstraint
       split
       · exact retyped_self hs k
-      · exact keysChanged_self hs _
+      · rw [keysChanged_self hs, swapped_self]; rfl
       · rfl
 
     theorem kept_self {s : Schema} (hws : WF s) {t : TableDef} {c : ConstraintDef} (hs : Sorted constraintKey t.constraints)
@@ -2072,9 +2191,9 @@ leanfran::lean! {
         intro t ht
         simp only [hT t ht, List.append_eq_nil_iff, List.map_eq_nil_iff, List.filter_eq_nil_iff]
         exact ⟨fun c hc => by simp [kept_self hs (hs.constraints t ht) hc], fun c hc => by simp [hcol t ht c hc]⟩
-      have e4 : dropEnumOps s s = [] := by
-        simp only [dropEnumOps, List.map_eq_nil_iff, List.filter_eq_nil_iff]
-        intro e he; simp [enumKept, lookup_sorted_mem hs.enums he]
+      have e4 : recreateEnumOps s s = [] := by
+        simp only [recreateEnumOps, List.flatMap_eq_nil_iff]
+        intro e he; simp [lookup_sorted_mem hs.enums he]
       have e5 : createSchemaOps s s = [] := by
         simp only [createSchemaOps, List.map_eq_nil_iff, List.filter_eq_nil_iff]
         intro n hn; simp [show [n] = nameKey n from rfl, lookup_sorted_mem hs.schemas hn]
@@ -2144,9 +2263,14 @@ leanfran::lean! {
       · simp only [List.mem_append, List.mem_map] at h
         rcases h with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> rfl
 
-    theorem phase_dropEnumOps (a b : Schema) : ∀ op ∈ dropEnumOps a b, opPhase op = 1 := by
-      intro op hop; simp only [dropEnumOps, List.mem_map] at hop
-      obtain ⟨_, _, rfl⟩ := hop; rfl
+    theorem phase_recreateEnumOps (a b : Schema) : ∀ op ∈ recreateEnumOps a b, opPhase op = 1 := by
+      intro op hop; simp only [recreateEnumOps, List.mem_flatMap] at hop
+      obtain ⟨e, _, h⟩ := hop
+      split at h
+      · split at h
+        · simp at h
+        · simp at h; subst h; rfl
+      · simp at h
 
     theorem phase_createSchemaOps (a b : Schema) : ∀ op ∈ createSchemaOps a b, opPhase op = 2 := by
       intro op hop; simp only [createSchemaOps, List.mem_map] at hop
@@ -2158,7 +2282,7 @@ leanfran::lean! {
       split at h
       · split at h
         · simp only [List.mem_map] at h; obtain ⟨_, _, rfl⟩ := h; rfl
-        · simp at h; subst h; rfl
+        · simp at h
       · simp at h; subst h; rfl
 
     theorem phase_addConstraintOps (sc n : String) (c : ConstraintDef) (nv : Bool) :
@@ -2238,7 +2362,7 @@ leanfran::lean! {
       refine (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step (ordered_step
         (ordered_step (ordered_step (ordered_step (ordered_step (ordered_start (phase_dropForeignKeyOps a b))
         (Nat.le_refl 0) (phase_dropIndexOps a b online)) (Nat.le_refl 0) (phase_dropTableOps a b))
-        (by decide) (phase_dropEnumOps a b)) (by decide) (phase_createSchemaOps a b)) (by decide) (phase_createEnumOps a b))
+        (by decide) (phase_recreateEnumOps a b)) (by decide) (phase_createSchemaOps a b)) (by decide) (phase_createEnumOps a b))
         (by decide) (phase_createTableOps a b online)) (by decide) (phase_createIndexOps a b online))
         (by decide) (phase_addForeignKeyOps a b online)) (by decide) (phase_validateOps a b online))
         (by decide) (phase_dropRemovedEnumOps a b)) (by decide) (phase_dropSchemaOps a b)).1
@@ -2435,10 +2559,8 @@ leanfran::lean! {
     theorem isDestructiveOp_iff_drop_phase (op : MigrationOp) :
         isDestructiveOp op = true ↔ (opPhase op ≤ 1 ∨ 8 ≤ opPhase op) := by
       cases op <;> simp [isDestructiveOp, opPhase]
-      · rename_i recreated
-        cases recreated <;> simp
-      · rename_i c _
-        cases isForeignKey c.kind <;> simp
+      rename_i c _
+      cases isForeignKey c.kind <;> simp
 
     theorem diffSchema_drops_foreign_keys_first (a b : Schema) (online : Bool) :
         (diffSchema a b online).take (dropForeignKeyOps a b).length = dropForeignKeyOps a b := by

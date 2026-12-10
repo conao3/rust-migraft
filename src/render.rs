@@ -1,5 +1,5 @@
 use crate::model::model::{
-    ColumnDef, ConstraintDef, ConstraintKind, IndexDef, MigrationOp, TableDef,
+    ColumnDef, ConstraintDef, ConstraintKind, EnumColumn, EnumDef, IndexDef, MigrationOp, TableDef,
 };
 use crate::parser::{make_object_name, quote_ident};
 
@@ -107,6 +107,58 @@ pub fn not_null_check_name(table: &str, column: &str) -> String {
     make_object_name(table, column, "migraft_not_null")
 }
 
+/// The name an enum is renamed to while it is created again.
+pub fn retired_enum_name(name: &str) -> String {
+    make_object_name(name, "", "migraft_old")
+}
+
+fn enum_values(e: &EnumDef) -> String {
+    e.values
+        .iter()
+        .map(|v| quote_literal(v))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn recreate_enum_sql(e: &EnumDef, columns: &[EnumColumn]) -> Vec<String> {
+    let retired = retired_enum_name(&e.name);
+    let mut sql = vec![
+        format!(
+            "ALTER TYPE {} RENAME TO {};",
+            qualified(&e.schema, &e.name),
+            quote_ident(&retired)
+        ),
+        format!(
+            "CREATE TYPE {} AS ENUM ({});",
+            qualified(&e.schema, &e.name),
+            enum_values(e)
+        ),
+    ];
+    for c in columns {
+        let alter = |rest: String| {
+            format!(
+                "ALTER TABLE {} ALTER COLUMN {} {rest};",
+                qualified(&c.schema, &c.table),
+                quote_ident(&c.column)
+            )
+        };
+        if c.drop_default {
+            sql.push(alter("DROP DEFAULT".into()));
+        }
+        let using = if c.data_type == "text" {
+            format!("{}::text", quote_ident(&c.column))
+        } else {
+            format!("{}::text::{}", quote_ident(&c.column), c.data_type)
+        };
+        sql.push(alter(format!("TYPE {} USING {using}", c.data_type)));
+        if let Some(d) = &c.default_expr {
+            sql.push(alter(format!("SET DEFAULT {d}")));
+        }
+    }
+    sql.push(format!("DROP TYPE {};", qualified(&e.schema, &retired)));
+    sql
+}
+
 pub fn render_op(op: &MigrationOp) -> Vec<String> {
     let alter = |schema: &str, table: &str, rest: String| {
         format!("ALTER TABLE {} {rest};", qualified(schema, table))
@@ -117,13 +169,9 @@ pub fn render_op(op: &MigrationOp) -> Vec<String> {
         MigrationOp::CreateEnum { r#enum } => vec![format!(
             "CREATE TYPE {} AS ENUM ({});",
             qualified(&r#enum.schema, &r#enum.name),
-            r#enum
-                .values
-                .iter()
-                .map(|v| quote_literal(v))
-                .collect::<Vec<_>>()
-                .join(", ")
+            enum_values(r#enum)
         )],
+        MigrationOp::RecreateEnum { r#enum, columns } => recreate_enum_sql(r#enum, columns),
         MigrationOp::AddEnumValue {
             schema,
             name,
@@ -133,7 +181,7 @@ pub fn render_op(op: &MigrationOp) -> Vec<String> {
             qualified(schema, name),
             quote_literal(value)
         )],
-        MigrationOp::DropEnum { schema, name, .. } => {
+        MigrationOp::DropEnum { schema, name } => {
             vec![format!("DROP TYPE {};", qualified(schema, name))]
         }
         MigrationOp::CreateTable { table } => vec![create_table_sql(table)],
@@ -162,13 +210,13 @@ pub fn render_op(op: &MigrationOp) -> Vec<String> {
             schema,
             table,
             column,
-            data_type,
         } => vec![alter(
             schema,
             table,
             format!(
-                "ALTER COLUMN {c} TYPE {data_type} USING {c}::{data_type}",
-                c = quote_ident(column)
+                "ALTER COLUMN {c} TYPE {t} USING {c}::{t}",
+                c = quote_ident(&column.name),
+                t = column.data_type
             ),
         )],
         MigrationOp::SetColumnDefault {

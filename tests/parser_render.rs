@@ -356,3 +356,63 @@ fn ordinary_constraints_parse() {
     constraint(c, "c_qty_check");
     constraint(c, "c_p_id_fkey");
 }
+
+#[test]
+fn enum_columns_record_their_enum() {
+    let s = schema(
+        "CREATE SCHEMA app; CREATE TYPE mood AS ENUM ('a'); CREATE TYPE app.level AS ENUM ('x');\
+         CREATE TABLE t (a mood, b mood[], c app.level, d public.mood, e text);\
+         ALTER TABLE t ADD COLUMN f app.level;",
+    );
+    let refs: Vec<(&str, Vec<String>)> = table(&s, "public", "t")
+        .columns
+        .iter()
+        .map(|c| (c.name.as_str(), c.type_ref.clone()))
+        .collect();
+    let key = |s: &str, n: &str| vec![s.to_string(), n.to_string()];
+    assert_eq!(
+        refs,
+        vec![
+            ("a", key("public", "mood")),
+            ("b", key("public", "mood")),
+            ("c", key("app", "level")),
+            ("d", key("public", "mood")),
+            ("e", vec![]),
+            ("f", key("app", "level")),
+        ]
+    );
+}
+
+#[test]
+fn removed_enum_label_recreates_the_enum_through_text() {
+    let from = "CREATE TYPE mood AS ENUM ('a', 'b', 'c');\
+                CREATE TABLE t (id int PRIMARY KEY, m mood NOT NULL DEFAULT 'a', n mood DEFAULT 'b', o mood);";
+    let to = "CREATE TYPE mood AS ENUM ('c', 'a');\
+              CREATE TABLE t (id int PRIMARY KEY, m mood NOT NULL DEFAULT 'a', n mood DEFAULT 'c', o text);";
+    let plan = migraft::compute_diff(from, to, false).unwrap();
+    let step = &plan.steps[0];
+    assert!(matches!(step.op, MigrationOp::RecreateEnum { .. }));
+    assert!(plan.destructive);
+    assert_eq!(
+        step.statements,
+        vec![
+            "ALTER TYPE public.mood RENAME TO mood_migraft_old;",
+            "CREATE TYPE public.mood AS ENUM ('c', 'a');",
+            "ALTER TABLE public.t ALTER COLUMN m DROP DEFAULT;",
+            "ALTER TABLE public.t ALTER COLUMN m TYPE mood USING m::text::mood;",
+            "ALTER TABLE public.t ALTER COLUMN m SET DEFAULT 'a';",
+            "ALTER TABLE public.t ALTER COLUMN n DROP DEFAULT;",
+            "ALTER TABLE public.t ALTER COLUMN n TYPE mood USING n::text::mood;",
+            "ALTER TABLE public.t ALTER COLUMN o TYPE text USING o::text;",
+            "DROP TYPE public.mood_migraft_old;",
+        ]
+    );
+    let codes: Vec<_> = step
+        .hazards
+        .iter()
+        .map(|h| migraft::plan::hazard_code_name(h.code))
+        .collect();
+    assert_eq!(codes, vec!["EnumRecreationRequired", "ColumnTypeRewrite"]);
+    assert!(plan.steps[1..].iter().any(|s| s.statements
+        == vec!["ALTER TABLE public.t ALTER COLUMN n SET DEFAULT 'c';".to_string()]));
+}

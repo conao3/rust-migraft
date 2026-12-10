@@ -161,6 +161,12 @@ fn apply(client: &mut Client, plan: &migraft::Plan) {
 }
 
 fn check_pair(from: &str, to: &str) {
+    check_pair_seeded(from, to, "", None);
+}
+
+/// Like `check_pair`, but runs `seed` after the `from` DDL and checks that `query` returns the same rows
+/// before and after the migration.
+fn check_pair_seeded(from: &str, to: &str, seed: &str, query: Option<&str>) {
     let Some((config, mut admin)) = admin() else {
         eprintln!("MIGRAFT_POSTGRES is not set; skipping");
         return;
@@ -171,8 +177,17 @@ fn check_pair(from: &str, to: &str) {
         let mut before = create_database(&config, &mut admin, "before");
         let mut after = create_database(&config, &mut admin, "after");
         before.client.batch_execute(from).expect("from DDL runs");
+        before.client.batch_execute(seed).expect("seed runs");
         after.client.batch_execute(to).expect("to DDL runs");
+        let data_before = query.map(|q| rows(&mut before.client, q));
         apply(&mut before.client, &plan);
+        let data_after = query.map(|q| rows(&mut before.client, q));
+        assert_eq!(
+            data_before,
+            data_after,
+            "online={online}: rows changed\n--- plan\n{}",
+            migraft::output::diff_text(&plan)
+        );
         let migrated = catalog(&mut before.client);
         let target = catalog(&mut after.client);
         drop_database(&mut admin, before);
@@ -482,6 +497,86 @@ CREATE TABLE app.c (id int PRIMARY KEY, a int, b int, CONSTRAINT c_ab_fk FOREIGN
     );
 }
 
+const ENUM_V1: &str = r#"
+CREATE SCHEMA app;
+CREATE TYPE mood AS ENUM ('sad', 'ok', 'happy', 'gone');
+CREATE TYPE app.level AS ENUM ('low', 'high');
+CREATE TABLE p (m mood PRIMARY KEY);
+CREATE TABLE t (
+  id int PRIMARY KEY,
+  m mood NOT NULL DEFAULT 'ok',
+  n mood,
+  ms mood[] DEFAULT '{ok}',
+  lv app.level NOT NULL DEFAULT 'low',
+  leaving mood DEFAULT 'sad',
+  CONSTRAINT t_m_check CHECK (m <> 'sad'),
+  CONSTRAINT t_n_fk FOREIGN KEY (n) REFERENCES p (m)
+);
+CREATE TABLE app.u (id int PRIMARY KEY, lv app.level);
+CREATE INDEX t_happy ON t (id) WHERE m = 'happy';
+CREATE INDEX t_m ON t (m);
+CREATE UNIQUE INDEX t_id_m ON t (id, m);
+"#;
+
+const ENUM_V2: &str = r#"
+CREATE SCHEMA app;
+CREATE TYPE mood AS ENUM ('happy', 'ok', 'sad');
+CREATE TYPE app.level AS ENUM ('high', 'low');
+CREATE TABLE p (m mood PRIMARY KEY);
+CREATE TABLE t (
+  id int PRIMARY KEY,
+  m mood NOT NULL DEFAULT 'happy',
+  n mood,
+  ms mood[] DEFAULT '{ok}',
+  lv app.level NOT NULL DEFAULT 'low',
+  leaving text DEFAULT 'sad',
+  CONSTRAINT t_m_check CHECK (m <> 'sad'),
+  CONSTRAINT t_n_fk FOREIGN KEY (n) REFERENCES p (m)
+);
+CREATE TABLE app.u (id int PRIMARY KEY, lv app.level);
+CREATE INDEX t_happy ON t (id) WHERE m = 'happy';
+CREATE INDEX t_m ON t (m);
+CREATE UNIQUE INDEX t_id_m ON t (id, m);
+"#;
+
+const ENUM_ROWS: &str = r#"
+INSERT INTO p VALUES ('ok'), ('happy');
+INSERT INTO t VALUES (1, 'ok', 'ok', '{ok,happy}', 'high', 'gone'), (2, 'happy', 'happy', NULL, 'low', 'sad');
+INSERT INTO t (id, n) VALUES (3, NULL);
+INSERT INTO app.u VALUES (1, 'high'), (2, NULL);
+"#;
+
+const ENUM_QUERY: &str = "SELECT string_agg(concat_ws(':', id, m, n, ms, lv, leaving), ',' ORDER BY id) FROM t \
+     UNION ALL SELECT string_agg(concat_ws(':', id, lv), ',' ORDER BY id) FROM app.u";
+
+#[test]
+fn enum_labels_removed_or_reordered_with_rows() {
+    check_pair_seeded(ENUM_V1, ENUM_V2, ENUM_ROWS, Some(ENUM_QUERY));
+    check_pair_seeded(ENUM_V2, ENUM_V1, ENUM_ROWS, Some(ENUM_QUERY));
+    let unused = "CREATE TYPE s AS ENUM ('a', 'b', 'c'); CREATE TABLE t (id int PRIMARY KEY);";
+    check_pair(
+        unused,
+        "CREATE TYPE s AS ENUM ('c', 'a'); CREATE TABLE t (id int PRIMARY KEY);",
+    );
+    let typed = |labels: &str, ty: &str| {
+        format!(
+            "CREATE TYPE s AS ENUM ({labels}); CREATE TABLE t (id int PRIMARY KEY, v {ty} NOT NULL DEFAULT 'a');"
+        )
+    };
+    check_pair_seeded(
+        &typed("'a', 'b', 'c'", "s"),
+        &typed("'c', 'a'", "s"),
+        "INSERT INTO t VALUES (1, 'a'), (2, 'c'), (3, DEFAULT);",
+        Some("SELECT string_agg(id || '=' || v, ',' ORDER BY id) FROM t"),
+    );
+    check_pair_seeded(
+        &typed("'a', 'b', 'c'", "s"),
+        &typed("'c', 'a'", "text"),
+        "INSERT INTO t VALUES (1, 'a'), (2, 'b');",
+        Some("SELECT string_agg(id || '=' || v, ',' ORDER BY id) FROM t"),
+    );
+}
+
 #[test]
 fn quoted_identifiers() {
     check_pair(
@@ -544,6 +639,7 @@ struct TableSpec {
 struct Version {
     app: bool,
     mood: Option<usize>,
+    mood_reversed: bool,
     tables: Vec<TableSpec>,
 }
 
@@ -587,6 +683,7 @@ fn random_version(r: &mut Rng) -> Version {
     Version {
         app: r.chance(50),
         mood: r.chance(70).then(|| 1 + r.below(3) as usize),
+        mood_reversed: r.chance(30),
         tables: (0..4).map(|_| random_table(r)).collect(),
     }
 }
@@ -600,6 +697,7 @@ fn mutate(r: &mut Rng, v: &Version) -> Version {
     Version {
         app: mix(r, &v.app, fresh.app),
         mood,
+        mood_reversed: mix(r, &v.mood_reversed, fresh.mood_reversed),
         tables: v
             .tables
             .iter()
@@ -632,9 +730,13 @@ fn render(v: &Version) -> String {
         out.push("CREATE SCHEMA app;".to_string());
     }
     if let Some(n) = v.mood {
+        let mut labels = MOOD[..n].to_vec();
+        if v.mood_reversed {
+            labels.reverse();
+        }
         out.push(format!(
             "CREATE TYPE mood AS ENUM ({});",
-            MOOD[..n]
+            labels
                 .iter()
                 .map(|m| format!("'{m}'"))
                 .collect::<Vec<_>>()

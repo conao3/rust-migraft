@@ -22,8 +22,16 @@ def genSchemaName : Gen String := genOf ["public", "s"]
 def genTableName : Gen String := genOf ["t", "u"]
 def genColumnName : Gen String := genOf ["c", "d", "e"]
 
+def genColumnType : Gen (String × List String) := do
+  match (← Gen.choose Nat 0 3 (by omega)).val with
+  | 0 => pure ("integer", [])
+  | 1 => pure ("text", [])
+  | 2 => pure ("e", ["public", "e"])
+  | _ => pure ("s.f", ["s", "f"])
+
 def genColumn : Gen ColumnDef := do
-  pure ⟨← genColumnName, ← genOf ["integer", "text"], ← genBool, ← genOption (genOf ["0", "1"])⟩
+  let (ty, ref) ← genColumnType
+  pure ⟨← genColumnName, ty, ← genBool, ← genOption (genOf ["0", "1"]), ref⟩
 
 def genKind : Gen ConstraintKind := do
   match (← Gen.choose Nat 0 3 (by omega)).val with
@@ -51,17 +59,17 @@ def genOp : Gen MigrationOp := do
   let s ← genSchemaName
   let t ← genTableName
   let c ← genColumnName
-  match (← Gen.choose Nat 0 18 (by omega)).val with
+  match (← Gen.choose Nat 0 19 (by omega)).val with
   | 0 => pure (.createSchema s)
   | 1 => pure (.dropSchema s)
   | 2 => pure (.createEnum (← genEnum))
   | 3 => pure (.addEnumValue s (← genOf ["e", "f"]) (← genOf ["x", "y", "z"]))
-  | 4 => pure (.dropEnum s (← genOf ["e", "f"]) (← genBool))
+  | 4 => pure (.dropEnum s (← genOf ["e", "f"]))
   | 5 => pure (.createTable (← genTable))
   | 6 => pure (.dropTable s t)
   | 7 => pure (.addColumn s t (← genColumn))
   | 8 => pure (.dropColumn s t c)
-  | 9 => pure (.alterColumnType s t c (← genOf ["integer", "text"]))
+  | 9 => pure (.alterColumnType s t (← genColumn))
   | 10 => pure (.setColumnDefault s t c (← genOf ["0", "1"]))
   | 11 => pure (.dropColumnDefault s t c)
   | 12 => pure (.setColumnNotNull s t c (← genBool))
@@ -70,6 +78,7 @@ def genOp : Gen MigrationOp := do
   | 15 => pure (.validateConstraint s t (← genOf ["k1", "k2"]))
   | 16 => pure (.dropConstraint s t (← genOf ["k1", "k2"]))
   | 17 => pure (.createIndex (← genIndex) (← genBool))
+  | 18 => pure (.recreateEnum (← genEnum) [])
   | _ => pure (.dropIndex s (← genOf ["i", "j"]) (← genBool))
 
 instance : Inhabited Schema := ⟨⟨[], [], [], []⟩⟩

@@ -158,7 +158,7 @@ impl Builder {
         for elt in &stmt.table_elts {
             match elt.node.as_ref() {
                 Some(NodeEnum::ColumnDef(col)) => {
-                    let (column, constraints) = column_def(col)?;
+                    let (column, constraints) = column_def(col, &self.enums)?;
                     if table.columns.iter().any(|c| c.name == column.name) {
                         return Err(Error::Invalid(format!(
                             "column \"{}\" specified more than once",
@@ -202,14 +202,19 @@ impl Builder {
             .as_ref()
             .ok_or_else(|| Error::Syntax("ALTER TABLE without a name".into()))?;
         let (schema, name) = range_name(relation);
-        let table = self.find_table(&schema, &name).ok_or_else(|| {
-            Error::Invalid(format!("relation \"{schema}.{name}\" does not exist"))
-        })?;
+        let enums = &self.enums;
+        let table = self
+            .tables
+            .iter_mut()
+            .find(|t| t.schema == schema && t.name == name)
+            .ok_or_else(|| {
+                Error::Invalid(format!("relation \"{schema}.{name}\" does not exist"))
+            })?;
         for cmd in &stmt.cmds {
             let Some(NodeEnum::AlterTableCmd(cmd)) = cmd.node.as_ref() else {
                 continue;
             };
-            alter_table_cmd(table, cmd)?;
+            alter_table_cmd(table, cmd, enums)?;
         }
         Ok(())
     }
@@ -297,7 +302,11 @@ impl Builder {
     }
 }
 
-fn alter_table_cmd(table: &mut TableDef, cmd: &protobuf::AlterTableCmd) -> Result<(), Error> {
+fn alter_table_cmd(
+    table: &mut TableDef,
+    cmd: &protobuf::AlterTableCmd,
+    enums: &[EnumDef],
+) -> Result<(), Error> {
     let subtype = AlterTableType::try_from(cmd.subtype).unwrap_or(AlterTableType::Undefined);
     let column = |table: &mut TableDef, name: &str| -> Result<usize, Error> {
         table
@@ -313,7 +322,7 @@ fn alter_table_cmd(table: &mut TableDef, cmd: &protobuf::AlterTableCmd) -> Resul
         },
         AlterTableType::AtAddColumn => match cmd.def.as_ref().and_then(|d| d.node.as_ref()) {
             Some(NodeEnum::ColumnDef(col)) => {
-                let (column, constraints) = column_def(col)?;
+                let (column, constraints) = column_def(col, enums)?;
                 if table.columns.iter().any(|c| c.name == column.name) {
                     return Err(Error::Invalid(format!(
                         "column \"{}\" already exists",
@@ -354,7 +363,29 @@ fn alter_table_cmd(table: &mut TableDef, cmd: &protobuf::AlterTableCmd) -> Resul
     }
 }
 
-fn column_def(col: &protobuf::ColumnDef) -> Result<(ColumnDef, Vec<protobuf::Constraint>), Error> {
+/// The key of the enum that a column type names, alone or as an array, or an empty list.
+fn enum_ref(t: &protobuf::TypeName, enums: &[EnumDef]) -> Vec<String> {
+    let names: Vec<String> = t
+        .names
+        .iter()
+        .filter_map(|n| string_value(n).ok())
+        .collect();
+    let (schema, name) = match names.as_slice() {
+        [name] => ("public", name.as_str()),
+        [schema, name] => (schema.as_str(), name.as_str()),
+        _ => return Vec::new(),
+    };
+    if enums.iter().any(|e| e.schema == schema && e.name == name) {
+        vec![schema.to_string(), name.to_string()]
+    } else {
+        Vec::new()
+    }
+}
+
+fn column_def(
+    col: &protobuf::ColumnDef,
+    enums: &[EnumDef],
+) -> Result<(ColumnDef, Vec<protobuf::Constraint>), Error> {
     let type_name = col
         .type_name
         .as_ref()
@@ -377,6 +408,7 @@ fn column_def(col: &protobuf::ColumnDef) -> Result<(ColumnDef, Vec<protobuf::Con
             Some(node) => Some(expr_sql(node)?),
             None => None,
         },
+        type_ref: enum_ref(type_name, enums),
     };
     let mut rest = Vec::new();
     for c in &col.constraints {
