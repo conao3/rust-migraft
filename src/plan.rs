@@ -1,0 +1,155 @@
+use crate::error::Error;
+use crate::model::model::{
+    self, Hazard, HazardCode, HazardSeverity, LockLevel, MigrationOp, Schema,
+};
+use crate::parser::parse_schema;
+use crate::render::render_op;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Step {
+    pub order: usize,
+    pub phase: u64,
+    pub op: MigrationOp,
+    pub statements: Vec<String>,
+    pub lock_level: LockLevel,
+    pub transactional: bool,
+    pub hazards: Vec<Hazard>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Plan {
+    pub online: bool,
+    pub steps: Vec<Step>,
+    pub max_lock_level: Option<LockLevel>,
+    pub destructive: bool,
+}
+
+impl Plan {
+    pub fn hazard_count(&self) -> usize {
+        self.steps.iter().map(|s| s.hazards.len()).sum()
+    }
+
+    pub fn statement_count(&self) -> usize {
+        self.steps.iter().map(|s| s.statements.len()).sum()
+    }
+}
+
+pub fn compute_diff(from: &str, to: &str, online: bool) -> Result<Plan, Error> {
+    let before = parse_schema(from)?;
+    let after = parse_schema(to)?;
+    plan_between(&before, &after, online)
+}
+
+pub fn plan_between(before: &Schema, after: &Schema, online: bool) -> Result<Plan, Error> {
+    let planned = model::plan_migration(before.clone(), after.clone(), online);
+    let ops: Vec<MigrationOp> = planned.iter().map(|s| s.op.clone()).collect();
+    match model::apply_plan(before.clone(), ops) {
+        Ok(result) if &result == after => {}
+        Ok(_) => {
+            return Err(Error::Internal(
+                "the plan does not reach the target schema".into(),
+            ));
+        }
+        Err(e) => return Err(Error::Internal(format!("the plan does not apply: {e}"))),
+    }
+    let max_lock_level = if planned.is_empty() {
+        None
+    } else {
+        Some(model::max_lock_level(planned.clone()))
+    };
+    let destructive = planned
+        .iter()
+        .any(|s| model::is_destructive_op(s.op.clone()));
+    let steps = planned
+        .into_iter()
+        .enumerate()
+        .map(|(i, s)| Step {
+            order: i + 1,
+            phase: u64::try_from(model::op_phase(s.op.clone())).unwrap_or(u64::MAX),
+            statements: render_op(&s.op),
+            op: s.op,
+            lock_level: s.lock_level,
+            transactional: s.transactional,
+            hazards: s.hazards,
+        })
+        .collect();
+    Ok(Plan {
+        online,
+        steps,
+        max_lock_level,
+        destructive,
+    })
+}
+
+pub fn trace_plan(before: &Schema, ops: &[MigrationOp]) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut state = before.clone();
+    for (i, op) in ops.iter().enumerate() {
+        let step = model::classify_op(op.clone());
+        match model::apply_op(state.clone(), op.clone()) {
+            Ok(next) => {
+                lines.push(format!(
+                    "step {} applies: {} (lock {})",
+                    i + 1,
+                    model::op_object(op.clone()),
+                    lock_level_name(step.lock_level)
+                ));
+                state = next;
+            }
+            Err(e) => {
+                lines.push(format!("step {} fails: {e}", i + 1));
+                break;
+            }
+        }
+    }
+    lines
+}
+
+pub fn creation_ops(schema: &Schema) -> Vec<MigrationOp> {
+    let empty = Schema {
+        schemas: vec![],
+        enums: vec![],
+        tables: vec![],
+        indexes: vec![],
+    };
+    model::diff_schema(empty, schema.clone(), false)
+}
+
+pub fn lock_level_name(level: LockLevel) -> &'static str {
+    match level {
+        LockLevel::AccessShare => "ACCESS SHARE",
+        LockLevel::RowShare => "ROW SHARE",
+        LockLevel::RowExclusive => "ROW EXCLUSIVE",
+        LockLevel::ShareUpdateExclusive => "SHARE UPDATE EXCLUSIVE",
+        LockLevel::Share => "SHARE",
+        LockLevel::ShareRowExclusive => "SHARE ROW EXCLUSIVE",
+        LockLevel::Exclusive => "EXCLUSIVE",
+        LockLevel::AccessExclusive => "ACCESS EXCLUSIVE",
+    }
+}
+
+pub fn hazard_code_name(code: HazardCode) -> &'static str {
+    match code {
+        HazardCode::DropSchema => "DropSchema",
+        HazardCode::DropEnum => "DropEnum",
+        HazardCode::DropTable => "DropTable",
+        HazardCode::DropColumn => "DropColumn",
+        HazardCode::DropConstraint => "DropConstraint",
+        HazardCode::DropIndex => "DropIndex",
+        HazardCode::ColumnTypeRewrite => "ColumnTypeRewrite",
+        HazardCode::NotNullWithoutDefault => "NotNullWithoutDefault",
+        HazardCode::NotNullRequiresBackfill => "NotNullRequiresBackfill",
+        HazardCode::ConstraintValidationLock => "ConstraintValidationLock",
+        HazardCode::BlockingIndexBuild => "BlockingIndexBuild",
+        HazardCode::BlockingIndexDrop => "BlockingIndexDrop",
+        HazardCode::EnumRecreationRequired => "EnumRecreationRequired",
+    }
+}
+
+pub fn severity_name(severity: HazardSeverity) -> &'static str {
+    match severity {
+        HazardSeverity::Info => "Info",
+        HazardSeverity::Warning => "Warning",
+        HazardSeverity::Danger => "Danger",
+    }
+}

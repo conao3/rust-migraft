@@ -1,0 +1,319 @@
+use std::ffi::OsString;
+use std::io::Write;
+
+struct Outcome {
+    code: u8,
+    stdout: String,
+    stderr: String,
+}
+
+fn run_with(args: &[&str], stdin: &str) -> Outcome {
+    let mut argv: Vec<OsString> = vec!["migraft".into()];
+    argv.extend(args.iter().map(OsString::from));
+    let mut input = stdin.as_bytes();
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
+    let code = migraft::cli::run(argv, &mut input, &mut stdout, &mut stderr);
+    Outcome {
+        code,
+        stdout: String::from_utf8(stdout).unwrap(),
+        stderr: String::from_utf8(stderr).unwrap(),
+    }
+}
+
+fn run(args: &[&str]) -> Outcome {
+    run_with(args, "")
+}
+
+const FROM: &str = "CREATE TABLE users (id int PRIMARY KEY);";
+const TO: &str = "CREATE TABLE users (id int PRIMARY KEY, email text NOT NULL DEFAULT '');\
+                  CREATE INDEX users_email_idx ON users (email);";
+
+fn json(text: &str) -> serde_json::Value {
+    serde_json::from_str(text).unwrap()
+}
+
+#[test]
+fn help_at_every_level() {
+    for args in [
+        vec!["--help"],
+        vec!["help"],
+        vec!["migration", "--help"],
+        vec!["migration", "help"],
+        vec!["migration", "compute-diff", "--help"],
+        vec!["migration", "compute-diff", "help"],
+        vec!["migration", "inspect-schema", "help"],
+    ] {
+        let out = run(&args);
+        assert_eq!(out.code, 0, "{args:?}: {}", out.stderr);
+        assert!(out.stdout.contains("Usage:"), "{args:?}");
+    }
+    assert!(
+        run(&["migration", "compute-diff", "help"])
+            .stdout
+            .contains("--online")
+    );
+}
+
+#[test]
+fn version_is_printed() {
+    let out = run(&["--version"]);
+    assert_eq!(out.code, 0);
+    assert!(out.stdout.contains(migraft::version()));
+}
+
+#[test]
+fn grammar_errors_exit_252() {
+    for args in [
+        vec![],
+        vec!["migration"],
+        vec!["unknown"],
+        vec!["migration", "compute-diff", "--from", FROM],
+        vec![
+            "migration",
+            "compute-diff",
+            "--from",
+            FROM,
+            "--to",
+            TO,
+            "--output",
+            "yaml",
+        ],
+        vec!["migration", "compute-diff", "--bogus"],
+    ] {
+        assert_eq!(run(&args).code, 252, "{args:?}");
+    }
+}
+
+#[test]
+fn ddl_errors_exit_254() {
+    let syntax = run(&[
+        "migration",
+        "compute-diff",
+        "--from",
+        "CREATE TABLE (",
+        "--to",
+        TO,
+    ]);
+    assert_eq!(syntax.code, 254);
+    let trigger = run(&[
+        "migration",
+        "inspect-schema",
+        "--source",
+        "CREATE TRIGGER t BEFORE INSERT ON users FOR EACH ROW EXECUTE FUNCTION f();",
+    ]);
+    assert_eq!(trigger.code, 254);
+    assert!(
+        trigger.stderr.contains("CREATE TRIGGER"),
+        "{}",
+        trigger.stderr
+    );
+    let dialect = run(&[
+        "migration",
+        "compute-diff",
+        "--from",
+        FROM,
+        "--to",
+        TO,
+        "--dialect",
+        "mysql",
+    ]);
+    assert_eq!(dialect.code, 254);
+    assert!(dialect.stderr.contains("mysql"));
+}
+
+#[test]
+fn io_errors_exit_255() {
+    let out = run(&[
+        "migration",
+        "compute-diff",
+        "--from",
+        "file:///nonexistent/a.sql",
+        "--to",
+        TO,
+    ]);
+    assert_eq!(out.code, 255);
+    assert!(out.stderr.contains("/nonexistent/a.sql"));
+}
+
+#[test]
+fn file_urls_and_stdin_are_loaded() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("to.sql");
+    std::fs::File::create(&path)
+        .unwrap()
+        .write_all(TO.as_bytes())
+        .unwrap();
+    let to = format!("file://{}", path.display());
+    let from_file = run_with(
+        &[
+            "migration",
+            "compute-diff",
+            "--from",
+            "file:///dev/stdin",
+            "--to",
+            &to,
+        ],
+        FROM,
+    );
+    assert_eq!(from_file.code, 0, "{}", from_file.stderr);
+    let literal = run(&["migration", "compute-diff", "--from", FROM, "--to", TO]);
+    assert_eq!(from_file.stdout, literal.stdout);
+    assert_eq!(json(&literal.stdout)["Summary"]["StatementCount"], 2);
+}
+
+#[test]
+fn json_output_shape() {
+    let out = run(&["migration", "compute-diff", "--from", FROM, "--to", TO]);
+    assert_eq!(out.code, 0);
+    let v = json(&out.stdout);
+    assert_eq!(v["Dialect"], "postgres");
+    assert_eq!(v["Online"], false);
+    assert_eq!(v["Summary"]["HazardCount"], 1);
+    assert_eq!(v["Summary"]["MaxLockLevel"], "ACCESS EXCLUSIVE");
+    assert_eq!(v["Summary"]["Destructive"], false);
+    let statements = v["Statements"].as_array().unwrap();
+    assert_eq!(statements[0]["Order"], 1);
+    assert_eq!(
+        statements[0]["Sql"],
+        "ALTER TABLE public.users ADD COLUMN email text DEFAULT '' NOT NULL;"
+    );
+    assert_eq!(statements[1]["LockLevel"], "SHARE");
+    assert_eq!(statements[1]["Transactional"], true);
+    assert_eq!(statements[1]["Hazards"][0]["Code"], "BlockingIndexBuild");
+    assert_eq!(statements[1]["Hazards"][0]["Severity"], "Warning");
+    assert_eq!(
+        statements[1]["Hazards"][0]["Object"],
+        "public.users_email_idx"
+    );
+}
+
+#[test]
+fn online_flags() {
+    let args = ["migration", "compute-diff", "--from", FROM, "--to", TO];
+    let online = run(&[&args[..], &["--online"]].concat());
+    let v = json(&online.stdout);
+    assert_eq!(v["Online"], true);
+    assert_eq!(
+        v["Statements"][1]["Sql"],
+        "CREATE INDEX CONCURRENTLY users_email_idx ON public.users USING btree (email);"
+    );
+    assert_eq!(v["Statements"][1]["Transactional"], false);
+    assert_eq!(v["Statements"][1]["LockLevel"], "SHARE UPDATE EXCLUSIVE");
+    let last_wins = run(&[&args[..], &["--online", "--no-online"]].concat());
+    assert_eq!(json(&last_wins.stdout)["Online"], false);
+    let again = run(&[&args[..], &["--no-online", "--online"]].concat());
+    assert_eq!(json(&again.stdout)["Online"], true);
+}
+
+#[test]
+fn text_output_is_executable_sql() {
+    let out = run(&[
+        "migration",
+        "compute-diff",
+        "--from",
+        FROM,
+        "--to",
+        TO,
+        "--output",
+        "text",
+    ]);
+    assert_eq!(out.code, 0);
+    assert_eq!(
+        out.stdout,
+        "ALTER TABLE public.users ADD COLUMN email text DEFAULT '' NOT NULL;\n\n\
+         -- [BlockingIndexBuild] public.users_email_idx: Builds the index while blocking writes; use --online for CREATE INDEX CONCURRENTLY.\n\
+         CREATE INDEX users_email_idx ON public.users USING btree (email);\n"
+    );
+}
+
+#[test]
+fn empty_diff() {
+    for (format, expected) in [("text", Some("")), ("json", None), ("table", None)] {
+        let out = run(&[
+            "migration",
+            "compute-diff",
+            "--from",
+            TO,
+            "--to",
+            TO,
+            "--output",
+            format,
+        ]);
+        assert_eq!(out.code, 0);
+        if let Some(expected) = expected {
+            assert_eq!(out.stdout, expected);
+        }
+    }
+    let v = json(&run(&["migration", "compute-diff", "--from", TO, "--to", TO]).stdout);
+    assert_eq!(v["Summary"]["StatementCount"], 0);
+    assert_eq!(v["Statements"].as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn table_output() {
+    let out = run(&[
+        "--output",
+        "table",
+        "migration",
+        "compute-diff",
+        "--from",
+        FROM,
+        "--to",
+        TO,
+    ]);
+    assert_eq!(out.code, 0);
+    assert!(out.stdout.contains("ComputeDiff"));
+    assert!(out.stdout.contains("ACCESS EXCLUSIVE"));
+    let widths: Vec<usize> = out
+        .stdout
+        .lines()
+        .filter(|l| l.starts_with('+'))
+        .map(|l| l.chars().count())
+        .collect();
+    assert!(!widths.is_empty());
+}
+
+#[test]
+fn inspect_schema_outputs() {
+    let source = "CREATE TABLE users (id serial PRIMARY KEY, email varchar(255));";
+    let out = run(&["migration", "inspect-schema", "--source", source]);
+    assert_eq!(out.code, 0);
+    let v = json(&out.stdout);
+    let text = run(&[
+        "migration",
+        "inspect-schema",
+        "--source",
+        source,
+        "--output",
+        "text",
+    ]);
+    assert_eq!(text.code, 0);
+    assert!(
+        text.stdout.contains("CREATE TABLE public.users"),
+        "{}",
+        text.stdout
+    );
+    assert!(
+        text.stdout.contains("email character varying(255)"),
+        "{}",
+        text.stdout
+    );
+    assert!(v.to_string().contains("users_pkey"), "{v}");
+}
+
+#[test]
+fn debug_writes_to_stderr() {
+    let out = run(&[
+        "--debug",
+        "migration",
+        "compute-diff",
+        "--from",
+        FROM,
+        "--to",
+        TO,
+    ]);
+    assert_eq!(out.code, 0);
+    assert!(out.stderr.contains("[debug]"));
+    json(&out.stdout);
+}

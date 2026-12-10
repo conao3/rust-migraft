@@ -1,0 +1,236 @@
+use migraft::Error;
+use migraft::model::model::{ConstraintDef, ConstraintKind, MigrationOp, Schema, TableDef};
+use migraft::parser::{make_object_name, parse_schema, quote_ident};
+use migraft::render::render_op;
+
+fn schema(sql: &str) -> Schema {
+    parse_schema(sql).unwrap_or_else(|e| panic!("{e}"))
+}
+
+fn table<'a>(s: &'a Schema, schema: &str, name: &str) -> &'a TableDef {
+    s.tables
+        .iter()
+        .find(|t| t.schema == schema && t.name == name)
+        .unwrap()
+}
+
+fn constraint<'a>(t: &'a TableDef, name: &str) -> &'a ConstraintDef {
+    t.constraints
+        .iter()
+        .find(|c| c.name == name)
+        .unwrap_or_else(|| {
+            panic!(
+                "{name} not in {:?}",
+                t.constraints.iter().map(|c| &c.name).collect::<Vec<_>>()
+            )
+        })
+}
+
+#[test]
+fn types_are_canonical() {
+    let s = schema(
+        "CREATE TABLE t (a int, b int8, c varchar(10), d bool, e timestamptz, f float8, \
+         g numeric(10, 2), h int[], i double precision, j char(3), k serial, l timestamp)",
+    );
+    let types: Vec<(&str, &str)> = table(&s, "public", "t")
+        .columns
+        .iter()
+        .map(|c| (c.name.as_str(), c.data_type.as_str()))
+        .collect();
+    assert_eq!(
+        types,
+        vec![
+            ("a", "integer"),
+            ("b", "bigint"),
+            ("c", "character varying(10)"),
+            ("d", "boolean"),
+            ("e", "timestamp with time zone"),
+            ("f", "double precision"),
+            ("g", "numeric(10,2)"),
+            ("h", "integer[]"),
+            ("i", "double precision"),
+            ("j", "character(3)"),
+            ("k", "serial"),
+            ("l", "timestamp without time zone"),
+        ]
+    );
+}
+
+#[test]
+fn default_schema_and_default_names() {
+    let s = schema(
+        "CREATE SCHEMA app; CREATE TABLE app.p (id int PRIMARY KEY, code text UNIQUE);\
+         CREATE TABLE c (id int, p_id int REFERENCES app.p, qty int CHECK (qty > 0), \
+         CHECK (qty < 10 AND id > 0), UNIQUE (id, qty));\
+         CREATE INDEX ON c (qty);",
+    );
+    assert_eq!(s.schemas, vec!["app".to_string()]);
+    let p = table(&s, "app", "p");
+    assert!(matches!(
+        constraint(p, "p_pkey").kind,
+        ConstraintKind::PrimaryKey { .. }
+    ));
+    assert!(matches!(
+        constraint(p, "p_code_key").kind,
+        ConstraintKind::Unique { .. }
+    ));
+    assert!(!p.columns.iter().find(|c| c.name == "id").unwrap().nullable);
+    let c = table(&s, "public", "c");
+    match &constraint(c, "c_p_id_fkey").kind {
+        ConstraintKind::ForeignKey {
+            ref_schema,
+            ref_table,
+            on_delete,
+            ..
+        } => {
+            assert_eq!((ref_schema.as_str(), ref_table.as_str()), ("app", "p"));
+            assert_eq!(on_delete, "NO ACTION");
+        }
+        other => panic!("{other:?}"),
+    }
+    constraint(c, "c_qty_check");
+    constraint(c, "c_check");
+    constraint(c, "c_id_qty_key");
+    assert_eq!(s.indexes[0].name, "c_qty_idx");
+    assert_eq!(s.indexes[0].schema, "public");
+}
+
+#[test]
+fn alter_table_add_constraint_is_folded_in() {
+    let s = schema(
+        "CREATE TABLE a (id int); CREATE TABLE b (a_id int);\
+         ALTER TABLE ONLY a ADD CONSTRAINT a_pk PRIMARY KEY (id);\
+         ALTER TABLE b ADD CONSTRAINT b_a FOREIGN KEY (a_id) REFERENCES a (id) ON DELETE CASCADE;",
+    );
+    constraint(table(&s, "public", "a"), "a_pk");
+    match &constraint(table(&s, "public", "b"), "b_a").kind {
+        ConstraintKind::ForeignKey { on_delete, .. } => assert_eq!(on_delete, "CASCADE"),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn long_names_are_truncated_like_postgres() {
+    let long = "a".repeat(40);
+    assert_eq!(make_object_name(&long, &long, "fkey").len(), 63);
+    assert_eq!(make_object_name("t", "c", "fkey"), "t_c_fkey");
+}
+
+#[test]
+fn unsupported_statements_are_named() {
+    for (sql, name) in [
+        (
+            "CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW EXECUTE FUNCTION f();",
+            "CREATE TRIGGER",
+        ),
+        (
+            "CREATE FUNCTION f() RETURNS int LANGUAGE sql AS 'select 1';",
+            "CREATE FUNCTION",
+        ),
+        ("CREATE POLICY p ON x USING (true);", "CREATE POLICY"),
+        ("CREATE VIEW v AS SELECT 1;", "CREATE VIEW"),
+    ] {
+        match parse_schema(sql) {
+            Err(e @ Error::Unsupported(_)) => {
+                assert!(e.to_string().contains(name), "{e}");
+                assert_eq!(e.exit_code(), 254);
+            }
+            other => panic!("{sql}: {other:?}"),
+        }
+    }
+    assert!(matches!(
+        parse_schema("CREATE TABLE ("),
+        Err(Error::Syntax(_))
+    ));
+}
+
+#[test]
+fn duplicates_are_rejected() {
+    assert!(parse_schema("CREATE TABLE t (a int); CREATE TABLE t (b int);").is_err());
+    assert!(parse_schema("CREATE TABLE t (a int, a int);").is_err());
+}
+
+#[test]
+fn identifiers_are_quoted_when_needed() {
+    assert_eq!(quote_ident("users"), "users");
+    assert_eq!(quote_ident("User"), "\"User\"");
+    assert_eq!(quote_ident("order"), "\"order\"");
+    assert_eq!(quote_ident("a\"b"), "\"a\"\"b\"");
+    assert_eq!(quote_ident("1a"), "\"1a\"");
+}
+
+#[test]
+fn indexes_keep_expressions_and_options() {
+    let s = schema(
+        "CREATE TABLE t (a text, b int);\
+         CREATE UNIQUE INDEX CONCURRENTLY t_x ON t USING btree (lower(a), b DESC NULLS LAST) WHERE b > 0;",
+    );
+    let i = &s.indexes[0];
+    assert!(i.unique);
+    assert_eq!(
+        i.items,
+        vec!["(lower(a))".to_string(), "b DESC NULLS LAST".to_string()]
+    );
+    assert_eq!(i.where_clause.as_deref(), Some("b > 0"));
+}
+
+#[test]
+fn online_not_null_leaves_no_constraint_behind() {
+    let sql = render_op(&MigrationOp::SetColumnNotNull {
+        schema: "public".into(),
+        table: "users".into(),
+        column: "email".into(),
+        online: true,
+    });
+    assert_eq!(
+        sql,
+        vec![
+            "ALTER TABLE public.users ADD CONSTRAINT users_email_migraft_not_null CHECK (email IS NOT NULL) NOT VALID;",
+            "ALTER TABLE public.users VALIDATE CONSTRAINT users_email_migraft_not_null;",
+            "ALTER TABLE public.users ALTER COLUMN email SET NOT NULL;",
+            "ALTER TABLE public.users DROP CONSTRAINT users_email_migraft_not_null;",
+        ]
+    );
+    let plain = render_op(&MigrationOp::SetColumnNotNull {
+        schema: "public".into(),
+        table: "users".into(),
+        column: "email".into(),
+        online: false,
+    });
+    assert_eq!(
+        plain,
+        vec!["ALTER TABLE public.users ALTER COLUMN email SET NOT NULL;"]
+    );
+}
+
+#[test]
+fn rendering_quotes_identifiers_and_literals() {
+    let sql = render_op(&MigrationOp::AddEnumValue {
+        schema: "My Schema".into(),
+        name: "mood".into(),
+        value: "it's".into(),
+    });
+    assert_eq!(
+        sql,
+        vec!["ALTER TYPE \"My Schema\".mood ADD VALUE 'it''s';"]
+    );
+    let drop = render_op(&MigrationOp::DropIndex {
+        schema: "public".into(),
+        name: "Idx".into(),
+        concurrently: true,
+    });
+    assert_eq!(drop, vec!["DROP INDEX CONCURRENTLY public.\"Idx\";"]);
+}
+
+#[test]
+fn diff_of_identical_schemas_is_empty() {
+    let sql = "CREATE TYPE m AS ENUM ('a'); CREATE TABLE t (id int PRIMARY KEY, m m);";
+    for online in [false, true] {
+        assert!(
+            migraft::compute_diff(sql, sql, online)
+                .unwrap()
+                .steps
+                .is_empty()
+        );
+    }
+}

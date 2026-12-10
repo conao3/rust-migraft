@@ -1,0 +1,868 @@
+use crate::error::Error;
+use crate::model::model::{
+    ColumnDef, ConstraintDef, ConstraintKind, EnumDef, IndexDef, Schema, TableDef,
+};
+use pg_query::NodeEnum;
+use pg_query::protobuf::{
+    self, AlterTableType, ConstrType, KeywordKind, SortByDir, SortByNulls, a_const,
+};
+
+const MAX_IDENTIFIER: usize = 63;
+
+pub fn parse_schema(sql: &str) -> Result<Schema, Error> {
+    let parsed = pg_query::parse(sql, 0).map_err(|e| Error::Syntax(e.to_string()))?;
+    let mut builder = Builder::default();
+    for raw in &parsed.protobuf.stmts {
+        let Some(node) = raw.stmt.as_ref().and_then(|n| n.node.as_ref()) else {
+            continue;
+        };
+        builder.statement(node)?;
+    }
+    Ok(builder.finish())
+}
+
+#[derive(Default)]
+struct Builder {
+    schemas: Vec<String>,
+    enums: Vec<EnumDef>,
+    tables: Vec<TableDef>,
+    indexes: Vec<IndexDef>,
+}
+
+impl Builder {
+    fn finish(self) -> Schema {
+        crate::model::model::normalize_schema(Schema {
+            schemas: self.schemas,
+            enums: self.enums,
+            tables: self.tables,
+            indexes: self.indexes,
+        })
+    }
+
+    fn statement(&mut self, node: &NodeEnum) -> Result<(), Error> {
+        match node {
+            NodeEnum::CreateSchemaStmt(stmt) => self.create_schema(stmt),
+            NodeEnum::CreateEnumStmt(stmt) => self.create_enum(stmt),
+            NodeEnum::CreateStmt(stmt) => self.create_table(stmt),
+            NodeEnum::AlterTableStmt(stmt) => self.alter_table(stmt),
+            NodeEnum::IndexStmt(stmt) => self.create_index(stmt),
+            NodeEnum::VariableSetStmt(_) => Ok(()),
+            other => Err(Error::Unsupported(statement_name(other))),
+        }
+    }
+
+    fn create_schema(&mut self, stmt: &protobuf::CreateSchemaStmt) -> Result<(), Error> {
+        if !stmt.schema_elts.is_empty() {
+            return Err(Error::Unsupported(
+                "CREATE SCHEMA with schema elements".into(),
+            ));
+        }
+        let name = stmt.schemaname.clone();
+        if name.is_empty() {
+            return Err(Error::Unsupported("CREATE SCHEMA AUTHORIZATION".into()));
+        }
+        if name == "public" {
+            return Ok(());
+        }
+        if self.schemas.contains(&name) {
+            if stmt.if_not_exists {
+                return Ok(());
+            }
+            return Err(Error::Invalid(format!("schema \"{name}\" already exists")));
+        }
+        self.schemas.push(name);
+        Ok(())
+    }
+
+    fn create_enum(&mut self, stmt: &protobuf::CreateEnumStmt) -> Result<(), Error> {
+        let (schema, name) = qualified_name(&stmt.type_name)?;
+        let mut values = Vec::new();
+        for v in &stmt.vals {
+            let value = string_value(v)?;
+            if values.contains(&value) {
+                return Err(Error::Invalid(format!(
+                    "enum label \"{value}\" used more than once"
+                )));
+            }
+            values.push(value);
+        }
+        if self
+            .enums
+            .iter()
+            .any(|e| e.schema == schema && e.name == name)
+        {
+            return Err(Error::Invalid(format!(
+                "type \"{schema}.{name}\" already exists"
+            )));
+        }
+        self.enums.push(EnumDef {
+            schema,
+            name,
+            values,
+        });
+        Ok(())
+    }
+
+    fn create_table(&mut self, stmt: &protobuf::CreateStmt) -> Result<(), Error> {
+        let relation = stmt
+            .relation
+            .as_ref()
+            .ok_or_else(|| Error::Syntax("CREATE TABLE without a name".into()))?;
+        if !stmt.inh_relations.is_empty() {
+            return Err(Error::Unsupported("CREATE TABLE ... INHERITS".into()));
+        }
+        if stmt.partspec.is_some() || stmt.partbound.is_some() {
+            return Err(Error::Unsupported("partitioned tables".into()));
+        }
+        if stmt.of_typename.is_some() {
+            return Err(Error::Unsupported("CREATE TABLE ... OF type".into()));
+        }
+        match relation.relpersistence.as_str() {
+            "p" | "" => {}
+            "t" => return Err(Error::Unsupported("CREATE TEMPORARY TABLE".into())),
+            "u" => return Err(Error::Unsupported("CREATE UNLOGGED TABLE".into())),
+            other => return Err(Error::Unsupported(format!("relpersistence {other}"))),
+        }
+        let (schema, name) = range_name(relation);
+        if self.find_table(&schema, &name).is_some() {
+            if stmt.if_not_exists {
+                return Ok(());
+            }
+            return Err(Error::Invalid(format!(
+                "relation \"{schema}.{name}\" already exists"
+            )));
+        }
+        let mut table = TableDef {
+            schema,
+            name,
+            columns: Vec::new(),
+            constraints: Vec::new(),
+        };
+        let mut pending = Vec::new();
+        for elt in &stmt.table_elts {
+            match elt.node.as_ref() {
+                Some(NodeEnum::ColumnDef(col)) => {
+                    let (column, constraints) = column_def(col)?;
+                    if table.columns.iter().any(|c| c.name == column.name) {
+                        return Err(Error::Invalid(format!(
+                            "column \"{}\" specified more than once",
+                            column.name
+                        )));
+                    }
+                    for c in constraints {
+                        pending.push((Some(column.name.clone()), c));
+                    }
+                    table.columns.push(column);
+                }
+                Some(NodeEnum::Constraint(c)) => pending.push((None, c.as_ref().clone())),
+                Some(other) => return Err(Error::Unsupported(statement_name(other))),
+                None => {}
+            }
+        }
+        for c in &stmt.constraints {
+            if let Some(NodeEnum::Constraint(c)) = c.node.as_ref() {
+                pending.push((None, c.as_ref().clone()));
+            }
+        }
+        for (column, c) in pending {
+            add_constraint(&mut table, column.as_deref(), &c)?;
+        }
+        self.tables.push(table);
+        Ok(())
+    }
+
+    fn find_table(&mut self, schema: &str, name: &str) -> Option<&mut TableDef> {
+        self.tables
+            .iter_mut()
+            .find(|t| t.schema == schema && t.name == name)
+    }
+
+    fn alter_table(&mut self, stmt: &protobuf::AlterTableStmt) -> Result<(), Error> {
+        if stmt.objtype != protobuf::ObjectType::ObjectTable as i32 {
+            return Err(Error::Unsupported("ALTER of a non-table relation".into()));
+        }
+        let relation = stmt
+            .relation
+            .as_ref()
+            .ok_or_else(|| Error::Syntax("ALTER TABLE without a name".into()))?;
+        let (schema, name) = range_name(relation);
+        let table = self.find_table(&schema, &name).ok_or_else(|| {
+            Error::Invalid(format!("relation \"{schema}.{name}\" does not exist"))
+        })?;
+        for cmd in &stmt.cmds {
+            let Some(NodeEnum::AlterTableCmd(cmd)) = cmd.node.as_ref() else {
+                continue;
+            };
+            alter_table_cmd(table, cmd)?;
+        }
+        Ok(())
+    }
+
+    fn create_index(&mut self, stmt: &protobuf::IndexStmt) -> Result<(), Error> {
+        let relation = stmt
+            .relation
+            .as_ref()
+            .ok_or_else(|| Error::Syntax("CREATE INDEX without a table".into()))?;
+        if !stmt.index_including_params.is_empty() {
+            return Err(Error::Unsupported("CREATE INDEX ... INCLUDE".into()));
+        }
+        if stmt.nulls_not_distinct {
+            return Err(Error::Unsupported(
+                "CREATE INDEX ... NULLS NOT DISTINCT".into(),
+            ));
+        }
+        if !stmt.options.is_empty() {
+            return Err(Error::Unsupported("CREATE INDEX ... WITH".into()));
+        }
+        if !stmt.table_space.is_empty() {
+            return Err(Error::Unsupported("CREATE INDEX ... TABLESPACE".into()));
+        }
+        let (schema, table) = range_name(relation);
+        if self.find_table(&schema, &table).is_none() {
+            return Err(Error::Invalid(format!(
+                "relation \"{schema}.{table}\" does not exist"
+            )));
+        }
+        let mut items = Vec::new();
+        let mut columns = Vec::new();
+        for p in &stmt.index_params {
+            let Some(NodeEnum::IndexElem(elem)) = p.node.as_ref() else {
+                return Err(Error::Unsupported("index parameter".into()));
+            };
+            let (item, column) = index_item(elem)?;
+            items.push(item);
+            columns.push(column);
+        }
+        let name = if stmt.idxname.is_empty() {
+            let taken = |n: &str| {
+                self.indexes
+                    .iter()
+                    .any(|i| i.schema == schema && i.name == n)
+                    || self
+                        .tables
+                        .iter()
+                        .any(|t| t.schema == schema && t.name == n)
+            };
+            choose_name(&table, &columns.join("_"), "idx", taken)
+        } else {
+            stmt.idxname.clone()
+        };
+        if self
+            .indexes
+            .iter()
+            .any(|i| i.schema == schema && i.name == name)
+        {
+            if stmt.if_not_exists {
+                return Ok(());
+            }
+            return Err(Error::Invalid(format!(
+                "relation \"{schema}.{name}\" already exists"
+            )));
+        }
+        let where_clause = match stmt.where_clause.as_deref() {
+            Some(node) => Some(expr_sql(node)?),
+            None => None,
+        };
+        let method = if stmt.access_method.is_empty() {
+            "btree".to_string()
+        } else {
+            stmt.access_method.clone()
+        };
+        self.indexes.push(IndexDef {
+            schema,
+            table,
+            name,
+            unique: stmt.unique,
+            method,
+            items,
+            where_clause,
+        });
+        Ok(())
+    }
+}
+
+fn alter_table_cmd(table: &mut TableDef, cmd: &protobuf::AlterTableCmd) -> Result<(), Error> {
+    let subtype = AlterTableType::try_from(cmd.subtype).unwrap_or(AlterTableType::Undefined);
+    let column = |table: &mut TableDef, name: &str| -> Result<usize, Error> {
+        table
+            .columns
+            .iter()
+            .position(|c| c.name == name)
+            .ok_or_else(|| Error::Invalid(format!("column \"{name}\" does not exist")))
+    };
+    match subtype {
+        AlterTableType::AtAddConstraint => match cmd.def.as_ref().and_then(|d| d.node.as_ref()) {
+            Some(NodeEnum::Constraint(c)) => add_constraint(table, None, c),
+            _ => Err(Error::Syntax("ADD CONSTRAINT without a definition".into())),
+        },
+        AlterTableType::AtAddColumn => match cmd.def.as_ref().and_then(|d| d.node.as_ref()) {
+            Some(NodeEnum::ColumnDef(col)) => {
+                let (column, constraints) = column_def(col)?;
+                if table.columns.iter().any(|c| c.name == column.name) {
+                    return Err(Error::Invalid(format!(
+                        "column \"{}\" already exists",
+                        column.name
+                    )));
+                }
+                let name = column.name.clone();
+                table.columns.push(column);
+                for c in constraints {
+                    add_constraint(table, Some(&name), &c)?;
+                }
+                Ok(())
+            }
+            _ => Err(Error::Syntax("ADD COLUMN without a definition".into())),
+        },
+        AlterTableType::AtColumnDefault => {
+            let i = column(table, &cmd.name)?;
+            table.columns[i].default_expr = match cmd.def.as_deref() {
+                Some(node) => Some(expr_sql(node)?),
+                None => None,
+            };
+            Ok(())
+        }
+        AlterTableType::AtSetNotNull => {
+            let i = column(table, &cmd.name)?;
+            table.columns[i].nullable = false;
+            Ok(())
+        }
+        AlterTableType::AtDropNotNull => {
+            let i = column(table, &cmd.name)?;
+            table.columns[i].nullable = true;
+            Ok(())
+        }
+        other => Err(Error::Unsupported(format!(
+            "ALTER TABLE {}",
+            other.as_str_name()
+        ))),
+    }
+}
+
+fn column_def(col: &protobuf::ColumnDef) -> Result<(ColumnDef, Vec<protobuf::Constraint>), Error> {
+    let type_name = col
+        .type_name
+        .as_ref()
+        .ok_or_else(|| Error::Syntax(format!("column \"{}\" has no type", col.colname)))?;
+    if col.coll_clause.is_some() {
+        return Err(Error::Unsupported("COLLATE on a column".into()));
+    }
+    let (data_type, serial) = type_sql(type_name)?;
+    let mut column = ColumnDef {
+        name: col.colname.clone(),
+        data_type,
+        nullable: !(serial || col.is_not_null),
+        default_expr: match col.raw_default.as_deref() {
+            Some(node) => Some(expr_sql(node)?),
+            None => None,
+        },
+    };
+    let mut rest = Vec::new();
+    for c in &col.constraints {
+        let Some(NodeEnum::Constraint(c)) = c.node.as_ref() else {
+            continue;
+        };
+        match ConstrType::try_from(c.contype).unwrap_or(ConstrType::Undefined) {
+            ConstrType::ConstrNotnull => column.nullable = false,
+            ConstrType::ConstrNull => column.nullable = true,
+            ConstrType::ConstrDefault => {
+                column.default_expr = match c.raw_expr.as_deref() {
+                    Some(node) => Some(expr_sql(node)?),
+                    None => None,
+                }
+            }
+            ConstrType::ConstrIdentity => {
+                return Err(Error::Unsupported("GENERATED ... AS IDENTITY".into()));
+            }
+            ConstrType::ConstrGenerated => {
+                return Err(Error::Unsupported(
+                    "GENERATED ALWAYS AS (...) STORED".into(),
+                ));
+            }
+            _ => rest.push(c.as_ref().clone()),
+        }
+    }
+    if serial && column.default_expr.is_some() {
+        return Err(Error::Invalid(format!(
+            "multiple default values specified for column \"{}\"",
+            column.name
+        )));
+    }
+    Ok((column, rest))
+}
+
+fn add_constraint(
+    table: &mut TableDef,
+    column: Option<&str>,
+    c: &protobuf::Constraint,
+) -> Result<(), Error> {
+    if c.deferrable || c.initdeferred {
+        return Err(Error::Unsupported("DEFERRABLE constraints".into()));
+    }
+    let contype = ConstrType::try_from(c.contype).unwrap_or(ConstrType::Undefined);
+    let keys = |nodes: &[protobuf::Node]| -> Result<Vec<String>, Error> {
+        if nodes.is_empty() {
+            return Ok(column.map(|c| vec![c.to_string()]).unwrap_or_default());
+        }
+        nodes.iter().map(string_value).collect()
+    };
+    let (kind, label, cols) = match contype {
+        ConstrType::ConstrPrimary => {
+            if !c.including.is_empty() || !c.options.is_empty() || !c.indexname.is_empty() {
+                return Err(Error::Unsupported("PRIMARY KEY options".into()));
+            }
+            let cols = keys(&c.keys)?;
+            for name in &cols {
+                let col = table
+                    .columns
+                    .iter_mut()
+                    .find(|x| &x.name == name)
+                    .ok_or_else(|| {
+                        Error::Invalid(format!("column \"{name}\" named in key does not exist"))
+                    })?;
+                col.nullable = false;
+            }
+            (
+                ConstraintKind::PrimaryKey { columns: cols },
+                "pkey",
+                String::new(),
+            )
+        }
+        ConstrType::ConstrUnique => {
+            if !c.including.is_empty()
+                || !c.options.is_empty()
+                || !c.indexname.is_empty()
+                || c.nulls_not_distinct
+            {
+                return Err(Error::Unsupported("UNIQUE options".into()));
+            }
+            let cols = keys(&c.keys)?;
+            let joined = cols.join("_");
+            (ConstraintKind::Unique { columns: cols }, "key", joined)
+        }
+        ConstrType::ConstrForeign => {
+            let pk = c
+                .pktable
+                .as_ref()
+                .ok_or_else(|| Error::Syntax("REFERENCES without a table".into()))?;
+            if !matches!(c.fk_matchtype.as_str(), "" | "s") {
+                return Err(Error::Unsupported("FOREIGN KEY ... MATCH FULL".into()));
+            }
+            if !c.fk_del_set_cols.is_empty() {
+                return Err(Error::Unsupported("ON DELETE SET NULL (columns)".into()));
+            }
+            let cols = keys(&c.fk_attrs)?;
+            let (ref_schema, ref_table) = range_name(pk);
+            let ref_columns = c
+                .pk_attrs
+                .iter()
+                .map(string_value)
+                .collect::<Result<Vec<_>, _>>()?;
+            let joined = cols.join("_");
+            (
+                ConstraintKind::ForeignKey {
+                    columns: cols,
+                    ref_schema,
+                    ref_table,
+                    ref_columns,
+                    on_delete: fk_action(&c.fk_del_action)?,
+                    on_update: fk_action(&c.fk_upd_action)?,
+                },
+                "fkey",
+                joined,
+            )
+        }
+        ConstrType::ConstrCheck => {
+            if c.is_no_inherit {
+                return Err(Error::Unsupported("CHECK ... NO INHERIT".into()));
+            }
+            let expr = c
+                .raw_expr
+                .as_deref()
+                .ok_or_else(|| Error::Syntax("CHECK without an expression".into()))?;
+            let mut refs = Vec::new();
+            collect_columns(expr, &mut refs);
+            refs.dedup();
+            let mut distinct: Vec<String> = Vec::new();
+            for r in refs {
+                if !distinct.contains(&r) {
+                    distinct.push(r);
+                }
+            }
+            let col = if distinct.len() == 1 {
+                distinct.remove(0)
+            } else {
+                String::new()
+            };
+            (
+                ConstraintKind::Check {
+                    expr: expr_sql(expr)?,
+                },
+                "check",
+                col,
+            )
+        }
+        ConstrType::ConstrExclusion => {
+            return Err(Error::Unsupported("EXCLUDE constraints".into()));
+        }
+        ConstrType::ConstrAttrNotDeferrable | ConstrType::ConstrAttrImmediate => return Ok(()),
+        ConstrType::ConstrAttrDeferrable | ConstrType::ConstrAttrDeferred => {
+            return Err(Error::Unsupported("DEFERRABLE constraints".into()));
+        }
+        ConstrType::ConstrAttrEnforced => return Ok(()),
+        ConstrType::ConstrAttrNotEnforced => {
+            return Err(Error::Unsupported("NOT ENFORCED constraints".into()));
+        }
+        other => {
+            return Err(Error::Unsupported(format!(
+                "constraint {}",
+                other.as_str_name()
+            )));
+        }
+    };
+    if c.skip_validation {
+        return Err(Error::Unsupported("constraints declared NOT VALID".into()));
+    }
+    let name = if c.conname.is_empty() {
+        let taken = |n: &str| table.constraints.iter().any(|x| x.name == n);
+        choose_name(&table.name, &cols, label, taken)
+    } else {
+        c.conname.clone()
+    };
+    if table.constraints.iter().any(|x| x.name == name) {
+        return Err(Error::Invalid(format!(
+            "constraint \"{name}\" for relation \"{}\" already exists",
+            table.name
+        )));
+    }
+    if matches!(kind, ConstraintKind::PrimaryKey { .. })
+        && table
+            .constraints
+            .iter()
+            .any(|x| matches!(x.kind, ConstraintKind::PrimaryKey { .. }))
+    {
+        return Err(Error::Invalid(format!(
+            "multiple primary keys for table \"{}\" are not allowed",
+            table.name
+        )));
+    }
+    table.constraints.push(ConstraintDef { name, kind });
+    Ok(())
+}
+
+fn fk_action(code: &str) -> Result<String, Error> {
+    Ok(match code {
+        "" | "a" => "NO ACTION",
+        "r" => "RESTRICT",
+        "c" => "CASCADE",
+        "n" => "SET NULL",
+        "d" => "SET DEFAULT",
+        other => return Err(Error::Unsupported(format!("foreign key action {other}"))),
+    }
+    .to_string())
+}
+
+fn truncate_bytes(s: &str, max: usize) -> &str {
+    if s.len() <= max {
+        return s;
+    }
+    let mut end = max;
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}
+
+pub fn make_object_name(name1: &str, name2: &str, label: &str) -> String {
+    let overhead = label.len() + 1 + if name2.is_empty() { 0 } else { 1 };
+    let avail = MAX_IDENTIFIER - overhead;
+    let mut len1 = name1.len();
+    let mut len2 = name2.len();
+    while len1 + len2 > avail {
+        if len1 > len2 {
+            len1 -= 1;
+        } else {
+            len2 -= 1;
+        }
+    }
+    let n1 = truncate_bytes(name1, len1);
+    let n2 = truncate_bytes(name2, len2);
+    if n2.is_empty() {
+        format!("{n1}_{label}")
+    } else {
+        format!("{n1}_{n2}_{label}")
+    }
+}
+
+fn choose_name(name1: &str, name2: &str, label: &str, taken: impl Fn(&str) -> bool) -> String {
+    let mut pass = 0;
+    let mut modlabel = label.to_string();
+    loop {
+        let candidate = make_object_name(name1, name2, &modlabel);
+        if !taken(&candidate) {
+            return candidate;
+        }
+        pass += 1;
+        modlabel = format!("{label}{pass}");
+    }
+}
+
+fn collect_columns(node: &protobuf::Node, out: &mut Vec<String>) {
+    let Some(inner) = node.node.as_ref() else {
+        return;
+    };
+    if let NodeEnum::ColumnRef(cr) = inner {
+        if let Some(last) = cr.fields.last()
+            && let Some(NodeEnum::String(s)) = last.node.as_ref()
+        {
+            out.push(s.sval.clone());
+        }
+        return;
+    }
+    for (child, _, _, _) in inner.nodes() {
+        if let pg_query::NodeRef::ColumnRef(cr) = child
+            && let Some(last) = cr.fields.last()
+            && let Some(NodeEnum::String(s)) = last.node.as_ref()
+        {
+            out.push(s.sval.clone());
+        }
+    }
+}
+
+fn index_item(elem: &protobuf::IndexElem) -> Result<(String, String), Error> {
+    if !elem.collation.is_empty() || !elem.opclassopts.is_empty() {
+        return Err(Error::Unsupported(
+            "index COLLATE or operator class options".into(),
+        ));
+    }
+    let (mut item, column) = if !elem.name.is_empty() {
+        (quote_ident(&elem.name), elem.name.clone())
+    } else if let Some(expr) = elem.expr.as_deref() {
+        (format!("({})", expr_sql(expr)?), "expr".to_string())
+    } else {
+        return Err(Error::Syntax("empty index element".into()));
+    };
+    if !elem.opclass.is_empty() {
+        let names = elem
+            .opclass
+            .iter()
+            .map(string_value)
+            .collect::<Result<Vec<_>, _>>()?;
+        item.push(' ');
+        item.push_str(
+            &names
+                .iter()
+                .map(|n| quote_ident(n))
+                .collect::<Vec<_>>()
+                .join("."),
+        );
+    }
+    match SortByDir::try_from(elem.ordering).unwrap_or(SortByDir::SortbyDefault) {
+        SortByDir::SortbyDesc => item.push_str(" DESC"),
+        SortByDir::SortbyUsing => return Err(Error::Unsupported("ORDER BY USING".into())),
+        _ => {}
+    }
+    match SortByNulls::try_from(elem.nulls_ordering).unwrap_or(SortByNulls::SortbyNullsDefault) {
+        SortByNulls::SortbyNullsFirst => item.push_str(" NULLS FIRST"),
+        SortByNulls::SortbyNullsLast => item.push_str(" NULLS LAST"),
+        _ => {}
+    }
+    Ok((item, column))
+}
+
+pub fn expr_sql(node: &protobuf::Node) -> Result<String, Error> {
+    let select = protobuf::SelectStmt {
+        target_list: vec![protobuf::Node {
+            node: Some(NodeEnum::ResTarget(Box::new(protobuf::ResTarget {
+                name: String::new(),
+                indirection: vec![],
+                val: Some(Box::new(node.clone())),
+                location: 0,
+            }))),
+        }],
+        limit_option: protobuf::LimitOption::Default as i32,
+        op: protobuf::SetOperation::SetopNone as i32,
+        ..Default::default()
+    };
+    let text = NodeEnum::SelectStmt(Box::new(select))
+        .deparse(Default::default())
+        .map_err(|e| Error::Unsupported(format!("expression ({e})")))?;
+    text.strip_prefix("SELECT ")
+        .map(str::to_string)
+        .ok_or_else(|| Error::Unsupported("expression".into()))
+}
+
+fn string_value(node: &protobuf::Node) -> Result<String, Error> {
+    match node.node.as_ref() {
+        Some(NodeEnum::String(s)) => Ok(s.sval.clone()),
+        _ => Err(Error::Syntax("expected a name".into())),
+    }
+}
+
+fn qualified_name(names: &[protobuf::Node]) -> Result<(String, String), Error> {
+    let names = names
+        .iter()
+        .map(string_value)
+        .collect::<Result<Vec<_>, _>>()?;
+    match names.as_slice() {
+        [name] => Ok(("public".into(), name.clone())),
+        [schema, name] => Ok((schema.clone(), name.clone())),
+        _ => Err(Error::Unsupported("cross-database references".into())),
+    }
+}
+
+fn range_name(r: &protobuf::RangeVar) -> (String, String) {
+    let schema = if r.schemaname.is_empty() {
+        "public".to_string()
+    } else {
+        r.schemaname.clone()
+    };
+    (schema, r.relname.clone())
+}
+
+fn type_sql(t: &protobuf::TypeName) -> Result<(String, bool), Error> {
+    if t.setof || t.pct_type {
+        return Err(Error::Unsupported("SETOF or %TYPE column types".into()));
+    }
+    let mut names = t
+        .names
+        .iter()
+        .map(string_value)
+        .collect::<Result<Vec<_>, _>>()?;
+    if names.len() == 2 && (names[0] == "pg_catalog" || names[0] == "public") {
+        names.remove(0);
+    }
+    let mods = t
+        .typmods
+        .iter()
+        .map(|m| match m.node.as_ref() {
+            Some(NodeEnum::AConst(c)) => match c.val.as_ref() {
+                Some(a_const::Val::Ival(i)) => Ok(i.ival.to_string()),
+                _ => Err(Error::Unsupported("non-integer type modifier".into())),
+            },
+            Some(NodeEnum::ColumnRef(_)) => Err(Error::Unsupported("type modifier".into())),
+            _ => Err(Error::Unsupported("type modifier".into())),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let modifier = if mods.is_empty() {
+        String::new()
+    } else {
+        format!("({})", mods.join(","))
+    };
+    let mut serial = false;
+    let base = if names.len() == 1 {
+        let n = names[0].as_str();
+        let canonical = match n {
+            "int2" | "smallint" => Some("smallint"),
+            "int4" | "int" | "integer" => Some("integer"),
+            "int8" | "bigint" => Some("bigint"),
+            "float4" | "real" => Some("real"),
+            "float8" => Some("double precision"),
+            "bool" | "boolean" => Some("boolean"),
+            "numeric" | "decimal" => Some("numeric"),
+            "text" => Some("text"),
+            "uuid" => Some("uuid"),
+            "date" => Some("date"),
+            "json" => Some("json"),
+            "jsonb" => Some("jsonb"),
+            "bytea" => Some("bytea"),
+            "inet" => Some("inet"),
+            "cidr" => Some("cidr"),
+            "interval" => Some("interval"),
+            "money" => Some("money"),
+            _ => None,
+        };
+        let with_mod = |base: &str| format!("{base}{modifier}");
+        match (n, canonical) {
+            ("serial" | "serial4", _) => {
+                serial = true;
+                "serial".to_string()
+            }
+            ("bigserial" | "serial8", _) => {
+                serial = true;
+                "bigserial".to_string()
+            }
+            ("smallserial" | "serial2", _) => {
+                serial = true;
+                "smallserial".to_string()
+            }
+            ("varchar", _) => with_mod("character varying"),
+            ("bpchar", _) => with_mod("character"),
+            ("bit", _) => with_mod("bit"),
+            ("varbit", _) => with_mod("bit varying"),
+            ("timestamptz", _) => format!("timestamp{modifier} with time zone"),
+            ("timestamp", _) => format!("timestamp{modifier} without time zone"),
+            ("timetz", _) => format!("time{modifier} with time zone"),
+            ("time", _) => format!("time{modifier} without time zone"),
+            (_, Some(base)) => with_mod(base),
+            _ => with_mod(&quote_ident(n)),
+        }
+    } else {
+        let qualified = names
+            .iter()
+            .map(|n| quote_ident(n))
+            .collect::<Vec<_>>()
+            .join(".");
+        format!("{qualified}{modifier}")
+    };
+    let dims = "[]".repeat(t.array_bounds.len());
+    if serial && !dims.is_empty() {
+        return Err(Error::Unsupported("arrays of serial".into()));
+    }
+    Ok((format!("{base}{dims}"), serial))
+}
+
+pub fn quote_ident(name: &str) -> String {
+    let plain = !name.is_empty()
+        && name
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_lowercase() || c == '_')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '$');
+    let keyword_ok = plain
+        && pg_query::scan(name)
+            .map(|r| {
+                r.tokens.len() == 1
+                    && matches!(
+                        KeywordKind::try_from(r.tokens[0].keyword_kind),
+                        Ok(KeywordKind::NoKeyword) | Ok(KeywordKind::UnreservedKeyword)
+                    )
+            })
+            .unwrap_or(false);
+    if keyword_ok {
+        name.to_string()
+    } else {
+        format!("\"{}\"", name.replace('"', "\"\""))
+    }
+}
+
+fn statement_name(node: &NodeEnum) -> String {
+    let debug = format!("{node:?}");
+    let name = debug.split('(').next().unwrap_or("statement");
+    match name {
+        "CreateTrigStmt" => "CREATE TRIGGER".into(),
+        "CreateFunctionStmt" => "CREATE FUNCTION".into(),
+        "CreatePolicyStmt" => "CREATE POLICY".into(),
+        "ViewStmt" => "CREATE VIEW".into(),
+        "CreateSeqStmt" => "CREATE SEQUENCE".into(),
+        "CreateExtensionStmt" => "CREATE EXTENSION".into(),
+        "CreateDomainStmt" => "CREATE DOMAIN".into(),
+        "CompositeTypeStmt" => "CREATE TYPE ... AS (composite)".into(),
+        "CreateRangeStmt" => "CREATE TYPE ... AS RANGE".into(),
+        "DropStmt" => "DROP".into(),
+        "InsertStmt" => "INSERT".into(),
+        "UpdateStmt" => "UPDATE".into(),
+        "DeleteStmt" => "DELETE".into(),
+        "SelectStmt" => "SELECT".into(),
+        "CommentStmt" => "COMMENT ON".into(),
+        "GrantStmt" => "GRANT".into(),
+        "AlterOwnerStmt" => "ALTER ... OWNER TO".into(),
+        "CreateTableAsStmt" => "CREATE TABLE AS / CREATE MATERIALIZED VIEW".into(),
+        "AlterEnumStmt" => "ALTER TYPE".into(),
+        "RenameStmt" => "RENAME".into(),
+        "DoStmt" => "DO".into(),
+        "TransactionStmt" => "BEGIN/COMMIT".into(),
+        other => other.to_string(),
+    }
+}

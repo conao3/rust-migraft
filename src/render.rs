@@ -1,0 +1,278 @@
+use crate::model::model::{
+    ColumnDef, ConstraintDef, ConstraintKind, IndexDef, MigrationOp, TableDef,
+};
+use crate::parser::{make_object_name, quote_ident};
+
+pub fn qualified(schema: &str, name: &str) -> String {
+    format!("{}.{}", quote_ident(schema), quote_ident(name))
+}
+
+fn quote_literal(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "''"))
+}
+
+fn idents(names: &[String]) -> String {
+    names
+        .iter()
+        .map(|n| quote_ident(n))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+pub fn column_sql(c: &ColumnDef) -> String {
+    let mut sql = format!("{} {}", quote_ident(&c.name), c.data_type);
+    if let Some(d) = &c.default_expr {
+        sql.push_str(" DEFAULT ");
+        sql.push_str(d);
+    }
+    if !c.nullable {
+        sql.push_str(" NOT NULL");
+    }
+    sql
+}
+
+pub fn constraint_body(kind: &ConstraintKind) -> String {
+    match kind {
+        ConstraintKind::PrimaryKey { columns } => format!("PRIMARY KEY ({})", idents(columns)),
+        ConstraintKind::Unique { columns } => format!("UNIQUE ({})", idents(columns)),
+        ConstraintKind::ForeignKey {
+            columns,
+            ref_schema,
+            ref_table,
+            ref_columns,
+            on_delete,
+            on_update,
+        } => {
+            let mut sql = format!(
+                "FOREIGN KEY ({}) REFERENCES {}",
+                idents(columns),
+                qualified(ref_schema, ref_table)
+            );
+            if !ref_columns.is_empty() {
+                sql.push_str(&format!(" ({})", idents(ref_columns)));
+            }
+            if on_delete != "NO ACTION" {
+                sql.push_str(&format!(" ON DELETE {on_delete}"));
+            }
+            if on_update != "NO ACTION" {
+                sql.push_str(&format!(" ON UPDATE {on_update}"));
+            }
+            sql
+        }
+        ConstraintKind::Check { expr } => format!("CHECK ({expr})"),
+    }
+}
+
+fn constraint_sql(c: &ConstraintDef) -> String {
+    format!(
+        "CONSTRAINT {} {}",
+        quote_ident(&c.name),
+        constraint_body(&c.kind)
+    )
+}
+
+pub fn create_table_sql(t: &TableDef) -> String {
+    let mut parts: Vec<String> = t.columns.iter().map(column_sql).collect();
+    parts.extend(t.constraints.iter().map(constraint_sql));
+    if parts.is_empty() {
+        format!("CREATE TABLE {} ();", qualified(&t.schema, &t.name))
+    } else {
+        format!(
+            "CREATE TABLE {} (\n  {}\n);",
+            qualified(&t.schema, &t.name),
+            parts.join(",\n  ")
+        )
+    }
+}
+
+pub fn create_index_sql(i: &IndexDef, concurrently: bool) -> String {
+    let mut sql = format!(
+        "CREATE {}INDEX {}{} ON {} USING {} ({})",
+        if i.unique { "UNIQUE " } else { "" },
+        if concurrently { "CONCURRENTLY " } else { "" },
+        quote_ident(&i.name),
+        qualified(&i.schema, &i.table),
+        quote_ident(&i.method),
+        i.items.join(", ")
+    );
+    if let Some(w) = &i.where_clause {
+        sql.push_str(" WHERE ");
+        sql.push_str(w);
+    }
+    sql.push(';');
+    sql
+}
+
+pub fn not_null_check_name(table: &str, column: &str) -> String {
+    make_object_name(table, column, "migraft_not_null")
+}
+
+pub fn render_op(op: &MigrationOp) -> Vec<String> {
+    let alter = |schema: &str, table: &str, rest: String| {
+        format!("ALTER TABLE {} {rest};", qualified(schema, table))
+    };
+    match op {
+        MigrationOp::CreateSchema { name } => vec![format!("CREATE SCHEMA {};", quote_ident(name))],
+        MigrationOp::DropSchema { name } => vec![format!("DROP SCHEMA {};", quote_ident(name))],
+        MigrationOp::CreateEnum { r#enum } => vec![format!(
+            "CREATE TYPE {} AS ENUM ({});",
+            qualified(&r#enum.schema, &r#enum.name),
+            r#enum
+                .values
+                .iter()
+                .map(|v| quote_literal(v))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )],
+        MigrationOp::AddEnumValue {
+            schema,
+            name,
+            value,
+        } => vec![format!(
+            "ALTER TYPE {} ADD VALUE {};",
+            qualified(schema, name),
+            quote_literal(value)
+        )],
+        MigrationOp::DropEnum { schema, name, .. } => {
+            vec![format!("DROP TYPE {};", qualified(schema, name))]
+        }
+        MigrationOp::CreateTable { table } => vec![create_table_sql(table)],
+        MigrationOp::DropTable { schema, name } => {
+            vec![format!("DROP TABLE {};", qualified(schema, name))]
+        }
+        MigrationOp::AddColumn {
+            schema,
+            table,
+            column,
+        } => vec![alter(
+            schema,
+            table,
+            format!("ADD COLUMN {}", column_sql(column)),
+        )],
+        MigrationOp::DropColumn {
+            schema,
+            table,
+            column,
+        } => vec![alter(
+            schema,
+            table,
+            format!("DROP COLUMN {}", quote_ident(column)),
+        )],
+        MigrationOp::AlterColumnType {
+            schema,
+            table,
+            column,
+            data_type,
+        } => vec![alter(
+            schema,
+            table,
+            format!(
+                "ALTER COLUMN {c} TYPE {data_type} USING {c}::{data_type}",
+                c = quote_ident(column)
+            ),
+        )],
+        MigrationOp::SetColumnDefault {
+            schema,
+            table,
+            column,
+            expr,
+        } => vec![alter(
+            schema,
+            table,
+            format!("ALTER COLUMN {} SET DEFAULT {expr}", quote_ident(column)),
+        )],
+        MigrationOp::DropColumnDefault {
+            schema,
+            table,
+            column,
+        } => vec![alter(
+            schema,
+            table,
+            format!("ALTER COLUMN {} DROP DEFAULT", quote_ident(column)),
+        )],
+        MigrationOp::SetColumnNotNull {
+            schema,
+            table,
+            column,
+            online,
+        } => {
+            let set = alter(
+                schema,
+                table,
+                format!("ALTER COLUMN {} SET NOT NULL", quote_ident(column)),
+            );
+            if *online {
+                let check = quote_ident(&not_null_check_name(table, column));
+                vec![
+                    alter(
+                        schema,
+                        table,
+                        format!(
+                            "ADD CONSTRAINT {check} CHECK ({} IS NOT NULL) NOT VALID",
+                            quote_ident(column)
+                        ),
+                    ),
+                    alter(schema, table, format!("VALIDATE CONSTRAINT {check}")),
+                    set,
+                    alter(schema, table, format!("DROP CONSTRAINT {check}")),
+                ]
+            } else {
+                vec![set]
+            }
+        }
+        MigrationOp::DropColumnNotNull {
+            schema,
+            table,
+            column,
+        } => vec![alter(
+            schema,
+            table,
+            format!("ALTER COLUMN {} DROP NOT NULL", quote_ident(column)),
+        )],
+        MigrationOp::AddConstraint {
+            schema,
+            table,
+            constraint,
+            not_valid,
+        } => vec![alter(
+            schema,
+            table,
+            format!(
+                "ADD {}{}",
+                constraint_sql(constraint),
+                if *not_valid { " NOT VALID" } else { "" }
+            ),
+        )],
+        MigrationOp::ValidateConstraint {
+            schema,
+            table,
+            name,
+        } => vec![alter(
+            schema,
+            table,
+            format!("VALIDATE CONSTRAINT {}", quote_ident(name)),
+        )],
+        MigrationOp::DropConstraint {
+            schema,
+            table,
+            name,
+        } => vec![alter(
+            schema,
+            table,
+            format!("DROP CONSTRAINT {}", quote_ident(name)),
+        )],
+        MigrationOp::CreateIndex {
+            index,
+            concurrently,
+        } => vec![create_index_sql(index, *concurrently)],
+        MigrationOp::DropIndex {
+            schema,
+            name,
+            concurrently,
+        } => vec![format!(
+            "DROP INDEX {}{};",
+            if *concurrently { "CONCURRENTLY " } else { "" },
+            qualified(schema, name)
+        )],
+    }
+}
