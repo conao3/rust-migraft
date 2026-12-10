@@ -163,6 +163,23 @@ fn file_urls_and_stdin_are_loaded() {
 }
 
 #[test]
+fn stdin_cannot_be_read_twice() {
+    let out = run_with(
+        &[
+            "migration",
+            "compute-diff",
+            "--from",
+            "file:///dev/stdin",
+            "--to",
+            "file:///dev/stdin",
+        ],
+        "CREATE TABLE t (a int);",
+    );
+    assert_eq!(out.code, 252, "stdout={} stderr={}", out.stdout, out.stderr);
+    assert!(out.stderr.contains("file:///dev/stdin"), "{}", out.stderr);
+}
+
+#[test]
 fn json_output_shape() {
     let out = run(&["migration", "compute-diff", "--from", FROM, "--to", TO]);
     assert_eq!(out.code, 0);
