@@ -43,6 +43,7 @@
               pkgs.lean4
               pkgs.gnumake
               pkgs.postgresql_17
+              pkgs.rustPlatform.bindgenHook
               leanfran
               cargo-leanfran
             ];
@@ -54,6 +55,7 @@
             src = ./.;
             cargoLock.lockFile = ./Cargo.lock;
             doCheck = false;
+            nativeBuildInputs = [ pkgs.rustPlatform.bindgenHook ];
             dontCargoUseSystemLibs = true;
             LEANFRAN_OFFLINE = "1";
             meta.mainProgram = "migraft";
