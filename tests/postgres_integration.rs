@@ -454,6 +454,22 @@ fn quoted_identifiers() {
     );
 }
 
+#[test]
+fn unnamed_expression_index_is_dropped() {
+    check_pair(
+        "CREATE TABLE u (email text); CREATE INDEX ON u (lower(email));",
+        "CREATE TABLE u (email text);",
+    );
+}
+
+#[test]
+fn interval_field_types_migrate() {
+    check_pair(
+        "CREATE TABLE t (a interval YEAR, b interval DAY TO SECOND(3), c interval(2));",
+        "CREATE TABLE t (a interval MONTH, b interval HOUR TO MINUTE, c interval);",
+    );
+}
+
 struct Rng(u64);
 
 impl Rng {

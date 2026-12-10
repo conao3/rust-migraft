@@ -4,7 +4,8 @@ use crate::model::model::{
 };
 use pg_query::NodeEnum;
 use pg_query::protobuf::{
-    self, AlterTableType, ConstrType, KeywordKind, SortByDir, SortByNulls, a_const,
+    self, AlterTableType, ConstrType, KeywordKind, OnCommitAction, SortByDir, SortByNulls,
+    VariableSetKind, a_const,
 };
 
 const MAX_IDENTIFIER: usize = 63;
@@ -46,7 +47,7 @@ impl Builder {
             NodeEnum::CreateStmt(stmt) => self.create_table(stmt),
             NodeEnum::AlterTableStmt(stmt) => self.alter_table(stmt),
             NodeEnum::IndexStmt(stmt) => self.create_index(stmt),
-            NodeEnum::VariableSetStmt(_) => Ok(()),
+            NodeEnum::VariableSetStmt(stmt) => check_variable_set(stmt),
             other => Err(Error::Unsupported(statement_name(other))),
         }
     }
@@ -116,6 +117,21 @@ impl Builder {
         }
         if stmt.of_typename.is_some() {
             return Err(Error::Unsupported("CREATE TABLE ... OF type".into()));
+        }
+        if !stmt.options.is_empty() {
+            return Err(Error::Unsupported("CREATE TABLE ... WITH".into()));
+        }
+        if !stmt.tablespacename.is_empty() {
+            return Err(Error::Unsupported("CREATE TABLE ... TABLESPACE".into()));
+        }
+        if !stmt.access_method.is_empty() {
+            return Err(Error::Unsupported("CREATE TABLE ... USING".into()));
+        }
+        if !matches!(
+            OnCommitAction::try_from(stmt.oncommit),
+            Ok(OnCommitAction::Undefined | OnCommitAction::OncommitNoop)
+        ) {
+            return Err(Error::Unsupported("CREATE TABLE ... ON COMMIT".into()));
         }
         match relation.relpersistence.as_str() {
             "p" | "" => {}
@@ -346,6 +362,12 @@ fn column_def(col: &protobuf::ColumnDef) -> Result<(ColumnDef, Vec<protobuf::Con
     if col.coll_clause.is_some() {
         return Err(Error::Unsupported("COLLATE on a column".into()));
     }
+    if !col.compression.is_empty() {
+        return Err(Error::Unsupported("column COMPRESSION".into()));
+    }
+    if !col.storage_name.is_empty() {
+        return Err(Error::Unsupported("column STORAGE".into()));
+    }
     let (data_type, serial) = type_sql(type_name)?;
     let mut column = ColumnDef {
         name: col.colname.clone(),
@@ -398,6 +420,15 @@ fn add_constraint(
     if c.deferrable || c.initdeferred {
         return Err(Error::Unsupported("DEFERRABLE constraints".into()));
     }
+    if !c.indexspace.is_empty() {
+        return Err(Error::Unsupported("USING INDEX TABLESPACE".into()));
+    }
+    if c.without_overlaps {
+        return Err(Error::Unsupported("WITHOUT OVERLAPS constraints".into()));
+    }
+    if c.fk_with_period || c.pk_with_period {
+        return Err(Error::Unsupported("PERIOD foreign key constraints".into()));
+    }
     let contype = ConstrType::try_from(c.contype).unwrap_or(ConstrType::Undefined);
     let keys = |nodes: &[protobuf::Node]| -> Result<Vec<String>, Error> {
         if nodes.is_empty() {
@@ -440,6 +471,9 @@ fn add_constraint(
             (ConstraintKind::Unique { columns: cols }, "key", joined)
         }
         ConstrType::ConstrForeign => {
+            if !c.is_enforced {
+                return Err(Error::Unsupported("NOT ENFORCED constraints".into()));
+            }
             let pk = c
                 .pktable
                 .as_ref()
@@ -472,6 +506,9 @@ fn add_constraint(
             )
         }
         ConstrType::ConstrCheck => {
+            if !c.is_enforced {
+                return Err(Error::Unsupported("NOT ENFORCED constraints".into()));
+            }
             if c.is_no_inherit {
                 return Err(Error::Unsupported("CHECK ... NO INHERIT".into()));
             }
@@ -637,7 +674,8 @@ fn index_item(elem: &protobuf::IndexElem) -> Result<(String, String), Error> {
     let (mut item, column) = if !elem.name.is_empty() {
         (quote_ident(&elem.name), elem.name.clone())
     } else if let Some(expr) = elem.expr.as_deref() {
-        (format!("({})", expr_sql(expr)?), "expr".to_string())
+        let col = index_expr_colname(expr).unwrap_or_else(|| "expr".to_string());
+        (format!("({})", expr_sql(expr)?), col)
     } else {
         return Err(Error::Syntax("empty index element".into()));
     };
@@ -731,22 +769,29 @@ fn type_sql(t: &protobuf::TypeName) -> Result<(String, bool), Error> {
     if names.len() == 2 && (names[0] == "pg_catalog" || names[0] == "public") {
         names.remove(0);
     }
-    let mods = t
+    let raw_mods = t
         .typmods
         .iter()
         .map(|m| match m.node.as_ref() {
             Some(NodeEnum::AConst(c)) => match c.val.as_ref() {
-                Some(a_const::Val::Ival(i)) => Ok(i.ival.to_string()),
+                Some(a_const::Val::Ival(i)) => Ok(i.ival),
                 _ => Err(Error::Unsupported("non-integer type modifier".into())),
             },
             Some(NodeEnum::ColumnRef(_)) => Err(Error::Unsupported("type modifier".into())),
             _ => Err(Error::Unsupported("type modifier".into())),
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let modifier = if mods.is_empty() {
+    let modifier = if raw_mods.is_empty() {
         String::new()
     } else {
-        format!("({})", mods.join(","))
+        format!(
+            "({})",
+            raw_mods
+                .iter()
+                .map(i32::to_string)
+                .collect::<Vec<_>>()
+                .join(",")
+        )
     };
     let mut serial = false;
     let base = if names.len() == 1 {
@@ -793,6 +838,7 @@ fn type_sql(t: &protobuf::TypeName) -> Result<(String, bool), Error> {
             ("timestamp", _) => format!("timestamp{modifier} without time zone"),
             ("timetz", _) => format!("time{modifier} with time zone"),
             ("time", _) => format!("time{modifier} without time zone"),
+            ("interval", _) => interval_sql(&raw_mods)?,
             (_, Some(base)) => with_mod(base),
             _ => with_mod(&quote_ident(n)),
         }
@@ -809,6 +855,86 @@ fn type_sql(t: &protobuf::TypeName) -> Result<(String, bool), Error> {
         return Err(Error::Unsupported("arrays of serial".into()));
     }
     Ok((format!("{base}{dims}"), serial))
+}
+
+fn check_variable_set(stmt: &protobuf::VariableSetStmt) -> Result<(), Error> {
+    if !stmt.name.eq_ignore_ascii_case("search_path") {
+        return Ok(());
+    }
+    match VariableSetKind::try_from(stmt.kind).unwrap_or(VariableSetKind::Undefined) {
+        VariableSetKind::VarSetDefault
+        | VariableSetKind::VarReset
+        | VariableSetKind::VarResetAll => Ok(()),
+        VariableSetKind::VarSetValue => {
+            let mut saw_public = false;
+            for arg in &stmt.args {
+                let value = match arg.node.as_ref() {
+                    Some(NodeEnum::AConst(c)) => match c.val.as_ref() {
+                        Some(a_const::Val::Sval(s)) => s.sval.as_str(),
+                        _ => return Err(Error::Unsupported("SET search_path".into())),
+                    },
+                    Some(NodeEnum::String(s)) => s.sval.as_str(),
+                    _ => return Err(Error::Unsupported("SET search_path".into())),
+                };
+                match value {
+                    "public" => saw_public = true,
+                    "pg_catalog" | "$user" => {}
+                    _ => return Err(Error::Unsupported("SET search_path".into())),
+                }
+            }
+            if saw_public {
+                Ok(())
+            } else {
+                Err(Error::Unsupported("SET search_path".into()))
+            }
+        }
+        _ => Err(Error::Unsupported("SET search_path".into())),
+    }
+}
+
+fn index_expr_colname(node: &protobuf::Node) -> Option<String> {
+    match node.node.as_ref()? {
+        NodeEnum::FuncCall(fc) => fc.funcname.last().and_then(|n| string_value(n).ok()),
+        NodeEnum::ColumnRef(cr) => cr.fields.last().and_then(|n| string_value(n).ok()),
+        NodeEnum::TypeCast(tc) => tc.arg.as_deref().and_then(index_expr_colname),
+        _ => None,
+    }
+}
+
+fn interval_sql(mods: &[i32]) -> Result<String, Error> {
+    const FULL_RANGE: i32 = 0x7FFF;
+    const MONTH: i32 = 1 << 1;
+    const YEAR: i32 = 1 << 2;
+    const DAY: i32 = 1 << 3;
+    const HOUR: i32 = 1 << 10;
+    const MINUTE: i32 = 1 << 11;
+    const SECOND: i32 = 1 << 12;
+
+    let fields = |mask: i32| -> Result<&'static str, Error> {
+        Ok(match mask {
+            FULL_RANGE => "",
+            YEAR => " year",
+            MONTH => " month",
+            DAY => " day",
+            HOUR => " hour",
+            MINUTE => " minute",
+            SECOND => " second",
+            m if m == YEAR | MONTH => " year to month",
+            m if m == DAY | HOUR => " day to hour",
+            m if m == DAY | HOUR | MINUTE => " day to minute",
+            m if m == DAY | HOUR | MINUTE | SECOND => " day to second",
+            m if m == HOUR | MINUTE => " hour to minute",
+            m if m == HOUR | MINUTE | SECOND => " hour to second",
+            m if m == MINUTE | SECOND => " minute to second",
+            _ => return Err(Error::Unsupported("interval type modifier".into())),
+        })
+    };
+    match mods {
+        [] => Ok("interval".to_string()),
+        [mask] => Ok(format!("interval{}", fields(*mask)?)),
+        [mask, prec] => Ok(format!("interval{}({prec})", fields(*mask)?)),
+        _ => Err(Error::Unsupported("interval type modifier".into())),
+    }
 }
 
 pub fn quote_ident(name: &str) -> String {
