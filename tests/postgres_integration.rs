@@ -1,0 +1,576 @@
+use migraft::compute_diff;
+use postgres::{Client, Config, NoTls};
+use proptest::prelude::*;
+use std::str::FromStr;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+fn admin() -> Option<(Config, Client)> {
+    let url = std::env::var("MIGRAFT_POSTGRES").ok()?;
+    let config = Config::from_str(&url).expect("MIGRAFT_POSTGRES is a libpq connection string");
+    let client = config.connect(NoTls).expect("connect to PostgreSQL");
+    Some((config, client))
+}
+
+struct Database {
+    name: String,
+    client: Client,
+}
+
+fn create_database(config: &Config, admin: &mut Client, label: &str) -> Database {
+    let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+    let name = format!("migraft_{label}_{}_{n}", std::process::id());
+    admin
+        .batch_execute(&format!("CREATE DATABASE {name} TEMPLATE template0"))
+        .expect("create database");
+    let mut c = config.clone();
+    c.dbname(&name);
+    let client = c.connect(NoTls).expect("connect to the new database");
+    Database { name, client }
+}
+
+fn drop_database(admin: &mut Client, db: Database) {
+    let Database { name, client } = db;
+    drop(client);
+    admin
+        .batch_execute(&format!("DROP DATABASE {name} WITH (FORCE)"))
+        .expect("drop database");
+}
+
+const USER_SCHEMA: &str = "n.nspname NOT LIKE 'pg\\_%' AND n.nspname <> 'information_schema'";
+
+fn rows(client: &mut Client, sql: &str) -> Vec<String> {
+    client
+        .query(sql, &[])
+        .unwrap_or_else(|e| panic!("{sql}: {e:?}"))
+        .iter()
+        .map(|r| r.get::<_, String>(0))
+        .collect()
+}
+
+#[derive(Debug, PartialEq)]
+struct Catalog {
+    schemas: Vec<String>,
+    enums: Vec<String>,
+    tables: Vec<String>,
+    columns: Vec<String>,
+    constraints: Vec<String>,
+    indexes: Vec<String>,
+}
+
+fn catalog(client: &mut Client) -> Catalog {
+    Catalog {
+        schemas: rows(
+            client,
+            &format!("SELECT n.nspname::text FROM pg_namespace n WHERE {USER_SCHEMA} ORDER BY 1"),
+        ),
+        enums: rows(
+            client,
+            &format!(
+                "SELECT n.nspname || '.' || t.typname || ' = ' || string_agg(e.enumlabel, ',' ORDER BY e.enumsortorder) \
+                 FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid JOIN pg_namespace n ON n.oid = t.typnamespace \
+                 WHERE {USER_SCHEMA} GROUP BY n.nspname, t.typname ORDER BY 1"
+            ),
+        ),
+        tables: rows(
+            client,
+            &format!(
+                "SELECT n.nspname || '.' || c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+                 WHERE c.relkind = 'r' AND {USER_SCHEMA} ORDER BY 1"
+            ),
+        ),
+        columns: rows(
+            client,
+            &format!(
+                "SELECT n.nspname || '.' || c.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod) \
+                 || ' notnull=' || a.attnotnull || ' default=' || coalesce(pg_get_expr(d.adbin, d.adrelid), '-') \
+                 FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+                 LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
+                 WHERE a.attnum > 0 AND NOT a.attisdropped AND c.relkind = 'r' AND {USER_SCHEMA} ORDER BY 1"
+            ),
+        ),
+        constraints: rows(
+            client,
+            &format!(
+                "SELECT n.nspname || '.' || c.relname || '.' || co.conname || ' ' || co.contype::text || ' ' \
+                 || pg_get_constraintdef(co.oid) || ' validated=' || co.convalidated \
+                 FROM pg_constraint co JOIN pg_class c ON c.oid = co.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+                 WHERE {USER_SCHEMA} ORDER BY 1"
+            ),
+        ),
+        indexes: rows(
+            client,
+            &format!(
+                "SELECT n.nspname || '.' || i.relname || ' ' || pg_get_indexdef(i.oid) || ' valid=' || x.indisvalid \
+                 FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid JOIN pg_namespace n ON n.oid = i.relnamespace \
+                 WHERE {USER_SCHEMA} ORDER BY 1"
+            ),
+        ),
+    }
+}
+
+fn differences(migrated: &Catalog, target: &Catalog) -> String {
+    let fields = [
+        ("schemas", &migrated.schemas, &target.schemas),
+        ("enums", &migrated.enums, &target.enums),
+        ("tables", &migrated.tables, &target.tables),
+        ("columns", &migrated.columns, &target.columns),
+        ("constraints", &migrated.constraints, &target.constraints),
+        ("indexes", &migrated.indexes, &target.indexes),
+    ];
+    let mut out = Vec::new();
+    for (name, m, t) in fields {
+        for x in m.iter().filter(|x| !t.contains(x)) {
+            out.push(format!("{name} only after migration: {x}"));
+        }
+        for x in t.iter().filter(|x| !m.contains(x)) {
+            out.push(format!("{name} only in target: {x}"));
+        }
+    }
+    out.join("\n")
+}
+
+fn apply(client: &mut Client, plan: &migraft::Plan) {
+    let mut pending: Vec<String> = Vec::new();
+    let flush = |client: &mut Client, pending: &mut Vec<String>| {
+        if pending.is_empty() {
+            return;
+        }
+        let mut tx = client.transaction().expect("begin");
+        for sql in pending.iter() {
+            tx.batch_execute(sql)
+                .unwrap_or_else(|e| panic!("{sql}\n{e:?}"));
+        }
+        tx.commit().expect("commit");
+        pending.clear();
+    };
+    for step in &plan.steps {
+        if step.transactional {
+            pending.extend(step.statements.iter().cloned());
+        } else {
+            flush(client, &mut pending);
+            for sql in &step.statements {
+                client
+                    .batch_execute(sql)
+                    .unwrap_or_else(|e| panic!("{sql}\n{e:?}"));
+            }
+        }
+    }
+    flush(client, &mut pending);
+}
+
+fn check_pair(from: &str, to: &str) {
+    let Some((config, mut admin)) = admin() else {
+        eprintln!("MIGRAFT_POSTGRES is not set; skipping");
+        return;
+    };
+    for online in [false, true] {
+        let plan = compute_diff(from, to, online)
+            .unwrap_or_else(|e| panic!("{e}\n--- from\n{from}\n--- to\n{to}"));
+        let mut before = create_database(&config, &mut admin, "before");
+        let mut after = create_database(&config, &mut admin, "after");
+        before.client.batch_execute(from).expect("from DDL runs");
+        after.client.batch_execute(to).expect("to DDL runs");
+        apply(&mut before.client, &plan);
+        let migrated = catalog(&mut before.client);
+        let target = catalog(&mut after.client);
+        drop_database(&mut admin, before);
+        drop_database(&mut admin, after);
+        if migrated != target {
+            panic!(
+                "online={online}\n--- from\n{from}\n--- to\n{to}\n--- plan\n{}\n--- differences\n{}",
+                migraft::output::diff_text(&plan),
+                differences(&migrated, &target)
+            );
+        }
+        let again = compute_diff(to, to, online).expect("diff of the target with itself");
+        assert!(again.steps.is_empty(), "idempotence failed for\n{to}");
+    }
+}
+
+const SHOP_V1: &str = r#"
+CREATE TYPE mood AS ENUM ('sad', 'ok');
+CREATE TABLE users (
+  id serial PRIMARY KEY,
+  email varchar(255) NOT NULL UNIQUE,
+  age int CHECK (age > 0),
+  mood mood,
+  nickname text DEFAULT 'anon'
+);
+CREATE TABLE posts (
+  id bigint PRIMARY KEY,
+  user_id int REFERENCES users(id) ON DELETE CASCADE,
+  body text NOT NULL
+);
+CREATE INDEX posts_user_idx ON posts (user_id);
+"#;
+
+const SHOP_V2: &str = r#"
+CREATE SCHEMA app;
+CREATE TYPE mood AS ENUM ('sad', 'ok', 'happy');
+CREATE TABLE users (
+  id serial PRIMARY KEY,
+  email varchar(255) NOT NULL UNIQUE,
+  age bigint CHECK (age > 0),
+  mood mood DEFAULT 'happy',
+  nickname text NOT NULL,
+  name text NOT NULL DEFAULT ''
+);
+CREATE TABLE app.audit (
+  id int PRIMARY KEY,
+  user_id int,
+  at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT audit_user_fk FOREIGN KEY (user_id) REFERENCES users(id),
+  CONSTRAINT audit_id_positive CHECK (id > 0)
+);
+CREATE UNIQUE INDEX users_lower_email ON users (lower(email)) WHERE age > 18;
+CREATE INDEX audit_at_idx ON app.audit USING btree (at DESC NULLS LAST);
+"#;
+
+#[test]
+fn shop_forward_and_back() {
+    check_pair(SHOP_V1, SHOP_V2);
+    check_pair(
+        SHOP_V2,
+        &SHOP_V1.replace("('sad', 'ok')", "('sad', 'ok', 'happy')"),
+    );
+}
+
+#[test]
+fn empty_to_shop_and_back() {
+    check_pair("", SHOP_V2);
+    check_pair(SHOP_V2, "");
+}
+
+#[test]
+fn circular_foreign_keys() {
+    let to = r#"
+CREATE TABLE a (id int PRIMARY KEY, b_id int);
+CREATE TABLE b (id int PRIMARY KEY, a_id int REFERENCES a(id));
+ALTER TABLE a ADD CONSTRAINT a_b_fk FOREIGN KEY (b_id) REFERENCES b(id) ON UPDATE CASCADE;
+"#;
+    check_pair("", to);
+    check_pair(to, "");
+    check_pair(to, "CREATE TABLE a (id int PRIMARY KEY, b_id int);");
+}
+
+#[test]
+fn enum_values_are_appended() {
+    check_pair(
+        "CREATE TYPE s AS ENUM ('a'); CREATE TABLE t (id int, v s DEFAULT 'a');",
+        "CREATE TYPE s AS ENUM ('a', 'b', 'c'); CREATE TABLE t (id int, v s DEFAULT 'c');",
+    );
+}
+
+#[test]
+fn unused_enum_is_recreated() {
+    check_pair(
+        "CREATE TYPE s AS ENUM ('a', 'b');",
+        "CREATE TYPE s AS ENUM ('b', 'a');",
+    );
+}
+
+#[test]
+fn indexes_partial_unique_expression() {
+    let from = r#"
+CREATE TABLE t (id int PRIMARY KEY, a text, b int);
+CREATE INDEX t_a ON t (a);
+CREATE INDEX t_b ON t (b) WHERE b > 0;
+"#;
+    let to = r#"
+CREATE TABLE t (id int PRIMARY KEY, a text, b int);
+CREATE UNIQUE INDEX t_a ON t (a);
+CREATE INDEX t_b ON t (b) WHERE b > 10;
+CREATE INDEX t_lower ON t (lower(a), b DESC);
+CREATE INDEX t_hash ON t USING hash (a);
+CREATE INDEX ON t (b, a);
+"#;
+    check_pair(from, to);
+    check_pair(to, from);
+}
+
+#[test]
+fn column_changes() {
+    let from = r#"
+CREATE TABLE t (
+  id int PRIMARY KEY,
+  a int DEFAULT 1,
+  b text,
+  c varchar(10) NOT NULL,
+  d numeric(10,2) DEFAULT 0,
+  gone int
+);
+"#;
+    let to = r#"
+CREATE TABLE t (
+  id int PRIMARY KEY,
+  a bigint DEFAULT 2,
+  b text NOT NULL,
+  c varchar(20),
+  d integer,
+  e boolean NOT NULL DEFAULT false,
+  f int[]
+);
+"#;
+    check_pair(from, to);
+    check_pair(to, from);
+}
+
+#[test]
+fn constraints_change() {
+    let from = r#"
+CREATE TABLE p (id int PRIMARY KEY, code text UNIQUE);
+CREATE TABLE c (id int PRIMARY KEY, p_id int REFERENCES p(id), qty int CHECK (qty > 0));
+"#;
+    let to = r#"
+CREATE TABLE p (id int PRIMARY KEY, code text, CONSTRAINT p_code_key UNIQUE (code, id));
+CREATE TABLE c (id int PRIMARY KEY, p_id int REFERENCES p(id) ON DELETE SET NULL, qty int CHECK (qty >= 0));
+"#;
+    check_pair(from, to);
+    check_pair(to, from);
+}
+
+#[test]
+fn quoted_identifiers() {
+    check_pair(
+        "",
+        r#"CREATE SCHEMA "Sales"; CREATE TABLE "Sales"."Order" ("Id" int PRIMARY KEY, "select" text, "user" int); CREATE INDEX "Order_select" ON "Sales"."Order" ("select");"#,
+    );
+}
+
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+    fn below(&mut self, n: u64) -> u64 {
+        self.next() % n
+    }
+    fn chance(&mut self, percent: u64) -> bool {
+        self.below(100) < percent
+    }
+}
+
+#[derive(Clone, Debug)]
+struct TableSpec {
+    present: bool,
+    name_col: Option<(bool, bool)>,
+    qty: Option<(usize, bool, usize)>,
+    status: Option<bool>,
+    ref_to: Option<(usize, usize)>,
+    note: Option<usize>,
+    check_qty: bool,
+    unique_name: bool,
+    index_name: Option<bool>,
+    index_partial: bool,
+    index_expr: bool,
+}
+
+#[derive(Clone, Debug)]
+struct Version {
+    app: bool,
+    mood: Option<usize>,
+    tables: Vec<TableSpec>,
+}
+
+const TABLES: [(&str, &str); 4] = [
+    ("public", "t1"),
+    ("public", "t2"),
+    ("public", "t3"),
+    ("app", "t4"),
+];
+const QTY_TYPES: [&str; 3] = ["integer", "bigint", "numeric(10,2)"];
+const NOTE_TYPES: [&str; 2] = ["text", "varchar(20)"];
+const ACTIONS: [&str; 3] = ["NO ACTION", "CASCADE", "SET NULL"];
+const MOOD: [&str; 4] = ["a", "b", "c", "d"];
+
+fn random_table(r: &mut Rng) -> TableSpec {
+    TableSpec {
+        present: r.chance(70),
+        name_col: r.chance(70).then(|| (r.chance(50), r.chance(30))),
+        qty: r
+            .chance(60)
+            .then(|| (r.below(3) as usize, r.chance(40), r.below(3) as usize)),
+        status: r.chance(50).then(|| r.chance(50)),
+        ref_to: r
+            .chance(50)
+            .then(|| (r.below(4) as usize, r.below(3) as usize)),
+        note: r.chance(50).then(|| r.below(2) as usize),
+        check_qty: r.chance(50),
+        unique_name: r.chance(40),
+        index_name: r.chance(50).then(|| r.chance(40)),
+        index_partial: r.chance(40),
+        index_expr: r.chance(40),
+    }
+}
+
+fn mix<T: Clone>(r: &mut Rng, old: &T, new: T) -> T {
+    if r.chance(60) { old.clone() } else { new }
+}
+
+fn random_version(r: &mut Rng) -> Version {
+    Version {
+        app: r.chance(50),
+        mood: r.chance(70).then(|| 1 + r.below(3) as usize),
+        tables: (0..4).map(|_| random_table(r)).collect(),
+    }
+}
+
+fn mutate(r: &mut Rng, v: &Version) -> Version {
+    let fresh = random_version(r);
+    let mood = match (v.mood, fresh.mood) {
+        (Some(a), Some(b)) => Some(a.max(b) + usize::from(r.chance(50) && a.max(b) < 4)),
+        (a, b) => mix(r, &a, b),
+    };
+    Version {
+        app: mix(r, &v.app, fresh.app),
+        mood,
+        tables: v
+            .tables
+            .iter()
+            .zip(fresh.tables)
+            .map(|(old, new)| {
+                keep_dependent_qty_type(
+                    old,
+                    TableSpec {
+                        present: mix(r, &old.present, new.present),
+                        name_col: mix(r, &old.name_col, new.name_col),
+                        qty: mix(r, &old.qty, new.qty),
+                        status: mix(r, &old.status, new.status),
+                        ref_to: mix(r, &old.ref_to, new.ref_to),
+                        note: mix(r, &old.note, new.note),
+                        check_qty: mix(r, &old.check_qty, new.check_qty),
+                        unique_name: mix(r, &old.unique_name, new.unique_name),
+                        index_name: mix(r, &old.index_name, new.index_name),
+                        index_partial: mix(r, &old.index_partial, new.index_partial),
+                        index_expr: mix(r, &old.index_expr, new.index_expr),
+                    },
+                )
+            })
+            .collect(),
+    }
+}
+
+fn keep_dependent_qty_type(old: &TableSpec, mut new: TableSpec) -> TableSpec {
+    let uses_qty = |t: &TableSpec| t.present && (t.check_qty || t.index_partial);
+    if old.present
+        && uses_qty(old)
+        && uses_qty(&new)
+        && let (Some((ty, _, _)), Some(q)) = (old.qty, new.qty.as_mut())
+    {
+        q.0 = ty;
+    }
+    new
+}
+
+fn table_present(v: &Version, i: usize) -> bool {
+    v.tables[i].present && (TABLES[i].0 != "app" || v.app)
+}
+
+fn render(v: &Version) -> String {
+    let mut out = Vec::new();
+    if v.app {
+        out.push("CREATE SCHEMA app;".to_string());
+    }
+    if let Some(n) = v.mood {
+        out.push(format!(
+            "CREATE TYPE mood AS ENUM ({});",
+            MOOD[..n]
+                .iter()
+                .map(|m| format!("'{m}'"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    let mut after = Vec::new();
+    for (i, t) in v.tables.iter().enumerate() {
+        if !table_present(v, i) {
+            continue;
+        }
+        let (schema, name) = TABLES[i];
+        let q = format!("{schema}.{name}");
+        let mut cols = vec!["id integer PRIMARY KEY".to_string()];
+        if let Some((not_null, default)) = t.name_col {
+            cols.push(format!(
+                "name text{}{}",
+                if not_null { " NOT NULL" } else { "" },
+                if default { " DEFAULT 'x'" } else { "" }
+            ));
+        }
+        if let Some((ty, not_null, default)) = t.qty {
+            cols.push(format!(
+                "qty {}{}{}",
+                QTY_TYPES[ty],
+                if not_null { " NOT NULL" } else { "" },
+                match default {
+                    1 => " DEFAULT 0",
+                    2 => " DEFAULT 1",
+                    _ => "",
+                }
+            ));
+        }
+        if let (Some(default), Some(_)) = (t.status, v.mood) {
+            cols.push(format!(
+                "status mood{}",
+                if default { " DEFAULT 'a'" } else { "" }
+            ));
+        }
+        if let Some(ty) = t.note {
+            cols.push(format!("note {}", NOTE_TYPES[ty]));
+        }
+        if let Some((target, action)) = t.ref_to
+            && table_present(v, target)
+        {
+            cols.push("ref_id integer".to_string());
+            let (ts, tn) = TABLES[target];
+            after.push(format!(
+                "ALTER TABLE ONLY {q} ADD CONSTRAINT {name}_ref_id_fkey FOREIGN KEY (ref_id) REFERENCES {ts}.{tn}(id) ON DELETE {};",
+                ACTIONS[action]
+            ));
+        }
+        if t.check_qty && t.qty.is_some() {
+            cols.push("CHECK (qty > 0)".to_string());
+        }
+        if t.unique_name && t.name_col.is_some() {
+            cols.push("UNIQUE (name)".to_string());
+        }
+        out.push(format!("CREATE TABLE {q} (\n  {}\n);", cols.join(",\n  ")));
+        if let Some(unique) = t.index_name
+            && t.name_col.is_some()
+        {
+            after.push(format!(
+                "CREATE {}INDEX {name}_name_idx ON {q} (name);",
+                if unique { "UNIQUE " } else { "" }
+            ));
+        }
+        if t.index_partial && t.qty.is_some() {
+            after.push(format!(
+                "CREATE INDEX {name}_qty_idx ON {q} (qty) WHERE qty > 0;"
+            ));
+        }
+        if t.index_expr && t.name_col.is_some() {
+            after.push(format!(
+                "CREATE INDEX {name}_lower_idx ON {q} (lower(name));"
+            ));
+        }
+    }
+    out.extend(after);
+    out.join("\n")
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 32, failure_persistence: None, ..ProptestConfig::default() })]
+    #[test]
+    fn random_schema_pairs_migrate_exactly(seed in any::<u64>()) {
+        let mut r = Rng(seed);
+        let v1 = random_version(&mut r);
+        let v2 = mutate(&mut r, &v1);
+        check_pair(&render(&v1), &render(&v2));
+    }
+}
