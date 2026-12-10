@@ -971,3 +971,25 @@ proptest! {
         check_pair(&render(&v1), &render(&v2));
     }
 }
+
+#[test]
+fn star_view_over_a_widened_table() {
+    let narrow = "CREATE TABLE t (id int); CREATE VIEW v AS SELECT * FROM t;";
+    let wide = "CREATE TABLE t (id int, n int); CREATE VIEW v AS SELECT * FROM t;";
+    check_pair(narrow, wide);
+    check_pair(wide, narrow);
+}
+
+#[test]
+fn atomic_function_over_a_changed_column() {
+    let base = "CREATE TABLE t (id int, n int); \
+        CREATE FUNCTION total() RETURNS bigint LANGUAGE sql BEGIN ATOMIC SELECT sum(n) FROM t; END;";
+    let retyped = "CREATE TABLE t (id int, n bigint); \
+        CREATE FUNCTION total() RETURNS bigint LANGUAGE sql BEGIN ATOMIC SELECT sum(n) FROM t; END;";
+    let dropped = "CREATE TABLE t (id int); \
+        CREATE FUNCTION total() RETURNS bigint LANGUAGE sql BEGIN ATOMIC SELECT count(id) FROM t; END;";
+    check_pair(base, retyped);
+    check_pair(retyped, base);
+    check_pair(base, dropped);
+    check_pair(dropped, base);
+}

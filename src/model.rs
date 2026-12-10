@@ -733,15 +733,25 @@ leanfran::lean! {
         | none => true
         | some tb => ta.columns.any (fun c => (lookup columnKey [c.name] tb.columns).isNone) || retypedTable a b k
 
-    /-- The function `f` of `a` is removed in `b` or changes its signature, so it is dropped. -/
-    def functionDropped (b : Schema) (f : FunctionDef) : Bool :=
+    /-- The table at key `k` gains a column, so a view that selects `*` from it reads other columns. -/
+    def tableWidened (a b : Schema) (k : List String) : Bool :=
+      match lookup tableKey k a.tables, lookup tableKey k b.tables with
+      | some ta, some tb => tb.columns.any fun c => (lookup columnKey [c.name] ta.columns).isNone
+      | _, _ => false
+
+    /-- A table is touched or an enum is not kept, so functions that read tables are dropped first. -/
+    def lateDisturbed (a b : Schema) : Bool :=
+      a.tables.any (fun t => tableTouched a b (tableKey t)) || a.enums.any (fun e => !enumKept b e)
+
+    /-- The function `f` of `a` is removed in `b`, changes its signature, or reads tables that change, so it is dropped. -/
+    def functionDropped (a b : Schema) (f : FunctionDef) : Bool :=
       match lookup functionKey (functionKey f) b.functions with
-      | some g => g.signature != f.signature
+      | some g => g.signature != f.signature || (f.afterTables && lateDisturbed a b)
       | none => true
 
     def triggerFunctionDropped (a b : Schema) (t : TriggerDef) : Bool :=
       match lookup functionKey t.function a.functions with
-      | some f => functionDropped b f
+      | some f => functionDropped a b f
       | none => false
 
     /-- An unchanged trigger is kept unless its table is touched or its function is dropped. -/
@@ -753,10 +763,10 @@ leanfran::lean! {
         created again or dropped, a sequence or a function is dropped. Then every view is dropped and created again. -/
     def viewsDisturbed (a b : Schema) : Bool :=
       a.views.any (fun v => lookup viewKey (viewKey v) b.views != some v) ||
-        a.tables.any (fun t => tableTouched a b (tableKey t)) ||
+        a.tables.any (fun t => tableTouched a b (tableKey t) || tableWidened a b (tableKey t)) ||
         a.enums.any (fun e => !enumKept b e) ||
         a.sequences.any (fun q => (lookup sequenceKey (sequenceKey q) b.sequences).isNone) ||
-        a.functions.any (functionDropped b)
+        a.functions.any (functionDropped a b)
 
     def keptView (a b : Schema) (other : List ViewDef) (v : ViewDef) : Bool :=
       lookup viewKey (viewKey v) other == some v && !viewsDisturbed a b
@@ -792,7 +802,7 @@ leanfran::lean! {
         created after the tables. Other removed functions are dropped at the end. -/
     def dropFunctionOps (a b : Schema) : List MigrationOp :=
       (a.functions.filter fun f =>
-          functionDropped b f && ((lookup functionKey (functionKey f) b.functions).isSome || f.afterTables)).map
+          functionDropped a b f && ((lookup functionKey (functionKey f) b.functions).isSome || f.afterTables)).map
         fun f => .dropFunction f.schema f.name f.args false
 
     def dropIndexOps (a b : Schema) (online : Bool) : List MigrationOp :=
@@ -853,16 +863,16 @@ leanfran::lean! {
         | some p => if p == q then [] else [.alterSequence q]
         | none => [.createSequence q]
 
-    def functionOps (a : Schema) (f : FunctionDef) : List MigrationOp :=
+    def functionOps (a b : Schema) (f : FunctionDef) : List MigrationOp :=
       match lookup functionKey (functionKey f) a.functions with
-      | some g => if g == f then [] else if g.signature == f.signature then [.replaceFunction f] else [.createFunction f]
+      | some g => if functionDropped a b g then [.createFunction f] else if g == f then [] else [.replaceFunction f]
       | none => [.createFunction f]
 
     def createEarlyFunctionOps (a b : Schema) : List MigrationOp :=
-      (b.functions.filter fun f => !f.afterTables).flatMap (functionOps a)
+      (b.functions.filter fun f => !f.afterTables).flatMap (functionOps a b)
 
     def createLateFunctionOps (a b : Schema) : List MigrationOp :=
-      (b.functions.filter fun f => f.afterTables).flatMap (functionOps a)
+      (b.functions.filter fun f => f.afterTables).flatMap (functionOps a b)
 
     def createViewOps (a b : Schema) : List MigrationOp :=
       (b.views.filter fun v => !keptView a b a.views v).map .createView
@@ -2485,15 +2495,15 @@ leanfran::lean! {
       rw [← e]; exact hL
 
     /-- The function of `a` left at the key of `f` once the functions with a changed signature are dropped. -/
-    def fnMid (a : Schema) (f : FunctionDef) : Option FunctionDef :=
+    def fnMid (a b : Schema) (f : FunctionDef) : Option FunctionDef :=
       match lookup functionKey (functionKey f) a.functions with
-      | some g => if g.signature == f.signature then some g else none
+      | some g => if functionDropped a b g then none else some g
       | none => none
 
     theorem phase_dropFunctions (a b : Schema) (ha : WF a) (s : Schema) (hs : s.functions = a.functions) :
         ∃ L, applyPlan s (dropFunctionOps a b) = .ok { s with functions := L } ∧ Sorted functionKey L ∧
           ∀ k, lookup functionKey k L = (lookup functionKey k a.functions).filter fun f =>
-            !(functionDropped b f && ((lookup functionKey (functionKey f) b.functions).isSome || f.afterTables)) := by
+            !(functionDropped a b f && ((lookup functionKey (functionKey f) b.functions).isSome || f.afterTables)) := by
       obtain ⟨L, hL, hLs, hLk⟩ := lens_drop functionKey Schema.functions (fun s l => { s with functions := l })
         (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl) (fun f => .dropFunction f.schema f.name f.args false)
         (by
@@ -2503,7 +2513,7 @@ leanfran::lean! {
             rw [h]; rfl
           simp only [applyOp, this]; rfl)
         (a.functions.filter fun f =>
-          functionDropped b f && ((lookup functionKey (functionKey f) b.functions).isSome || f.afterTables))
+          functionDropped a b f && ((lookup functionKey (functionKey f) b.functions).isSome || f.afterTables))
         (sorted_filter _ ha.functions) s (hs ▸ ha.functions)
         (by intro x hx; rw [hs]; exact lookup_sorted_mem ha.functions (List.mem_filter.mp hx).1)
       refine ⟨L, hL, hLs, fun k => ?_⟩
@@ -2511,15 +2521,15 @@ leanfran::lean! {
 
     theorem phase_functions (a b : Schema) (hb : WF b) (p : FunctionDef → Bool) (s : Schema)
         (hs : Sorted functionKey s.functions)
-        (hin : ∀ f ∈ b.functions.filter p, lookup functionKey (functionKey f) s.functions = fnMid a f) :
-        ∃ L, applyPlan s ((b.functions.filter p).flatMap (functionOps a)) = .ok { s with functions := L } ∧
+        (hin : ∀ f ∈ b.functions.filter p, lookup functionKey (functionKey f) s.functions = fnMid a b f) :
+        ∃ L, applyPlan s ((b.functions.filter p).flatMap (functionOps a b)) = .ok { s with functions := L } ∧
           Sorted functionKey L ∧
           ∀ k, lookup functionKey k L = match lookup functionKey k (b.functions.filter p) with
             | some f => some f
             | none => lookup functionKey k s.functions := by
       obtain ⟨L, hL, hLs, hLk⟩ := plan_lens applyOp functionKey Schema.functions (fun s l => { s with functions := l })
         (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl)
-        (functionOps a) (fnMid a) some (by intro _ _ e; cases e; rfl)
+        (functionOps a b) (fnMid a b) some (by intro _ _ e; cases e; rfl)
         (b.functions.filter p) (sorted_filter _ hb.functions)
         (by
           intro f _ s' hs' hl'
@@ -2531,19 +2541,18 @@ leanfran::lean! {
             simp only [List.foldlM_cons, List.foldlM_nil, applyOp, hl']; rfl
           | some g =>
             rw [hg] at hl'
-            by_cases e : g = f
-            · subst e
-              simp only [beq_self_eq_true, ite_true, List.foldlM_nil] at hl' ⊢
-              rw [setK_lookup_self hs' hl']; rfl
-            · have hne : (g == f) = false := by simpa using e
-              by_cases hsig : g.signature = f.signature
-              · have hsb : (g.signature == f.signature) = true := by simpa using hsig
-                simp only [hsb, ite_true] at hl'
-                simp only [hne, hsb, Bool.false_eq_true, ite_false, ite_true, List.foldlM_cons, List.foldlM_nil, applyOp, hl']
-                rfl
-              · have hsb : (g.signature == f.signature) = false := by simpa using hsig
-                simp only [hsb, Bool.false_eq_true, ite_false] at hl'
-                simp only [hne, hsb, Bool.false_eq_true, ite_false, List.foldlM_cons, List.foldlM_nil, applyOp, hl']
+            cases hd : functionDropped a b g with
+            | true =>
+              simp only [hd, ite_true] at hl'
+              simp only [hd, ite_true, List.foldlM_cons, List.foldlM_nil, applyOp, hl']; rfl
+            | false =>
+              simp only [hd, Bool.false_eq_true, ite_false] at hl'
+              by_cases e : g = f
+              · subst e
+                simp only [hd, Bool.false_eq_true, ite_false, beq_self_eq_true, ite_true, List.foldlM_nil]
+                rw [setK_lookup_self hs' hl']; rfl
+              · have hne : (g == f) = false := by simpa using e
+                simp only [hd, hne, Bool.false_eq_true, ite_false, List.foldlM_cons, List.foldlM_nil, applyOp, hl']
                 rfl)
         s hs hin
       refine ⟨L, hL, hLs, fun k => ?_⟩
@@ -2552,17 +2561,15 @@ leanfran::lean! {
 
     theorem fnMid_eq (a b : Schema) (hb : WF b) (f : FunctionDef) (hf : f ∈ b.functions) :
         (lookup functionKey (functionKey f) a.functions).filter (fun g =>
-          !(functionDropped b g && ((lookup functionKey (functionKey g) b.functions).isSome || g.afterTables))) = fnMid a f := by
+          !(functionDropped a b g && ((lookup functionKey (functionKey g) b.functions).isSome || g.afterTables))) =
+            fnMid a b f := by
       have hbf := lookup_sorted_mem hb.functions hf
       unfold fnMid
       cases hg : lookup functionKey (functionKey f) a.functions with
       | none => rfl
       | some g =>
         have hk : functionKey g = functionKey f := lookup_key hg
-        by_cases e : g.signature = f.signature
-        · simp [Option.filter, functionDropped, hk, hbf, e]
-        · have e' : f.signature ≠ g.signature := Ne.symm e
-          simp [Option.filter, functionDropped, hk, hbf, e, e']
+        cases hd : functionDropped a b g <;> simp [Option.filter, hk, hbf, hd]
 
     theorem phase_dropRemovedFunctions (a b : Schema) (ha : WF a) (hb : WF b) (s : Schema)
         (hs : Sorted functionKey s.functions)
@@ -2572,7 +2579,7 @@ leanfran::lean! {
           | none => match lookup functionKey k (b.functions.filter fun f => !f.afterTables) with
             | some f => some f
             | none => (lookup functionKey k a.functions).filter fun f =>
-                !(functionDropped b f && ((lookup functionKey (functionKey f) b.functions).isSome || f.afterTables))) :
+                !(functionDropped a b f && ((lookup functionKey (functionKey f) b.functions).isSome || f.afterTables))) :
         applyPlan s (dropRemovedFunctionOps a b) = .ok { s with functions := b.functions } := by
       obtain ⟨L, hL, hLs, hLk⟩ := lens_drop functionKey Schema.functions (fun s l => { s with functions := l })
         (fun _ _ => rfl) (fun _ _ _ => rfl) (fun _ => rfl) (fun f => .dropFunction f.schema f.name f.args true)
@@ -2798,9 +2805,27 @@ leanfran::lean! {
         rw [show [c.name] = columnKey c from rfl, lookup_sorted_mem (hs.columns t (lookup_mem h)) hc]
         simp
 
+    theorem enumKept_self {s : Schema} (hs : WF s) {e : EnumDef} (he : e ∈ s.enums) : enumKept s e = true := by
+      simp [enumKept, lookup_sorted_mem hs.enums he]
+
+    theorem lateDisturbed_self {s : Schema} (hs : WF s) : lateDisturbed s s = false := by
+      unfold lateDisturbed
+      simp only [Bool.or_eq_false_iff, List.any_eq_false]
+      exact ⟨fun t _ => by simp [tableTouched_self hs], fun e he => by simp [enumKept_self hs he]⟩
+
     theorem functionDropped_self {s : Schema} (hs : WF s) {f : FunctionDef} (hf : f ∈ s.functions) :
-        functionDropped s f = false := by
-      simp [functionDropped, lookup_sorted_mem hs.functions hf]
+        functionDropped s s f = false := by
+      simp [functionDropped, lookup_sorted_mem hs.functions hf, lateDisturbed_self hs]
+
+    theorem tableWidened_self {s : Schema} (hs : WF s) (k : List String) : tableWidened s s k = false := by
+      unfold tableWidened
+      cases h : lookup tableKey k s.tables with
+      | none => rfl
+      | some t =>
+        simp only [List.any_eq_false]
+        intro c hc
+        rw [show [c.name] = columnKey c from rfl, lookup_sorted_mem (hs.columns t (lookup_mem h)) hc]
+        simp
 
     theorem triggerFunctionDropped_self {s : Schema} (hs : WF s) (t : TriggerDef) : triggerFunctionDropped s s t = false := by
       unfold triggerFunctionDropped
@@ -2808,15 +2833,12 @@ leanfran::lean! {
       | none => rfl
       | some f => exact functionDropped_self hs (lookup_mem h)
 
-    theorem enumKept_self {s : Schema} (hs : WF s) {e : EnumDef} (he : e ∈ s.enums) : enumKept s e = true := by
-      simp [enumKept, lookup_sorted_mem hs.enums he]
-
     theorem viewsDisturbed_self {s : Schema} (hs : WF s) : viewsDisturbed s s = false := by
       unfold viewsDisturbed
       simp only [Bool.or_eq_false_iff, List.any_eq_false]
       refine ⟨⟨⟨⟨fun v hv => ?_, fun t _ => ?_⟩, fun e he => ?_⟩, fun q hq => ?_⟩, fun f hf => ?_⟩
       · simp [lookup_sorted_mem hs.views hv]
-      · simp [tableTouched_self hs]
+      · simp [tableTouched_self hs, tableWidened_self hs]
       · simp [enumKept_self hs he]
       · simp [lookup_sorted_mem hs.sequences hq]
       · simp [functionDropped_self hs hf]
@@ -2891,8 +2913,8 @@ leanfran::lean! {
       have eQ : createSequenceOps s s = [] := by
         simp only [createSequenceOps, List.flatMap_eq_nil_iff]
         intro q hq; simp [lookup_sorted_mem hs.sequences hq]
-      have fOps : ∀ f ∈ s.functions, functionOps s f = [] := by
-        intro f hf; simp [functionOps, lookup_sorted_mem hs.functions hf]
+      have fOps : ∀ f ∈ s.functions, functionOps s s f = [] := by
+        intro f hf; simp [functionOps, lookup_sorted_mem hs.functions hf, functionDropped_self hs hf]
       have eFe : createEarlyFunctionOps s s = [] := by
         simp only [createEarlyFunctionOps, List.flatMap_eq_nil_iff]
         intro f hf; exact fOps f (List.mem_filter.mp hf).1
@@ -3040,25 +3062,27 @@ leanfran::lean! {
         · simp only [List.mem_singleton] at h; subst h; rfl
       · simp only [List.mem_singleton] at h; subst h; rfl
 
-    theorem phase_functionOps (a : Schema) (f : FunctionDef) :
-        ∀ op ∈ functionOps a f, opPhase op = if f.afterTables then 8 else 3 := by
+    theorem phase_functionOps (a b : Schema) (f : FunctionDef) :
+        ∀ op ∈ functionOps a b f, opPhase op = if f.afterTables then 8 else 3 := by
       intro op hop
       unfold functionOps at hop
       split at hop
       · split at hop
-        · simp at hop
-        · split at hop <;> (simp only [List.mem_singleton] at hop; subst hop; rfl)
+        · simp only [List.mem_singleton] at hop; subst hop; rfl
+        · split at hop
+          · simp at hop
+          · simp only [List.mem_singleton] at hop; subst hop; rfl
       · simp only [List.mem_singleton] at hop; subst hop; rfl
 
     theorem phase_createEarlyFunctionOps (a b : Schema) : ∀ op ∈ createEarlyFunctionOps a b, opPhase op = 3 := by
       intro op hop; simp only [createEarlyFunctionOps, List.mem_flatMap, List.mem_filter] at hop
       obtain ⟨f, ⟨_, hf⟩, h⟩ := hop
-      rw [phase_functionOps _ _ op h]; simp at hf; simp [hf]
+      rw [phase_functionOps _ _ _ op h]; simp at hf; simp [hf]
 
     theorem phase_createLateFunctionOps (a b : Schema) : ∀ op ∈ createLateFunctionOps a b, opPhase op = 8 := by
       intro op hop; simp only [createLateFunctionOps, List.mem_flatMap, List.mem_filter] at hop
       obtain ⟨f, ⟨_, hf⟩, h⟩ := hop
-      rw [phase_functionOps _ _ op h]; simp [hf]
+      rw [phase_functionOps _ _ _ op h]; simp [hf]
 
     theorem phase_createViewOps (a b : Schema) : ∀ op ∈ createViewOps a b, opPhase op = 8 := by
       intro op hop; simp only [createViewOps, List.mem_map] at hop
