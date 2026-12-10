@@ -8,7 +8,11 @@ if [ "${1:-}" = "--" ]; then
 	shift
 fi
 
-dir=$(mktemp -d "${TMPDIR:-/tmp}/migraft.XXXXXX")
+tmp_base="${TMPDIR:-/tmp}"
+if [ "${#tmp_base}" -gt 60 ]; then
+	tmp_base="/tmp"
+fi
+dir=$(mktemp -d "${tmp_base}/migraft.XXXXXX")
 trap 'pg_ctl -D "$dir/data" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$dir"' EXIT
 initdb -D "$dir/data" -U postgres -A trust --no-sync >/dev/null
 pg_ctl -D "$dir/data" -l "$dir/log" -o "-c listen_addresses='' -c unix_socket_directories=$dir" -w start >/dev/null
