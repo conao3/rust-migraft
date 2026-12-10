@@ -289,6 +289,8 @@ struct ColumnJson {
     data_type: String,
     nullable: bool,
     default: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    generated: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -362,6 +364,7 @@ pub fn schema_json(schema: &Schema) -> String {
                         data_type: c.data_type.clone(),
                         nullable: c.nullable,
                         default: c.default_expr.clone(),
+                        generated: c.generated.clone(),
                     })
                     .collect(),
                 constraints: t

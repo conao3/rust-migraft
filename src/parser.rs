@@ -856,6 +856,7 @@ fn column_def(
             None => None,
         },
         type_ref: enum_ref(type_name, enums),
+        generated: None,
     };
     let mut rest = Vec::new();
     for c in &col.constraints {
@@ -875,12 +876,23 @@ fn column_def(
                 return Err(Error::Unsupported("GENERATED ... AS IDENTITY".into()));
             }
             ConstrType::ConstrGenerated => {
-                return Err(Error::Unsupported(
-                    "GENERATED ALWAYS AS (...) STORED".into(),
-                ));
+                if c.generated_kind != "s" {
+                    return Err(Error::Unsupported("VIRTUAL generated columns".into()));
+                }
+                let expr = c
+                    .raw_expr
+                    .as_deref()
+                    .ok_or_else(|| Error::Syntax("GENERATED without an expression".into()))?;
+                column.generated = Some(expr_sql(expr)?);
             }
             _ => rest.push(c.as_ref().clone()),
         }
+    }
+    if column.generated.is_some() && (serial || column.default_expr.is_some()) {
+        return Err(Error::Invalid(format!(
+            "both default and generation expression specified for column \"{}\"",
+            column.name
+        )));
     }
     if serial && column.default_expr.is_some() {
         return Err(Error::Invalid(format!(

@@ -31,7 +31,7 @@ def genColumnType : Gen (String × List String) := do
 
 def genColumn : Gen ColumnDef := do
   let (ty, ref) ← genColumnType
-  pure ⟨← genColumnName, ty, ← genBool, ← genOption (genOf ["0", "1"]), ref⟩
+  pure ⟨← genColumnName, ty, ← genBool, ← genOption (genOf ["0", "1"]), ref, ← genOption (genOf ["c + 1", "c * 2"])⟩
 
 def genKind : Gen ConstraintKind := do
   match (← Gen.choose Nat 0 3 (by omega)).val with
@@ -74,7 +74,7 @@ def genOp : Gen MigrationOp := do
   let s ← genSchemaName
   let t ← genTableName
   let c ← genColumnName
-  match (← Gen.choose Nat 0 29 (by omega)).val with
+  match (← Gen.choose Nat 0 31 (by omega)).val with
   | 0 => pure (.createSchema s)
   | 1 => pure (.dropSchema s)
   | 2 => pure (.createEnum (← genEnum))
@@ -104,6 +104,8 @@ def genOp : Gen MigrationOp := do
   | 26 => pure (.dropViews (← genList 2 genView))
   | 27 => pure (.createTrigger (← genTrigger))
   | 28 => pure (.dropTrigger s t (← genOf ["r1", "r2"]))
+  | 29 => pure (.setColumnExpression s t c (← genOf ["c + 1", "c * 2"]))
+  | 30 => pure (.dropColumnExpression s t c)
   | _ => pure (.dropIndex s (← genOf ["i", "j"]) (← genBool))
 
 instance : Inhabited Schema := ⟨⟨[], [], [], [], [], [], [], []⟩⟩

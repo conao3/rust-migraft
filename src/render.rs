@@ -26,6 +26,9 @@ pub fn column_sql(c: &ColumnDef) -> String {
         sql.push_str(" DEFAULT ");
         sql.push_str(d);
     }
+    if let Some(g) = &c.generated {
+        sql.push_str(&format!(" GENERATED ALWAYS AS ({g}) STORED"));
+    }
     if !c.nullable {
         sql.push_str(" NOT NULL");
     }
@@ -286,6 +289,28 @@ pub fn render_op(op: &MigrationOp) -> Vec<String> {
                 vec![set]
             }
         }
+        MigrationOp::SetColumnExpression {
+            schema,
+            table,
+            column,
+            expr,
+        } => vec![alter(
+            schema,
+            table,
+            format!(
+                "ALTER COLUMN {} SET EXPRESSION AS ({expr})",
+                quote_ident(column)
+            ),
+        )],
+        MigrationOp::DropColumnExpression {
+            schema,
+            table,
+            column,
+        } => vec![alter(
+            schema,
+            table,
+            format!("ALTER COLUMN {} DROP EXPRESSION", quote_ident(column)),
+        )],
         MigrationOp::DropColumnNotNull {
             schema,
             table,

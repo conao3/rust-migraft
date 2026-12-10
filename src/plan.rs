@@ -144,6 +144,8 @@ pub fn hazard_code_name(code: HazardCode) -> &'static str {
         HazardCode::BlockingIndexBuild => "BlockingIndexBuild",
         HazardCode::BlockingIndexDrop => "BlockingIndexDrop",
         HazardCode::EnumRecreationRequired => "EnumRecreationRequired",
+        HazardCode::GeneratedColumnRewrite => "GeneratedColumnRewrite",
+        HazardCode::GeneratedExpressionDropped => "GeneratedExpressionDropped",
         HazardCode::DropSequence => "DropSequence",
         HazardCode::DropFunction => "DropFunction",
         HazardCode::DropView => "DropView",

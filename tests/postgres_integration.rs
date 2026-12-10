@@ -89,6 +89,7 @@ fn catalog(client: &mut Client) -> Catalog {
             &format!(
                 "SELECT n.nspname || '.' || c.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod) \
                  || ' notnull=' || a.attnotnull || ' default=' || coalesce(pg_get_expr(d.adbin, d.adrelid), '-') \
+                 || ' generated=' || a.attgenerated::text \
                  FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
                  LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
                  WHERE a.attnum > 0 AND NOT a.attisdropped AND c.relkind = 'r' AND {USER_SCHEMA} ORDER BY 1"
@@ -992,4 +993,149 @@ fn atomic_function_over_a_changed_column() {
     check_pair(retyped, base);
     check_pair(base, dropped);
     check_pair(dropped, base);
+}
+
+const GEN_EXPR_V1: &str = r#"
+CREATE TABLE t (
+  id integer PRIMARY KEY,
+  price integer NOT NULL,
+  qty integer NOT NULL,
+  total integer GENERATED ALWAYS AS (price * qty) STORED NOT NULL,
+  label text GENERATED ALWAYS AS ('#' || id) STORED UNIQUE,
+  frozen integer GENERATED ALWAYS AS (price + 1) STORED
+);
+CREATE INDEX t_total ON t (total);
+ALTER TABLE t ADD CONSTRAINT t_total_check CHECK (total >= 0);
+CREATE TABLE r (id integer PRIMARY KEY, label text REFERENCES t (label));
+CREATE VIEW totals AS SELECT id, total, label FROM t;
+"#;
+
+const GEN_EXPR_V2: &str = r#"
+CREATE TABLE t (
+  id integer PRIMARY KEY,
+  price integer NOT NULL,
+  qty integer NOT NULL,
+  total integer GENERATED ALWAYS AS (price * qty + 1) STORED NOT NULL,
+  label text GENERATED ALWAYS AS ('#' || id) STORED UNIQUE,
+  frozen integer
+);
+CREATE INDEX t_total ON t (total);
+ALTER TABLE t ADD CONSTRAINT t_total_check CHECK (total >= 0);
+CREATE TABLE r (id integer PRIMARY KEY, label text REFERENCES t (label));
+CREATE VIEW totals AS SELECT id, total, label FROM t;
+"#;
+
+const GEN_EXPR_V3: &str = r#"
+CREATE TABLE t (
+  id integer PRIMARY KEY,
+  price integer NOT NULL,
+  qty integer GENERATED ALWAYS AS (price * 2) STORED,
+  total integer GENERATED ALWAYS AS (price * 2 + 1) STORED NOT NULL,
+  label text GENERATED ALWAYS AS ('#' || id) STORED UNIQUE,
+  frozen integer
+);
+CREATE INDEX t_total ON t (total);
+ALTER TABLE t ADD CONSTRAINT t_total_check CHECK (total >= 0);
+CREATE TABLE r (id integer PRIMARY KEY, label text REFERENCES t (label));
+CREATE VIEW totals AS SELECT id, total, label FROM t;
+"#;
+
+const GEN_ROWS: &str =
+    "INSERT INTO t (id, price, qty) VALUES (1, 2, 3), (2, 5, 5); INSERT INTO r VALUES (1, '#1');";
+
+#[test]
+fn generated_expressions_change_in_place() {
+    check_pair_seeded(
+        GEN_EXPR_V1,
+        GEN_EXPR_V2,
+        GEN_ROWS,
+        Some(
+            "SELECT string_agg(concat_ws(':', id, price, qty, label, frozen), ',' ORDER BY id) FROM t",
+        ),
+    );
+    check_pair(GEN_EXPR_V2, GEN_EXPR_V1);
+}
+
+#[test]
+fn plain_columns_become_generated() {
+    check_pair_seeded(
+        GEN_EXPR_V2,
+        GEN_EXPR_V3,
+        "INSERT INTO t (id, price, qty, frozen) VALUES (1, 2, 3, 4), (2, 5, 5, 6); INSERT INTO r VALUES (1, '#1');",
+        Some("SELECT string_agg(concat_ws(':', id, price, label, frozen), ',' ORDER BY id) FROM t"),
+    );
+    check_pair(GEN_EXPR_V3, GEN_EXPR_V2);
+    check_pair("", GEN_EXPR_V3);
+    check_pair(GEN_EXPR_V3, "");
+}
+
+const GEN_BASE_V1: &str = r#"
+CREATE TABLE t (
+  id integer PRIMARY KEY,
+  a integer NOT NULL,
+  b integer NOT NULL,
+  legacy integer NOT NULL DEFAULT 0,
+  g bigint GENERATED ALWAYS AS (a + legacy) STORED,
+  h integer GENERATED ALWAYS AS (b * 2) STORED,
+  k bigint GENERATED ALWAYS AS (a + b) STORED
+);
+CREATE INDEX t_h ON t (h);
+"#;
+
+const GEN_BASE_V2: &str = r#"
+CREATE TABLE t (
+  id integer PRIMARY KEY,
+  a bigint NOT NULL,
+  b integer NOT NULL,
+  g bigint GENERATED ALWAYS AS (a + b) STORED,
+  h integer GENERATED ALWAYS AS (b * 2) STORED,
+  k bigint
+);
+CREATE INDEX t_h ON t (h);
+"#;
+
+#[test]
+fn generated_columns_over_dropped_and_retyped_base_columns() {
+    check_pair_seeded(
+        GEN_BASE_V1,
+        GEN_BASE_V2,
+        "INSERT INTO t (id, a, b) VALUES (1, 2, 3), (2, 10, 20);",
+        Some("SELECT string_agg(concat_ws(':', id, a, b, k), ',' ORDER BY id) FROM t"),
+    );
+    check_pair(GEN_BASE_V2, GEN_BASE_V1);
+}
+
+const GEN_ENUM_V1: &str = r#"
+CREATE TYPE mood AS ENUM ('a', 'b', 'c');
+CREATE TABLE t (
+  id integer PRIMARY KEY,
+  m mood NOT NULL,
+  n integer NOT NULL,
+  g integer GENERATED ALWAYS AS (n * 10) STORED,
+  is_a boolean GENERATED ALWAYS AS (m = 'a') STORED
+);
+CREATE VIEW gs AS SELECT id, g, is_a FROM t;
+"#;
+
+const GEN_ENUM_V2: &str = r#"
+CREATE TYPE mood AS ENUM ('c', 'a');
+CREATE TABLE t (
+  id integer PRIMARY KEY,
+  m mood NOT NULL,
+  n integer NOT NULL,
+  g integer GENERATED ALWAYS AS (n * 10) STORED,
+  is_a boolean GENERATED ALWAYS AS (m = 'a') STORED
+);
+CREATE VIEW gs AS SELECT id, g, is_a FROM t;
+"#;
+
+#[test]
+fn generated_columns_on_a_recreated_enum_table() {
+    check_pair_seeded(
+        GEN_ENUM_V1,
+        GEN_ENUM_V2,
+        "INSERT INTO t (id, m, n) VALUES (1, 'a', 1), (2, 'c', 2);",
+        Some("SELECT string_agg(concat_ws(':', id, m, n, g, is_a), ',' ORDER BY id) FROM t"),
+    );
+    check_pair(GEN_ENUM_V2, GEN_ENUM_V1);
 }

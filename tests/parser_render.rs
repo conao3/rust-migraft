@@ -624,3 +624,55 @@ fn sequences_are_created_before_tables_and_dropped_after() {
     ));
     assert!(back.destructive);
 }
+
+#[test]
+fn generated_columns_are_parsed_and_rendered() {
+    let s = schema("CREATE TABLE t (a int, b int GENERATED ALWAYS AS (a * 2) STORED NOT NULL);");
+    let b = &table(&s, "public", "t").columns[1];
+    assert_eq!(b.generated.as_deref(), Some("a * 2"));
+    assert!(!b.nullable);
+    assert_eq!(
+        migraft::render::column_sql(b),
+        "b integer GENERATED ALWAYS AS (a * 2) STORED NOT NULL"
+    );
+    match parse_schema("CREATE TABLE t (a int, b int GENERATED ALWAYS AS (a * 2) VIRTUAL);") {
+        Err(e @ Error::Unsupported(_)) => assert!(e.to_string().contains("VIRTUAL"), "{e}"),
+        other => panic!("{other:?}"),
+    }
+    assert!(
+        parse_schema("CREATE TABLE t (a int, b int DEFAULT 1 GENERATED ALWAYS AS (a * 2) STORED);")
+            .is_err()
+    );
+}
+
+#[test]
+fn generated_columns_change_in_place_or_are_replaced() {
+    let plain = schema("CREATE TABLE t (a int, b int);");
+    let gen1 = schema("CREATE TABLE t (a int, b int GENERATED ALWAYS AS (a * 2) STORED);");
+    let gen2 = schema("CREATE TABLE t (a int, b int GENERATED ALWAYS AS (a * 3) STORED);");
+    let sql = |from: &Schema, to: &Schema| -> Vec<String> {
+        migraft::plan::plan_between(from, to, false)
+            .unwrap()
+            .steps
+            .iter()
+            .flat_map(|s| s.statements.clone())
+            .collect()
+    };
+    assert_eq!(
+        sql(&gen1, &gen2),
+        ["ALTER TABLE public.t ALTER COLUMN b SET EXPRESSION AS (a * 3);"]
+    );
+    assert_eq!(
+        sql(&gen1, &plain),
+        ["ALTER TABLE public.t ALTER COLUMN b DROP EXPRESSION;"]
+    );
+    assert_eq!(
+        sql(&plain, &gen1),
+        [
+            "ALTER TABLE public.t DROP COLUMN b;",
+            "ALTER TABLE public.t ADD COLUMN b integer GENERATED ALWAYS AS (a * 2) STORED;",
+        ]
+    );
+    let plan = migraft::plan::plan_between(&gen1, &plain, false).unwrap();
+    assert!(plan.destructive);
+}
