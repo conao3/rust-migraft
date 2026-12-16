@@ -11,6 +11,10 @@
       url = "github:conao3/lean-leanfran/07b414cf337c66b87e4b3cf4d854d007c9426946";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    leankeel = {
+      url = "github:conao3/rust-leankeel/a5815bf6a1432902444e14514e26b9421ea0a1f0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
   outputs =
     inputs:
@@ -46,6 +50,7 @@
               pkgs.rustPlatform.bindgenHook
               leanfran
               cargo-leanfran
+              inputs.leankeel.packages.${system}.default
             ];
             LEANFRAN_CLI = "${leanfran}/bin/leanfran";
           };

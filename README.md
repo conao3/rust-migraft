@@ -240,7 +240,7 @@ Known limitations:
 ## Development
 
 ```bash
-nix develop --command make check   # format, clippy, Lean proofs, leanfran sync, tests with a temporary PostgreSQL
+nix develop --command make check   # format, Clippy, Lean proofs, leankeel, leanfran sync, PostgreSQL tests
 nix develop --command make audit   # leanassay mutation audit of the theorems
 nix build                          # package ./result/bin/migraft
 ```

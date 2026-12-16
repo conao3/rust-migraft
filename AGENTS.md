@@ -80,7 +80,7 @@ All in the `lean!` block of `src/model.rs`, with no `sorry`:
 
 ## Commands
 
-- Full check (format, clippy, Lean proof build, leanfran sync check, PostgreSQL tests):
+- Full check (format, Clippy, Lean proof build, leankeel proof hygiene using `leankeel.toml`, leanfran sync check, PostgreSQL tests):
   ```bash
   nix develop --command make check
   ```
