@@ -3,8 +3,6 @@ import LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model
 
 open Plausible model
 
-deriving instance DecidableEq for Except
-
 def genOf (xs : List String) : Gen String := do
   let i ← Gen.choose Nat 0 (xs.length - 1) (by omega)
   pure (xs.getD i.val "")
@@ -66,9 +64,11 @@ def genTrigger : Gen TriggerDef := do
   pure ⟨← genSchemaName, ← genTableName, ← genOf ["r1", "r2"], [← genSchemaName, ← genOf ["f", "g"], ""],
     ← genOf ["BEFORE INSERT", "AFTER UPDATE"]⟩
 
-def genSchema : Gen Schema := do
-  pure (normalizeSchema ⟨← genList 2 genSchemaName, ← genList 2 genEnum, ← genList 2 genSequence, ← genList 3 genTable,
-    ← genList 2 genIndex, ← genList 3 genFunction, ← genList 2 genView, ← genList 2 genTrigger⟩)
+def genUnnormalizedSchema : Gen Schema := do
+  pure ⟨← genList 2 genSchemaName, ← genList 2 genEnum, ← genList 2 genSequence, ← genList 3 genTable,
+    ← genList 2 genIndex, ← genList 3 genFunction, ← genList 2 genView, ← genList 2 genTrigger⟩
+
+def genSchema : Gen Schema := normalizeSchema <$> genUnnormalizedSchema
 
 def genOp : Gen MigrationOp := do
   let s ← genSchemaName

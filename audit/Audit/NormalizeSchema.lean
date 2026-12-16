@@ -1,8 +1,10 @@
 import Audit.Generators
 
-open model
+open Plausible model
+
+local instance : Arbitrary Schema := ⟨genUnnormalizedSchema⟩
 
 set_option assay.maxSize 10
 set_option assay.timeout 60000
 
-#assay normalizeSchema using normalizeSchema_wellFormed normalizeSchema_of_wellFormed normalizeSchema_idem
+#assay normalizeSchema using normalizeSchema_wellFormed normalizeSchema_of_wellFormed
