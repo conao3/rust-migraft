@@ -219,7 +219,7 @@ The schema IR, the diff, the transition semantics `applyOp` / `applyPlan`, and t
 | `maxLockLevel_nil` | `maxLockLevel [] = .accessShare` |
 | `classifyOp_op` | `(classifyOp op).op = op` |
 
-`make audit` runs [leanassay](https://github.com/conao3/lean-leanassay) `#assay` on every Lean function the Rust side calls (`normalizeSchema`, `diffSchema`, `planMigration`, `isDestructiveOp`, `maxLockLevel`, `applyOp`, `applyPlan`) and fails on any mutated function body that the theorems do not reject.
+`make audit` runs [leanassay](https://github.com/conao3/lean-leanassay) `#assay` on every Lean function the Rust side calls (`normalizeSchema`, `diffSchema`, `planMigration`, `isDestructiveOp`, `maxLockLevel`, `applyOp`, `applyPlan`) and fails if any mutated function body is reported as a `HOLE` (passes every theorem while changing an output on sampled inputs), untested, or timed out.
 
 Trusted computing base and assumptions:
 
