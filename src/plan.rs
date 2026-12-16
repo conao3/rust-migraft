@@ -3,7 +3,7 @@ use crate::model::model::{
     self, Hazard, HazardCode, HazardSeverity, LockLevel, MigrationOp, Schema,
 };
 use crate::parser::parse_schema;
-use crate::render::render_op;
+use crate::render::render_op_in;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Step {
@@ -64,7 +64,7 @@ pub fn plan_between(before: &Schema, after: &Schema, online: bool) -> Result<Pla
         .enumerate()
         .map(|(i, s)| Step {
             order: i + 1,
-            statements: render_op(&s.op),
+            statements: render_op_in(&s.op, &[before, after]),
             op: s.op,
             lock_level: s.lock_level,
             transactional: s.transactional,

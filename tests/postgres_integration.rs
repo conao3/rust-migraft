@@ -1139,3 +1139,104 @@ fn generated_columns_on_a_recreated_enum_table() {
     );
     check_pair(GEN_ENUM_V2, GEN_ENUM_V1);
 }
+
+#[test]
+fn migration_temporary_names_avoid_existing_objects() {
+    let from = "
+        CREATE TYPE state AS ENUM ('ready', 'paused');
+        CREATE TYPE state_migraft_old AS ENUM ('untouched');
+        CREATE TABLE state_migraft_old1 (id integer);
+        CREATE TABLE t (
+            id integer PRIMARY KEY,
+            v state,
+            CONSTRAINT t_v_migraft_not_null CHECK (id > 0),
+            CONSTRAINT t_v_migraft_not_null1 CHECK (v IS DISTINCT FROM 'paused')
+        );
+    ";
+    let to = from
+        .replace("'ready', 'paused'", "'ready', 'paused', 'finished'")
+        .replace("v state,", "v state NOT NULL,");
+    check_pair_seeded(
+        from,
+        &to,
+        "INSERT INTO t VALUES (1, 'ready')",
+        Some("SELECT id::text || ':' || v::text FROM t"),
+    );
+    let reordered = to.replace("'ready', 'paused', 'finished'", "'paused', 'ready'");
+    check_pair_seeded(
+        &to,
+        &reordered,
+        "INSERT INTO t VALUES (1, 'ready')",
+        Some("SELECT id::text || ':' || v::text FROM t"),
+    );
+}
+
+#[test]
+fn executable_text_keeps_multiline_hazard_names_inside_comments() {
+    let Some((config, mut admin)) = admin() else {
+        eprintln!("MIGRAFT_POSTGRES is not set; skipping");
+        return;
+    };
+    let mut db = create_database(&config, &mut admin, "text_output");
+    let from = "CREATE TABLE \"first\r\nsecond\" (id integer);";
+    db.client.batch_execute(from).expect("create quoted table");
+    let plan = compute_diff(from, "", false).expect("plan quoted table drop");
+    let sql = migraft::output::diff_text(&plan);
+    assert!(sql.starts_with("-- [DropTable] public.first\\r\\nsecond:"));
+    db.client.batch_execute(&sql).expect("execute text output");
+    assert!(catalog(&mut db.client).tables.is_empty());
+    drop_database(&mut admin, db);
+}
+
+#[test]
+fn cli_policy_allows_online_index_sql_to_run() {
+    let Some((config, mut admin)) = admin() else {
+        eprintln!("MIGRAFT_POSTGRES is not set; skipping");
+        return;
+    };
+    let from = "CREATE TABLE users (id integer);";
+    let to = "CREATE TABLE users (id integer); CREATE INDEX users_id_idx ON users (id);";
+    let run = |extra: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_migraft"))
+            .args([
+                "migration",
+                "compute-diff",
+                "--from",
+                from,
+                "--to",
+                to,
+                "--fail-on-destructive",
+                "--max-lock-level",
+                "share-update-exclusive",
+                "--output",
+                "text",
+            ])
+            .args(extra)
+            .output()
+            .expect("run migraft")
+    };
+    let blocked = run(&[]);
+    assert_eq!(blocked.status.code(), Some(254));
+    assert!(blocked.stdout.is_empty());
+
+    let online = run(&["--online"]);
+    assert!(
+        online.status.success(),
+        "{}",
+        String::from_utf8_lossy(&online.stderr)
+    );
+    let sql = String::from_utf8(online.stdout).unwrap();
+    assert!(sql.contains("CREATE INDEX CONCURRENTLY"));
+    let mut db = create_database(&config, &mut admin, "checked_index");
+    db.client.batch_execute(from).expect("create table");
+    db.client
+        .batch_execute(&sql)
+        .expect("apply allowed index SQL");
+    assert_eq!(
+        catalog(&mut db.client).indexes,
+        [
+            "public.users_id_idx CREATE INDEX users_id_idx ON public.users USING btree (id) valid=true"
+        ],
+    );
+    drop_database(&mut admin, db);
+}

@@ -1121,7 +1121,12 @@ pub fn make_object_name(name1: &str, name2: &str, label: &str) -> String {
     }
 }
 
-fn choose_name(name1: &str, name2: &str, label: &str, taken: impl Fn(&str) -> bool) -> String {
+pub(crate) fn choose_name(
+    name1: &str,
+    name2: &str,
+    label: &str,
+    taken: impl Fn(&str) -> bool,
+) -> String {
     let mut pass = 0;
     let mut modlabel = label.to_string();
     loop {

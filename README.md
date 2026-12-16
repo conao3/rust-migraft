@@ -65,10 +65,26 @@ pg_dump --schema-only mydb | migraft migration compute-diff --from file:///dev/s
 | `--dialect` | `postgres` (the only dialect) |
 | `--online` / `--no-online` | Online DDL patterns (the last flag wins; default `--no-online`) |
 | `--output json\|text\|table` | Output format (default `json`); `text` is executable SQL |
+| `--fail-on-destructive` | Reject a plan with any operation classified as destructive |
+| `--max-lock-level LEVEL` | Reject a plan with a modeled lock stronger than `LEVEL` |
 | `--debug` | Print the parsed schemas and the replayed plan to standard error |
 | `help` / `--help` | Help at every level, for example `migraft migration compute-diff help` |
 
-Exit codes: `0` success, `252` command-line grammar error, `254` DDL syntax error, unsupported DDL (named in the message, such as `CREATE POLICY`) or unknown dialect, `255` I/O error.
+Exit codes: `0` success, `252` command-line grammar error, `254` DDL syntax error, unsupported DDL (named in the message, such as `CREATE POLICY`), unknown dialect, or rejected migration policy, `255` I/O error.
+
+The two policy flags apply to `migration compute-diff`. On rejection, migraft explains what
+exceeded the policy on standard error and writes no plan to standard output. Empty plans pass
+both gates, and a lock equal to the configured maximum passes. The lock names, weakest to
+strongest, are `access-share`, `row-share`, `row-exclusive`, `share-update-exclusive`, `share`,
+`share-row-exclusive`, `exclusive`, and `access-exclusive`.
+
+For example, generate SQL in CI only when the plan contains no destructive steps and its static
+lock estimate does not exceed `SHARE UPDATE EXCLUSIVE`:
+
+```bash
+migraft migration compute-diff --from file://before.sql --to file://after.sql \
+  --online --fail-on-destructive --max-lock-level share-update-exclusive --output text
+```
 
 Supported DDL:
 
@@ -80,6 +96,8 @@ Supported DDL:
 - `CREATE [OR REPLACE] FUNCTION`, `CREATE [OR REPLACE] VIEW` and `CREATE TRIGGER` on tables.
 
 Unnamed objects get PostgreSQL's default names, and names without a schema go to `public`.
+Temporary check constraints for online `SET NOT NULL` and temporary enum names avoid
+conflicting names declared in either input schema.
 
 Statements run in this order:
 

@@ -1,7 +1,8 @@
 use crate::error::Error;
+use crate::model::model::LockLevel;
 use crate::output;
 use crate::parser::parse_schema;
-use crate::plan::{creation_ops, plan_between, trace_plan};
+use crate::plan::{Plan, creation_ops, lock_level_name, plan_between, trace_plan};
 use clap::{Parser, Subcommand, ValueEnum};
 use std::ffi::OsString;
 use std::io::{Read, Write};
@@ -13,6 +14,34 @@ pub enum OutputFormat {
     Json,
     Text,
     Table,
+}
+
+// Weakest to strongest, matching the planner's lock ranking.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, ValueEnum)]
+pub enum LockLimit {
+    AccessShare,
+    RowShare,
+    RowExclusive,
+    ShareUpdateExclusive,
+    Share,
+    ShareRowExclusive,
+    Exclusive,
+    AccessExclusive,
+}
+
+impl From<LockLevel> for LockLimit {
+    fn from(level: LockLevel) -> Self {
+        match level {
+            LockLevel::AccessShare => Self::AccessShare,
+            LockLevel::RowShare => Self::RowShare,
+            LockLevel::RowExclusive => Self::RowExclusive,
+            LockLevel::ShareUpdateExclusive => Self::ShareUpdateExclusive,
+            LockLevel::Share => Self::Share,
+            LockLevel::ShareRowExclusive => Self::ShareRowExclusive,
+            LockLevel::Exclusive => Self::Exclusive,
+            LockLevel::AccessExclusive => Self::AccessExclusive,
+        }
+    }
 }
 
 #[derive(Debug, Parser)]
@@ -84,6 +113,10 @@ pub enum MigrationCommand {
         online: bool,
         #[arg(long, overrides_with = "online", help = "Use plain DDL (default)")]
         no_online: bool,
+        #[arg(long, help = "Reject plans classified as destructive")]
+        fail_on_destructive: bool,
+        #[arg(long, value_enum, help = "Reject plans requiring a stronger lock")]
+        max_lock_level: Option<LockLimit>,
     },
     #[command(about = "Parse DDL and print the normalized schema")]
     InspectSchema {
@@ -94,7 +127,14 @@ pub enum MigrationCommand {
     },
 }
 
-const VALUE_FLAGS: &[&str] = &["--from", "--to", "--source", "--dialect", "--output"];
+const VALUE_FLAGS: &[&str] = &[
+    "--from",
+    "--to",
+    "--source",
+    "--dialect",
+    "--output",
+    "--max-lock-level",
+];
 
 fn rewrite_help(args: Vec<OsString>) -> Vec<OsString> {
     let n = args.len();
@@ -129,6 +169,32 @@ fn check_dialect(dialect: &str) -> Result<(), Error> {
         Ok(())
     } else {
         Err(Error::Dialect(dialect.to_string()))
+    }
+}
+
+fn check_plan_policy(
+    plan: &Plan,
+    fail_on_destructive: bool,
+    max_lock_level: Option<LockLimit>,
+) -> Result<(), Error> {
+    let mut reasons = Vec::new();
+    if fail_on_destructive && plan.destructive {
+        reasons.push("plan contains destructive changes (--fail-on-destructive)".into());
+    }
+    if let (Some(limit), Some(actual)) = (max_lock_level, plan.max_lock_level)
+        && LockLimit::from(actual) > limit
+    {
+        let value = limit.to_possible_value().expect("a CLI lock limit");
+        reasons.push(format!(
+            "plan requires {}, exceeding --max-lock-level {}",
+            lock_level_name(actual),
+            value.get_name()
+        ));
+    }
+    if reasons.is_empty() {
+        Ok(())
+    } else {
+        Err(Error::PlanPolicy(reasons.join("; ")))
     }
 }
 
@@ -194,6 +260,8 @@ fn execute(cli: &Cli, stdin: &mut dyn Read, stderr: &mut dyn Write) -> Result<St
                 dialect,
                 online,
                 no_online,
+                fail_on_destructive,
+                max_lock_level,
             } => {
                 check_dialect(dialect)?;
                 let online = *online && !*no_online;
@@ -227,6 +295,7 @@ fn execute(cli: &Cli, stdin: &mut dyn Read, stderr: &mut dyn Write) -> Result<St
                         debug(stderr, line);
                     }
                 }
+                check_plan_policy(&plan, *fail_on_destructive, *max_lock_level)?;
                 Ok(match cli.output {
                     OutputFormat::Json => output::diff_json(&plan),
                     OutputFormat::Text => output::diff_text(&plan),

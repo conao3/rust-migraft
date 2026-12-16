@@ -391,3 +391,118 @@ fn debug_writes_to_stderr() {
     assert!(out.stderr.contains("[debug]"));
     json(&out.stdout);
 }
+
+#[test]
+fn destructive_gate_rejects_removals_without_emitting_sql() {
+    let out = run(&[
+        "migration",
+        "compute-diff",
+        "--from",
+        FROM,
+        "--to",
+        "",
+        "--fail-on-destructive",
+        "--output",
+        "text",
+    ]);
+    assert_eq!(out.code, 254);
+    assert!(out.stdout.is_empty());
+    assert!(
+        out.stderr.contains("--fail-on-destructive"),
+        "{}",
+        out.stderr
+    );
+
+    let out = run(&[
+        "migration",
+        "compute-diff",
+        "--from",
+        FROM,
+        "--to",
+        TO,
+        "--fail-on-destructive",
+    ]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+}
+
+#[test]
+fn lock_gate_accepts_equal_locks_and_empty_plans() {
+    let after = format!("{FROM} CREATE INDEX users_id_idx ON users (id);");
+    let mut args = vec![
+        "migration",
+        "compute-diff",
+        "--from",
+        FROM,
+        "--to",
+        &after,
+        "--max-lock-level",
+        "share-update-exclusive",
+    ];
+    let out = run(&args);
+    assert_eq!(out.code, 254);
+    assert!(out.stdout.is_empty());
+    assert!(out.stderr.contains("requires SHARE"), "{}", out.stderr);
+    assert!(
+        out.stderr
+            .contains("--max-lock-level share-update-exclusive"),
+        "{}",
+        out.stderr
+    );
+    args.push("--online");
+    let out = run(&args);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert_eq!(
+        json(&out.stdout)["Summary"]["MaxLockLevel"],
+        "SHARE UPDATE EXCLUSIVE"
+    );
+
+    let out = run(&[
+        "migration",
+        "compute-diff",
+        "--from",
+        FROM,
+        "--to",
+        FROM,
+        "--max-lock-level",
+        "access-share",
+        "--fail-on-destructive",
+    ]);
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(json(&out.stdout)["Summary"]["MaxLockLevel"].is_null());
+}
+
+#[test]
+fn both_policy_violations_are_reported_and_invalid_lock_limits_are_usage_errors() {
+    let out = run(&[
+        "migration",
+        "compute-diff",
+        "--from",
+        FROM,
+        "--to",
+        "",
+        "--max-lock-level",
+        "share",
+        "--fail-on-destructive",
+        "--output",
+        "table",
+    ]);
+    assert_eq!(out.code, 254);
+    assert!(out.stdout.is_empty());
+    assert!(out.stderr.contains("--fail-on-destructive"));
+    assert!(out.stderr.contains("--max-lock-level"));
+
+    for invalid in ["nonsense", "help"] {
+        let out = run(&[
+            "migration",
+            "compute-diff",
+            "--from",
+            FROM,
+            "--to",
+            FROM,
+            "--max-lock-level",
+            invalid,
+        ]);
+        assert_eq!(out.code, 252);
+        assert!(out.stderr.contains("access-exclusive"), "{}", out.stderr);
+    }
+}

@@ -84,8 +84,8 @@ pub fn diff_text(plan: &Plan) -> String {
             lines.push(format!(
                 "-- [{}] {}: {}",
                 hazard_code_name(h.code),
-                h.object,
-                h.message
+                single_line(&h.object),
+                single_line(&h.message)
             ));
         }
         if !s.transactional {
@@ -101,6 +101,10 @@ pub fn diff_text(plan: &Plan) -> String {
         text.push('\n');
         text
     }
+}
+
+fn single_line(text: &str) -> String {
+    text.replace('\r', "\\r").replace('\n', "\\n")
 }
 
 pub fn diff_table(plan: &Plan) -> String {

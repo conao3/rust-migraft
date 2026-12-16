@@ -1,8 +1,8 @@
 use crate::model::model::{
     ColumnDef, ConstraintDef, ConstraintKind, EnumColumn, EnumDef, FunctionDef, IndexDef,
-    MigrationOp, SequenceDef, TableDef,
+    MigrationOp, Schema, SequenceDef, TableDef,
 };
-use crate::parser::{make_object_name, quote_ident};
+use crate::parser::{choose_name, make_object_name, quote_ident};
 
 pub fn qualified(schema: &str, name: &str) -> String {
     format!("{}.{}", quote_ident(schema), quote_ident(name))
@@ -124,8 +124,20 @@ fn enum_values(e: &EnumDef) -> String {
         .join(", ")
 }
 
-fn recreate_enum_sql(e: &EnumDef, columns: &[EnumColumn]) -> Vec<String> {
-    let retired = retired_enum_name(&e.name);
+fn recreate_enum_sql(e: &EnumDef, columns: &[EnumColumn], schemas: &[&Schema]) -> Vec<String> {
+    let retired = choose_name(&e.name, "", "migraft_old", |candidate| {
+        schemas.iter().any(|s| {
+            s.enums
+                .iter()
+                .any(|t| t.schema == e.schema && t.name == candidate)
+                || s.tables
+                    .iter()
+                    .any(|t| t.schema == e.schema && t.name == candidate)
+                || s.views
+                    .iter()
+                    .any(|t| t.schema == e.schema && t.name == candidate)
+        })
+    });
     let mut sql = vec![
         format!(
             "ALTER TYPE {} RENAME TO {};",
@@ -181,6 +193,10 @@ fn sequence_sql(verb: &str, q: &SequenceDef) -> String {
 }
 
 pub fn render_op(op: &MigrationOp) -> Vec<String> {
+    render_op_in(op, &[])
+}
+
+pub(crate) fn render_op_in(op: &MigrationOp, schemas: &[&Schema]) -> Vec<String> {
     let alter = |schema: &str, table: &str, rest: String| {
         format!("ALTER TABLE {} {rest};", qualified(schema, table))
     };
@@ -192,7 +208,9 @@ pub fn render_op(op: &MigrationOp) -> Vec<String> {
             qualified(&r#enum.schema, &r#enum.name),
             enum_values(r#enum)
         )],
-        MigrationOp::RecreateEnum { r#enum, columns } => recreate_enum_sql(r#enum, columns),
+        MigrationOp::RecreateEnum { r#enum, columns } => {
+            recreate_enum_sql(r#enum, columns, schemas)
+        }
         MigrationOp::AddEnumValue {
             schema,
             name,
@@ -271,7 +289,19 @@ pub fn render_op(op: &MigrationOp) -> Vec<String> {
                 format!("ALTER COLUMN {} SET NOT NULL", quote_ident(column)),
             );
             if *online {
-                let check = quote_ident(&not_null_check_name(table, column));
+                let check = quote_ident(&choose_name(
+                    table,
+                    column,
+                    "migraft_not_null",
+                    |candidate| {
+                        schemas.iter().any(|s| {
+                            s.tables
+                                .iter()
+                                .find(|t| &t.schema == schema && &t.name == table)
+                                .is_some_and(|t| t.constraints.iter().any(|c| c.name == candidate))
+                        })
+                    },
+                ));
                 vec![
                     alter(
                         schema,

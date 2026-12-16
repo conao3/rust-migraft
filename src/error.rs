@@ -8,6 +8,8 @@ pub enum Error {
     Invalid(String),
     #[error("invalid dialect: {0} (supported: postgres)")]
     Dialect(String),
+    #[error("migration rejected: {0}")]
+    PlanPolicy(String),
     #[error("{0}")]
     Io(String),
     #[error("internal error: {0}")]
@@ -17,7 +19,11 @@ pub enum Error {
 impl Error {
     pub fn exit_code(&self) -> u8 {
         match self {
-            Error::Syntax(_) | Error::Unsupported(_) | Error::Invalid(_) | Error::Dialect(_) => 254,
+            Error::Syntax(_)
+            | Error::Unsupported(_)
+            | Error::Invalid(_)
+            | Error::Dialect(_)
+            | Error::PlanPolicy(_) => 254,
             Error::Io(_) | Error::Internal(_) => 255,
         }
     }
