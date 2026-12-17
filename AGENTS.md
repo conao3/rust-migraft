@@ -69,7 +69,7 @@ All in the `lean!` block of `src/model.rs`, with no `sorry`:
 
 - `using` keeps each mutant to the specifying theorems; without it every helper lemma runs on every mutant and the audit takes hours. The files set `assay.maxSize 10` and `assay.timeout 60000`.
 - `classifyOp` and `opPhase` are not called from Rust and are not audited directly. `classifyOp` is a structure literal with no mutation sites and is reached through `planMigration`. `opPhase` only labels phases for `diffSchema_ordered`; any relabeling that keeps the order is equally valid, so it is a proof device and not part of the output.
-- `audit/Audit/Generators.lean` builds random schemas from small name pools and passes them through `normalizeSchema`, so generated schemas are well-formed and keys collide often.
+- `audit/Audit/Generators.lean` builds random schemas from small name pools and passes them through `normalizeSchema`, so generated schemas are well-formed and keys collide often. When `#assay` samples `List MigrationOp`, `genList 4 genOp` supplies lists of zero to four migration operations.
 - Lean helpers that Rust does not call (`lookup`, `insertK`, `setK`, `normK`, `editTable`, `tableStep`, the phase op builders, `keptConstraint`, `keptIndex`, `keptView`, `keptTrigger`, `functionDropped`, `retypedTable`, `keysChanged`, `rebuildConstraint`, `foreignKeyTarget`, `colReplaced`, `midColumn`, `opLockLevel`, `opHazardCodes`, `opObject`, `hazardMessage`, and so on) are not audited directly either; they are reached through the audited functions above. Keep Rust from calling any new Lean function without adding an `#assay` for it here.
 
 ## Testing
