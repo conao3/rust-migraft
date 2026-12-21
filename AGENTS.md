@@ -16,7 +16,7 @@ A CLI for PostgreSQL developers to generate safe, verified migration SQL and sta
 ## Lean vs Rust Boundary
 
 - **Lean 4 (`src/model.rs` via `leanfran::lean!`):** The dialect-independent schema IR (`Schema`, `TableDef`, `ColumnDef`, `ConstraintDef`, `IndexDef`, `EnumDef`, `SequenceDef`, `FunctionDef`, `ViewDef`, `TriggerDef`), `MigrationOp`, `LockLevel`, `HazardSeverity`, `HazardCode`, `Hazard`, `PlannedStep`, and the functions `normalizeSchema`, `diffSchema`, `applyOp`, `applyPlan`, `classifyOp`, `planMigration`, `isDestructiveOp`, `maxLockLevel` and `opPhase`.
-- **Rust (`src/`):** CLI (`cli.rs`, clap), `file://` and stdin loading, the `pg_query` DDL frontend (`parser.rs`, which returns `normalizeSchema` of its result), the PostgreSQL 17 SQL renderer (`render.rs`), plan assembly with a run-time `applyPlan` replay check (`plan.rs`), JSON/text/table output (`output.rs`), and exit codes (`error.rs`).
+- **Rust (`src/`):** CLI (`cli.rs`, clap), `file://` and stdin loading, the `pg_query` DDL frontend (`parser.rs` and full-field protobuf AST walker `ast.rs`, returning `normalizeSchema` of the parsed schema), the PostgreSQL 17 SQL renderer (`render.rs`), plan assembly with `serial` type-change checks and a run-time `applyPlan` replay check (`plan.rs`), JSON/text/table output (`output.rs`), and exit codes (`error.rs`).
 - Every keyed list in the IR is strictly sorted by its key (`keyLt` on `List String`). Columns are keyed by name, so column order is not modeled.
 - `diffSchema` concatenates 22 op lists in `opPhase` order:
   - 0: drops of foreign keys (first), triggers, views, early-dropped functions (`dropFunction _ _ _ false`), indexes, constraints, `dropColumnExpression`, columns and tables.
@@ -40,19 +40,25 @@ A CLI for PostgreSQL developers to generate safe, verified migration SQL and sta
 
 ## Theorems
 
-All in the `lean!` block of `src/model.rs`, with no `sorry`:
+All 17 specification theorems live in the `lean!` block of `src/model.rs`, with zero `sorry` and zero custom axioms:
 
 - `applyPlan_diffSchema`: `WellFormed a → WellFormed b → applyPlan a (diffSchema a b online) = .ok b`
 - `diffSchema_self_empty`: `WellFormed s → diffSchema s s online = []`
 - `diffSchema_ordered`: `((diffSchema a b online).map opPhase).Pairwise (· ≤ ·)`
 - `diffSchema_drops_foreign_keys_first`: `(diffSchema a b online).take (dropForeignKeyOps a b).length = dropForeignKeyOps a b` (PostgreSQL refuses to drop a unique index or key that a foreign key depends on)
-- `planMigration_spec`, `planMigration_ops`: `planMigration` is `diffSchema` mapped through `classifyOp`
+- `planMigration_ops`: `(planMigration a b online).map PlannedStep.op = diffSchema a b online`
+- `planMigration_spec`: `(planMigration a b online).map PlannedStep.op = diffSchema a b online ∧ planMigration a b online = (diffSchema a b online).map classifyOp`
 - `destructive_op_flagged`: `isDestructiveOp op = true → (classifyOp op).hazards ≠ []`
 - `isDestructiveOp_iff_drop_phase`: `isDestructiveOp op = true ↔ (opPhase op ≤ 1 ∨ 9 ≤ opPhase op)`
 - `concurrent_op_nontransactional`: `isConcurrentOp op = true → (classifyOp op).transactional = false`
 - `classifyOp_op`: `(classifyOp op).op = op`
-- `normalizeSchema_wellFormed`, `normalizeSchema_of_wellFormed`, `normalizeSchema_idem`
-- `maxLockLevel_upper`, `maxLockLevel_upper_all` (the same bound as a `List.all` check), `maxLockLevel_attained`, `maxLockLevel_nil`
+- `normalizeSchema_wellFormed`: `WellFormed (normalizeSchema s)`
+- `normalizeSchema_of_wellFormed`: `WellFormed s → normalizeSchema s = s`
+- `normalizeSchema_idem`: `normalizeSchema (normalizeSchema s) = normalizeSchema s`
+- `maxLockLevel_upper`: `∀ st ∈ steps, lockRank st.lockLevel ≤ lockRank (maxLockLevel steps)`
+- `maxLockLevel_upper_all`: `(steps.all fun st => decide (lockRank st.lockLevel ≤ lockRank (maxLockLevel steps))) = true`
+- `maxLockLevel_attained`: `steps ≠ [] → ∃ st ∈ steps, lockRank st.lockLevel = lockRank (maxLockLevel steps)`
+- `maxLockLevel_nil`: `maxLockLevel [] = .accessShare`
 
 ## Audit
 
@@ -74,9 +80,9 @@ All in the `lean!` block of `src/model.rs`, with no `sorry`:
 
 ## Testing
 
-- `tests/cli.rs`: help at every level, `--version`, exit codes 0/252/254/255, `file://`, `file:///dev/stdin`, json/text/table output, `--online`/`--no-online`, `--debug`.
-- `tests/parser_render.rs`: type canonicalization, default names and schema, unsupported statements, identifier quoting, rendering of online patterns, sequence option resolution, function/view/trigger deparsing and ordering, generated columns.
-- `tests/postgres_integration.rs`: with `MIGRAFT_POSTGRES` set (by `tools/with-postgres.sh`), applies every plan to temporary databases in both online modes, runs non-transactional steps in autocommit, compares `pg_catalog` against a fresh build of the target and checks that a second diff is empty. Covers a column leaving an enum that is dropped, primary keys and unique constraints replaced under kept foreign keys, column type changes under check constraints and partial or expression indexes, unique indexes on retyped tables, foreign keys on unique indexes created in the same migration, enum labels removed or reordered with rows, sequences, functions, views and triggers (including `SELECT *` views over widened tables and `BEGIN ATOMIC` functions over changed columns), and generated columns (expression changes, plain to generated and back, dropped and retyped base columns, recreated enums). Seeded tests also check that row data survives. Includes randomized schema pairs (32 cases) that also change those column types, enum types and primary key names.
+- `tests/cli.rs`: help at every level, `--version`, exit codes 0/252/254/255, `file://`, `file:///dev/stdin`, input-source/line diagnostics and `file://` path hints, json/text/table output (including multiline SQL compaction, control-character sanitization, East Asian display width, and narrow-column alignment), `--online`/`--no-online`, `--fail-on-destructive` and `--max-lock-level` policy gates, `serial` type-change and `serial NULL` rejection, `--debug` across all 8 object kinds for `compute-diff` and `inspect-schema`, and executable verification of `README.md` CLI examples and theorem parity.
+- `tests/parser_render.rs`: type canonicalization (including lengthless `bpchar` vs `character(n)` and `serial NULL` rejection), default names and schema (`pg_class`/`pg_type` collision handling and expression-index default naming), column existence and primary-key `DROP NOT NULL` validation, `IF EXISTS` / `IF NOT EXISTS` clauses, unsupported statements with human-readable SQL names, identifier quoting and `b_expr` parenthesized default deparsing, rendering of online patterns, sequence option resolution, full-AST dependency extraction and CTE scope exclusion for functions and views, built-in `pg_catalog` triggers, and generated columns.
+- `tests/postgres_integration.rs`: with `MIGRAFT_POSTGRES` set (by `tools/with-postgres.sh`), applies every plan to temporary databases in both online modes, runs non-transactional steps in autocommit, compares `pg_catalog` against a fresh build of the target and checks that a second diff is empty. Covers a column leaving an enum that is dropped, primary keys and unique constraints replaced under kept foreign keys, column type changes under check constraints and partial or expression indexes, unique indexes on retyped tables, foreign keys on unique indexes created in the same migration, enum labels removed or reordered with rows, sequences, functions, views and triggers (including `SELECT *` views over widened tables, `RETURN` and `BEGIN ATOMIC` functions, subquery views, CTE shadowing, and built-in `pg_catalog` triggers), generated columns (expression changes, plain to generated and back, dropped and retyped base columns, recreated enums), `b_expr` parenthesized defaults, lengthless `bpchar` and unnamed expression-index / cross-table constraint default names, temporary-name collision avoidance, multiline hazard comments in executable `--output text`, and CI policy gate SQL execution. Seeded tests also check that row data survives. Includes randomized schema pairs (32 cases) that also change those column types, enum types and primary key names.
 
 ## Commands
 

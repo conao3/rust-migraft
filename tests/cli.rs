@@ -779,3 +779,275 @@ fn table_output_handles_newlines_multiline_sql_east_asian_width_and_narrow_colum
         diff.stdout
     );
 }
+
+fn run_bin(cwd: &std::path::Path, args: &[&str], stdin_data: Option<&str>) -> Outcome {
+    use std::process::{Command, Stdio};
+
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_migraft"));
+    cmd.current_dir(cwd)
+        .args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if stdin_data.is_some() {
+        cmd.stdin(Stdio::piped());
+    } else {
+        cmd.stdin(Stdio::null());
+    }
+    let mut child = cmd.spawn().unwrap();
+    if let Some(input) = stdin_data {
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+    }
+    let output = child.wait_with_output().unwrap();
+    Outcome {
+        code: output.status.code().unwrap_or(1) as u8,
+        stdout: String::from_utf8(output.stdout).unwrap(),
+        stderr: String::from_utf8(output.stderr).unwrap(),
+    }
+}
+
+fn extract_fenced_blocks(section: &str, lang: &str) -> Vec<String> {
+    let opener = format!("```{lang}");
+    let mut blocks = Vec::new();
+    let mut lines = section.lines();
+    while let Some(line) = lines.next() {
+        if line.trim() == opener {
+            let mut body = String::new();
+            for inner in lines.by_ref() {
+                if inner.trim() == "```" {
+                    break;
+                }
+                body.push_str(inner);
+                body.push('\n');
+            }
+            blocks.push(body);
+        }
+    }
+    blocks
+}
+
+#[test]
+fn readme_examples_and_theorem_lists_are_verified() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let readme = std::fs::read_to_string(root.join("README.md")).unwrap();
+    let agents = std::fs::read_to_string(root.join("AGENTS.md")).unwrap();
+    let model = std::fs::read_to_string(root.join("src/model.rs")).unwrap();
+
+    // Problem -> Solution -> Before and after finishes within the first 100 lines.
+    let first_100: String = readme.lines().take(100).collect::<Vec<_>>().join("\n");
+    for heading in ["## Problem", "## Solution", "## Before and after"] {
+        assert!(
+            first_100.contains(heading),
+            "missing {heading} in first 100 lines"
+        );
+    }
+    let before_after_end = readme.find("\n## Install\n").expect("## Install heading");
+    assert!(
+        readme[..before_after_end].lines().count() <= 100,
+        "Problem -> Solution -> Before and after exceeded 100 lines"
+    );
+    let before_after = &readme[readme.find("## Before and after").unwrap()..before_after_end];
+    let sql_blocks = extract_fenced_blocks(before_after, "sql");
+    assert_eq!(
+        sql_blocks.len(),
+        3,
+        "expected before.sql, after.sql, and text output"
+    );
+    let json_blocks = extract_fenced_blocks(before_after, "json");
+    assert_eq!(
+        json_blocks.len(),
+        1,
+        "expected 1 JSON block in Before and after"
+    );
+
+    // Verify every CLI invocation documented in README.md against the real binary.
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("before.sql"), &sql_blocks[0]).unwrap();
+    std::fs::write(dir.path().join("after.sql"), &sql_blocks[1]).unwrap();
+    std::fs::write(dir.path().join("schema.sql"), &sql_blocks[1]).unwrap();
+
+    let ver = run_bin(dir.path(), &["--version"], None);
+    assert_eq!(ver.code, 0, "{}", ver.stderr);
+
+    let text_diff = run_bin(
+        dir.path(),
+        &[
+            "migration",
+            "compute-diff",
+            "--from",
+            "file://before.sql",
+            "--to",
+            "file://after.sql",
+            "--online",
+            "--output",
+            "text",
+        ],
+        None,
+    );
+    assert_eq!(text_diff.code, 0, "{}", text_diff.stderr);
+    assert_eq!(text_diff.stdout, sql_blocks[2]);
+
+    let json_diff = run_bin(
+        dir.path(),
+        &[
+            "migration",
+            "compute-diff",
+            "--from",
+            "file://before.sql",
+            "--to",
+            "file://after.sql",
+            "--online",
+        ],
+        None,
+    );
+    assert_eq!(json_diff.code, 0, "{}", json_diff.stderr);
+    assert_eq!(json_diff.stdout, json_blocks[0]);
+
+    let explicit_dialect = run_bin(
+        dir.path(),
+        &[
+            "migration",
+            "compute-diff",
+            "--from",
+            "file://before.sql",
+            "--to",
+            "file://after.sql",
+            "--dialect",
+            "postgres",
+            "--online",
+        ],
+        None,
+    );
+    assert_eq!(explicit_dialect.code, 0, "{}", explicit_dialect.stderr);
+    assert_eq!(explicit_dialect.stdout, json_blocks[0]);
+
+    let stdin_diff = run_bin(
+        dir.path(),
+        &[
+            "migration",
+            "compute-diff",
+            "--from",
+            "file:///dev/stdin",
+            "--to",
+            "file://schema.sql",
+            "--online",
+            "--output",
+            "text",
+        ],
+        Some(&sql_blocks[0]),
+    );
+    assert_eq!(stdin_diff.code, 0, "{}", stdin_diff.stderr);
+    assert_eq!(stdin_diff.stdout, sql_blocks[2]);
+
+    let inspect_table = run_bin(
+        dir.path(),
+        &[
+            "migration",
+            "inspect-schema",
+            "--source",
+            "file://after.sql",
+            "--output",
+            "table",
+        ],
+        None,
+    );
+    assert_eq!(inspect_table.code, 0, "{}", inspect_table.stderr);
+    assert_each_box_has_uniform_display_width(&inspect_table.stdout);
+
+    // CI policy gate examples in README.md: online passes (0), offline rejects (254).
+    let gate_from = "CREATE TABLE users (id bigint PRIMARY KEY, email text NOT NULL);";
+    let gate_to = "CREATE TABLE users (id bigint PRIMARY KEY, email text NOT NULL); CREATE INDEX users_email_idx ON users (email);";
+    let gate_pass = run_bin(
+        dir.path(),
+        &[
+            "migration",
+            "compute-diff",
+            "--from",
+            gate_from,
+            "--to",
+            gate_to,
+            "--online",
+            "--fail-on-destructive",
+            "--max-lock-level",
+            "share-update-exclusive",
+            "--output",
+            "text",
+        ],
+        None,
+    );
+    assert_eq!(gate_pass.code, 0, "{}", gate_pass.stderr);
+    assert!(
+        gate_pass.stdout.contains("CREATE INDEX CONCURRENTLY"),
+        "{}",
+        gate_pass.stdout
+    );
+
+    let gate_fail = run_bin(
+        dir.path(),
+        &[
+            "migration",
+            "compute-diff",
+            "--from",
+            gate_from,
+            "--to",
+            gate_to,
+            "--fail-on-destructive",
+            "--max-lock-level",
+            "share-update-exclusive",
+            "--output",
+            "text",
+        ],
+        None,
+    );
+    assert_eq!(gate_fail.code, 254);
+    assert!(gate_fail.stdout.is_empty());
+    assert!(
+        gate_fail.stderr.contains("requires SHARE"),
+        "{}",
+        gate_fail.stderr
+    );
+
+    // 1-to-1 parity of the 17 specification theorems across README.md, AGENTS.md, and src/model.rs.
+    let proved_section = &readme[readme.find("## What is proved").unwrap()
+        ..readme.find("### Trusted computing base").unwrap()];
+    let readme_theorems: Vec<&str> = proved_section
+        .lines()
+        .filter_map(|line| {
+            let rest = line.strip_prefix("| `")?;
+            let (name, _) = rest.split_once("` |")?;
+            Some(name)
+        })
+        .collect();
+
+    let agents_theorems_section =
+        &agents[agents.find("## Theorems").unwrap()..agents.find("\n## Audit\n").unwrap()];
+    let agents_theorems: Vec<&str> = agents_theorems_section
+        .lines()
+        .filter_map(|line| {
+            let rest = line.strip_prefix("- `")?;
+            let (name, _) = rest.split_once("`:")?;
+            Some(name)
+        })
+        .collect();
+
+    assert_eq!(readme_theorems.len(), 17, "{readme_theorems:?}");
+    assert_eq!(readme_theorems, agents_theorems);
+    for thm in &readme_theorems {
+        let needle = format!("theorem {thm}");
+        assert!(
+            model.lines().any(|line| {
+                let trimmed = line.trim_start();
+                trimmed == needle
+                    || trimmed.starts_with(&format!("{needle} "))
+                    || trimmed.starts_with(&format!("{needle}("))
+                    || trimmed.starts_with(&format!("{needle}{{"))
+                    || trimmed.starts_with(&format!("{needle}:"))
+            }),
+            "theorem {thm} not found in src/model.rs"
+        );
+    }
+}
