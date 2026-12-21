@@ -36,8 +36,9 @@ jobs:
         run: |
           nix develop --command bash -euo pipefail -c '
             cargo package --locked --no-verify
+            repo_root="$PWD"
             tmpdir="$(mktemp -d)"
-            trap "rm -rf \"$tmpdir\" target/package" EXIT
+            trap "rm -rf \"$tmpdir\" \"$repo_root/target/package\"" EXIT
             tar -xzf target/package/migraft-*.crate -C "$tmpdir"
             clean_bin="$tmpdir/bin"
             mkdir -p "$clean_bin"
