@@ -847,14 +847,22 @@ fn column_def(
         type_ref: enum_ref(type_name, enums),
         generated: None,
     };
+    let mut saw_not_null = col.is_not_null;
+    let mut saw_null = false;
     let mut rest = Vec::new();
     for c in &col.constraints {
         let Some(NodeEnum::Constraint(c)) = c.node.as_ref() else {
             continue;
         };
         match ConstrType::try_from(c.contype).unwrap_or(ConstrType::Undefined) {
-            ConstrType::ConstrNotnull => column.nullable = false,
-            ConstrType::ConstrNull => column.nullable = true,
+            ConstrType::ConstrNotnull => {
+                saw_not_null = true;
+                column.nullable = false;
+            }
+            ConstrType::ConstrNull => {
+                saw_null = true;
+                column.nullable = true;
+            }
             ConstrType::ConstrDefault => {
                 column.default_expr = match c.raw_expr.as_deref() {
                     Some(node) => Some(default_expr_sql(node)?),
@@ -876,6 +884,12 @@ fn column_def(
             }
             _ => rest.push(c.as_ref().clone()),
         }
+    }
+    if saw_null && (serial || saw_not_null) {
+        return Err(Error::Invalid(format!(
+            "conflicting NULL/NOT NULL declarations for column \"{}\"",
+            column.name
+        )));
     }
     if column.generated.is_some() && (serial || column.default_expr.is_some()) {
         return Err(Error::Invalid(format!(

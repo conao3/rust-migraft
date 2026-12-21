@@ -506,3 +506,33 @@ fn both_policy_violations_are_reported_and_invalid_lock_limits_are_usage_errors(
         assert!(out.stderr.contains("access-exclusive"), "{}", out.stderr);
     }
 }
+
+#[test]
+fn cli_rejects_serial_null_and_serial_type_changes_with_254() {
+    let null_out = run(&[
+        "migration",
+        "inspect-schema",
+        "--source",
+        "CREATE TABLE t (id serial NULL);",
+    ]);
+    assert_eq!(null_out.code, 254);
+    assert!(null_out.stdout.is_empty());
+    assert!(null_out.stderr.contains("id"), "{}", null_out.stderr);
+
+    for (from, to) in [
+        ("CREATE TABLE t (id int);", "CREATE TABLE t (id serial);"),
+        (
+            "CREATE TABLE t (id serial);",
+            "CREATE TABLE t (id bigserial);",
+        ),
+        (
+            "CREATE TABLE t (id serial);",
+            "CREATE TABLE t (id integer NOT NULL);",
+        ),
+    ] {
+        let out = run(&["migration", "compute-diff", "--from", from, "--to", to]);
+        assert_eq!(out.code, 254, "{from} -> {to}: {}", out.stdout);
+        assert!(out.stdout.is_empty());
+        assert!(out.stderr.contains("public.t.id"), "{}", out.stderr);
+    }
+}

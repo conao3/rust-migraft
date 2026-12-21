@@ -39,7 +39,38 @@ pub fn compute_diff(from: &str, to: &str, online: bool) -> Result<Plan, Error> {
     plan_between(&before, &after, online)
 }
 
+fn is_serial_type(data_type: &str) -> bool {
+    matches!(data_type, "serial" | "bigserial" | "smallserial")
+}
+
+fn check_serial_type_changes(before: &Schema, after: &Schema) -> Result<(), Error> {
+    for bt in &before.tables {
+        let Some(at) = after
+            .tables
+            .iter()
+            .find(|t| t.schema == bt.schema && t.name == bt.name)
+        else {
+            continue;
+        };
+        for bc in &bt.columns {
+            let Some(ac) = at.columns.iter().find(|c| c.name == bc.name) else {
+                continue;
+            };
+            if bc.data_type != ac.data_type
+                && (is_serial_type(&bc.data_type) || is_serial_type(&ac.data_type))
+            {
+                return Err(Error::Unsupported(format!(
+                    "changing column \"{}.{}.{}\" type from {} to {}",
+                    bt.schema, bt.name, bc.name, bc.data_type, ac.data_type
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn plan_between(before: &Schema, after: &Schema, online: bool) -> Result<Plan, Error> {
+    check_serial_type_changes(before, after)?;
     let planned = model::plan_migration(before.clone(), after.clone(), online);
     let ops: Vec<MigrationOp> = planned.iter().map(|s| s.op.clone()).collect();
     match model::apply_plan(before.clone(), ops) {

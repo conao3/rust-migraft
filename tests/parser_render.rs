@@ -815,3 +815,61 @@ fn cte_lexical_scopes_do_not_trigger_false_cycles_or_view_rejections() {
     );
     assert!(fn_cte.functions[0].after_tables);
 }
+
+#[test]
+fn serial_null_and_serial_type_changes_are_rejected_with_254() {
+    for bad_ddl in [
+        "CREATE TABLE t (id serial NULL);",
+        "CREATE TABLE t (id bigserial NULL);",
+        "CREATE TABLE t (id smallserial NULL);",
+        "CREATE TABLE t (a int); ALTER TABLE t ADD COLUMN id serial NULL;",
+    ] {
+        match parse_schema(bad_ddl) {
+            Err(e @ Error::Invalid(_)) => {
+                assert_eq!(e.exit_code(), 254);
+                assert!(e.to_string().contains("id"), "{e}");
+            }
+            other => panic!("{bad_ddl}: expected Invalid, got {other:?}"),
+        }
+    }
+
+    for (from, to) in [
+        ("CREATE TABLE t (id int);", "CREATE TABLE t (id serial);"),
+        (
+            "CREATE TABLE t (id serial);",
+            "CREATE TABLE t (id bigserial);",
+        ),
+        (
+            "CREATE TABLE t (id serial);",
+            "CREATE TABLE t (id integer NOT NULL);",
+        ),
+        (
+            "CREATE TABLE t (id smallserial);",
+            "CREATE TABLE t (id smallint NOT NULL);",
+        ),
+        (
+            "CREATE TABLE t (id bigint NOT NULL);",
+            "CREATE TABLE t (id bigserial);",
+        ),
+    ] {
+        match migraft::compute_diff(from, to, false) {
+            Err(e @ Error::Unsupported(_)) => {
+                assert_eq!(e.exit_code(), 254);
+                assert!(e.to_string().contains("public.t.id"), "{e}");
+            }
+            other => panic!("{from} -> {to}: expected Unsupported, got {other:?}"),
+        }
+    }
+
+    // Creating a table with serial and comparing unchanged serial columns continue to succeed
+    let create = migraft::compute_diff("", "CREATE TABLE t (id serial PRIMARY KEY);", false)
+        .expect("create table with serial");
+    assert_eq!(create.steps.len(), 1);
+    let unchanged = migraft::compute_diff(
+        "CREATE TABLE t (id serial PRIMARY KEY);",
+        "CREATE TABLE t (id serial PRIMARY KEY, name text);",
+        false,
+    )
+    .expect("unchanged serial column");
+    assert_eq!(unchanged.steps.len(), 1);
+}
