@@ -1240,3 +1240,37 @@ fn cli_policy_allows_online_index_sql_to_run() {
     );
     drop_database(&mut admin, db);
 }
+
+#[test]
+fn default_b_expr_parentheses_migrate_in_postgres() {
+    let from = r#"
+CREATE TABLE t (
+  id integer PRIMARY KEY,
+  c_not boolean,
+  c_and boolean DEFAULT (1 > 0 OR 2 < 1),
+  c_in boolean,
+  c_between boolean,
+  c_like boolean,
+  c_isnull boolean
+);
+"#;
+    let to = r#"
+CREATE TABLE t (
+  id integer PRIMARY KEY,
+  c_not boolean NOT NULL DEFAULT (NOT false),
+  c_and boolean NOT NULL DEFAULT (1 > 0 AND 2 > 1),
+  c_in boolean NOT NULL DEFAULT ('a' IN ('a', 'b')),
+  c_between boolean NOT NULL DEFAULT (1 BETWEEN 0 AND 2),
+  c_like boolean NOT NULL DEFAULT ('abc' LIKE 'a%'),
+  c_isnull boolean NOT NULL DEFAULT (NULL IS NULL)
+);
+"#;
+    check_pair("", to);
+    check_pair_seeded(
+        from,
+        to,
+        "INSERT INTO t VALUES (1, true, true, true, true, true, true);",
+        Some("SELECT concat_ws(':', id, c_not, c_and, c_in, c_between, c_like, c_isnull) FROM t"),
+    );
+    check_pair(to, from);
+}

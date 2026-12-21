@@ -20,11 +20,20 @@ fn idents(names: &[String]) -> String {
         .join(", ")
 }
 
+fn default_sql(expr: &str) -> String {
+    let probe = format!("CREATE TABLE t (c int DEFAULT {expr});");
+    if pg_query::parse(&probe, 0).is_ok_and(|p| p.protobuf.stmts.len() == 1) {
+        expr.to_string()
+    } else {
+        format!("({expr})")
+    }
+}
+
 pub fn column_sql(c: &ColumnDef) -> String {
     let mut sql = format!("{} {}", quote_ident(&c.name), c.data_type);
     if let Some(d) = &c.default_expr {
         sql.push_str(" DEFAULT ");
-        sql.push_str(d);
+        sql.push_str(&default_sql(d));
     }
     if let Some(g) = &c.generated {
         sql.push_str(&format!(" GENERATED ALWAYS AS ({g}) STORED"));
@@ -168,7 +177,7 @@ fn recreate_enum_sql(e: &EnumDef, columns: &[EnumColumn], schemas: &[&Schema]) -
         };
         sql.push(alter(format!("TYPE {} USING {using}", c.data_type)));
         if let Some(d) = &c.default_expr {
-            sql.push(alter(format!("SET DEFAULT {d}")));
+            sql.push(alter(format!("SET DEFAULT {}", default_sql(d))));
         }
     }
     sql.push(format!("DROP TYPE {};", qualified(&e.schema, &retired)));
@@ -266,7 +275,11 @@ pub(crate) fn render_op_in(op: &MigrationOp, schemas: &[&Schema]) -> Vec<String>
         } => vec![alter(
             schema,
             table,
-            format!("ALTER COLUMN {} SET DEFAULT {expr}", quote_ident(column)),
+            format!(
+                "ALTER COLUMN {} SET DEFAULT {}",
+                quote_ident(column),
+                default_sql(expr)
+            ),
         )],
         MigrationOp::DropColumnDefault {
             schema,

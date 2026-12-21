@@ -788,7 +788,7 @@ fn alter_table_cmd(
         AlterTableType::AtColumnDefault => {
             let i = column(table, &cmd.name)?;
             table.columns[i].default_expr = match cmd.def.as_deref() {
-                Some(node) => Some(expr_sql(node)?),
+                Some(node) => Some(default_expr_sql(node)?),
                 None => None,
             };
             Ok(())
@@ -852,7 +852,7 @@ fn column_def(
         data_type,
         nullable: !(serial || col.is_not_null),
         default_expr: match col.raw_default.as_deref() {
-            Some(node) => Some(expr_sql(node)?),
+            Some(node) => Some(default_expr_sql(node)?),
             None => None,
         },
         type_ref: enum_ref(type_name, enums),
@@ -868,7 +868,7 @@ fn column_def(
             ConstrType::ConstrNull => column.nullable = true,
             ConstrType::ConstrDefault => {
                 column.default_expr = match c.raw_expr.as_deref() {
-                    Some(node) => Some(expr_sql(node)?),
+                    Some(node) => Some(default_expr_sql(node)?),
                     None => None,
                 }
             }
@@ -1221,6 +1221,36 @@ pub fn expr_sql(node: &protobuf::Node) -> Result<String, Error> {
         .deparse(Default::default())
         .map_err(|e| Error::Unsupported(format!("expression ({e})")))?;
     text.strip_prefix("SELECT ")
+        .map(str::to_string)
+        .ok_or_else(|| Error::Unsupported("expression".into()))
+}
+
+pub fn default_expr_sql(node: &protobuf::Node) -> Result<String, Error> {
+    static TEMPLATE: std::sync::OnceLock<protobuf::CreateStmt> = std::sync::OnceLock::new();
+    let mut create = TEMPLATE
+        .get_or_init(|| {
+            let parsed =
+                pg_query::parse("CREATE TABLE t (c int DEFAULT 0)", 0).expect("valid template");
+            match parsed.protobuf.stmts[0]
+                .stmt
+                .as_ref()
+                .and_then(|n| n.node.as_ref())
+            {
+                Some(NodeEnum::CreateStmt(stmt)) => stmt.clone(),
+                _ => unreachable!("template is a CreateStmt"),
+            }
+        })
+        .clone();
+    if let Some(NodeEnum::ColumnDef(col)) = create.table_elts[0].node.as_mut()
+        && let Some(NodeEnum::Constraint(c)) = col.constraints[0].node.as_mut()
+    {
+        c.raw_expr = Some(Box::new(node.clone()));
+    }
+    let text = NodeEnum::CreateStmt(create)
+        .deparse(Default::default())
+        .map_err(|e| Error::Unsupported(format!("expression ({e})")))?;
+    text.strip_prefix("CREATE TABLE t (c int DEFAULT ")
+        .and_then(|s| s.strip_suffix(')'))
         .map(str::to_string)
         .ok_or_else(|| Error::Unsupported("expression".into()))
 }

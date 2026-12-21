@@ -676,3 +676,42 @@ fn generated_columns_change_in_place_or_are_replaced() {
     let plan = migraft::plan::plan_between(&gen1, &plain, false).unwrap();
     assert!(plan.destructive);
 }
+
+#[test]
+fn default_expressions_preserve_b_expr_parentheses_and_reparse_idempotently() {
+    let ddl = "\
+        CREATE TABLE t (\
+          id int PRIMARY KEY,\
+          c_not boolean DEFAULT (NOT false),\
+          c_and boolean DEFAULT (1 > 0 AND 2 > 1),\
+          c_or boolean DEFAULT (1 > 0 OR 2 < 1),\
+          c_in boolean DEFAULT ('a' IN ('a', 'b')),\
+          c_between boolean DEFAULT (1 BETWEEN 0 AND 2),\
+          c_like boolean DEFAULT ('abc' LIKE 'a%'),\
+          c_isnull boolean DEFAULT (NULL IS NULL),\
+          c_istrue boolean DEFAULT (true IS TRUE),\
+          c_plain int\
+        );\
+        ALTER TABLE t ALTER COLUMN c_plain SET DEFAULT (NOT true IS FALSE);";
+    let first = schema(ddl);
+    let rendered = migraft::output::schema_text(&migraft::plan::creation_ops(&first));
+    let second = schema(&rendered);
+    assert_eq!(first, second, "{rendered}");
+    assert!(
+        migraft::plan::plan_between(&first, &second, false)
+            .unwrap()
+            .steps
+            .is_empty()
+    );
+
+    let fallback = render_op(&MigrationOp::SetColumnDefault {
+        schema: "public".into(),
+        table: "t".into(),
+        column: "flag".into(),
+        expr: "NOT false".into(),
+    });
+    assert_eq!(
+        fallback,
+        ["ALTER TABLE public.t ALTER COLUMN flag SET DEFAULT (NOT false);"]
+    );
+}
