@@ -873,3 +873,142 @@ fn serial_null_and_serial_type_changes_are_rejected_with_254() {
     .expect("unchanged serial column");
     assert_eq!(unchanged.steps.len(), 1);
 }
+
+#[test]
+fn bpchar_and_char_canonicalization_are_idempotent() {
+    let ddl = "CREATE TABLE bp (a bpchar, b char, c char(3), d character, e bpchar(4));";
+    let first = schema(ddl);
+    let cols: Vec<(&str, &str)> = table(&first, "public", "bp")
+        .columns
+        .iter()
+        .map(|c| (c.name.as_str(), c.data_type.as_str()))
+        .collect();
+    assert_eq!(
+        cols,
+        vec![
+            ("a", "bpchar"),
+            ("b", "character(1)"),
+            ("c", "character(3)"),
+            ("d", "character(1)"),
+            ("e", "character(4)"),
+        ]
+    );
+    let rendered = migraft::output::schema_text(&migraft::plan::creation_ops(&first));
+    let second = schema(&rendered);
+    assert_eq!(first, second, "{rendered}");
+}
+
+#[test]
+fn namespace_collisions_and_single_table_checks_exit_254() {
+    for invalid in [
+        // pg_class collisions within the same schema
+        "CREATE SEQUENCE dup; CREATE TABLE dup (id int);",
+        "CREATE VIEW dup AS SELECT 1; CREATE TABLE dup (id int);",
+        "CREATE TABLE dup (id int); CREATE INDEX dup ON dup (id);",
+        "CREATE TABLE a (id int); CREATE SEQUENCE dup; CREATE INDEX dup ON a (id);",
+        "CREATE TABLE a (id int, CONSTRAINT a UNIQUE (id));",
+        "CREATE TABLE a (id int, CONSTRAINT u UNIQUE (id)); CREATE TABLE b (id int, CONSTRAINT u UNIQUE (id));",
+        // pg_type collisions within the same schema
+        "CREATE TYPE dup AS ENUM ('a'); CREATE TABLE dup (id int);",
+        "CREATE TABLE dup (id int); CREATE TYPE dup AS ENUM ('a');",
+        "CREATE TYPE dup AS ENUM ('a'); CREATE VIEW dup AS SELECT 1;",
+        "CREATE TYPE dup AS ENUM ('a'); CREATE SEQUENCE dup;",
+        // Single-table column existence and PK DROP NOT NULL checks
+        "CREATE TABLE t (id int, UNIQUE (nope));",
+        "CREATE TABLE t (id int, FOREIGN KEY (nope) REFERENCES other (x));",
+        "CREATE TABLE t (id int); CREATE INDEX i ON t (nope);",
+        "CREATE TABLE t (id int PRIMARY KEY); ALTER TABLE t ALTER COLUMN id DROP NOT NULL;",
+        "CREATE VIEW v AS SELECT 1 AS id; ALTER TABLE IF EXISTS v ADD COLUMN x int;",
+    ] {
+        match parse_schema(invalid) {
+            Err(e @ Error::Invalid(_)) => assert_eq!(e.exit_code(), 254, "{invalid}: {e}"),
+            other => panic!("{invalid}: expected Invalid, got {other:?}"),
+        }
+    }
+
+    // Cross-table unnamed UNIQUE / index default name collision avoidance in pg_class
+    let cross = schema(
+        "CREATE TABLE a_b (c int UNIQUE);\
+         CREATE TABLE a (b int, c int, UNIQUE (b, c));\
+         CREATE TABLE t (a int); CREATE UNIQUE INDEX t_a_key ON t (a); ALTER TABLE t ADD UNIQUE (a);",
+    );
+    constraint(table(&cross, "public", "a_b"), "a_b_c_key");
+    constraint(table(&cross, "public", "a"), "a_b_c_key1");
+    constraint(table(&cross, "public", "t"), "t_a_key1");
+}
+
+#[test]
+fn expression_index_default_names_if_exists_function_public_types_and_builtin_triggers() {
+    let idx_s = schema(
+        "CREATE TABLE t (a text, b text, c int, d int);\
+         CREATE INDEX ON t (lower(a), lower(b));\
+         CREATE INDEX ON t (coalesce(c, 0));\
+         CREATE INDEX ON t (nullif(c, 0));\
+         CREATE INDEX ON t (greatest(c, d));\
+         CREATE INDEX ON t (least(c, d));\
+         CREATE INDEX ON t ((CASE WHEN c > 0 THEN 1 ELSE 0 END));\
+         CREATE INDEX ON t ((CASE WHEN a IS NULL THEN b ELSE a END));\
+         CREATE INDEX ON t (((c + d)::text));\
+         CREATE INDEX ON t ((a::varchar(5)));\
+         CREATE INDEX ON t ((ARRAY[a, b]));\
+         CREATE INDEX ON t ((ROW(a, b)));",
+    );
+    let idx_names: Vec<&str> = idx_s.indexes.iter().map(|i| i.name.as_str()).collect();
+    for expected in [
+        "t_lower_lower1_idx",
+        "t_coalesce_idx",
+        "t_nullif_idx",
+        "t_greatest_idx",
+        "t_least_idx",
+        "t_case_idx",
+        "t_a_idx",
+        "t_text_idx",
+        "t_a_idx1",
+        "t_array_idx",
+        "t_row_idx",
+    ] {
+        assert!(
+            idx_names.contains(&expected),
+            "{expected} not in {idx_names:?}"
+        );
+    }
+
+    // ALTER TABLE IF EXISTS and ADD COLUMN IF NOT EXISTS
+    let if_exists = schema(
+        "ALTER TABLE IF EXISTS missing ADD COLUMN x int;\
+         CREATE TABLE t (id int PRIMARY KEY);\
+         ALTER TABLE IF EXISTS t ADD COLUMN IF NOT EXISTS id text UNIQUE;\
+         ALTER TABLE IF EXISTS t ADD COLUMN IF NOT EXISTS note text;",
+    );
+    let cols: Vec<(&str, &str)> = table(&if_exists, "public", "t")
+        .columns
+        .iter()
+        .map(|c| (c.name.as_str(), c.data_type.as_str()))
+        .collect();
+    assert_eq!(cols, [("id", "integer"), ("note", "text")]);
+    assert_eq!(table(&if_exists, "public", "t").constraints.len(), 1);
+
+    // Function signature public. qualification normalization
+    let f1 = "CREATE TYPE mood AS ENUM ('a'); CREATE FUNCTION f(x mood) RETURNS mood LANGUAGE sql AS 'select x';";
+    let f2 = "CREATE TYPE mood AS ENUM ('a'); CREATE FUNCTION f(x public.mood) RETURNS public.mood LANGUAGE sql AS 'select x';";
+    assert!(
+        migraft::compute_diff(f1, f2, false)
+            .unwrap()
+            .steps
+            .is_empty()
+    );
+
+    // Built-in PostgreSQL trigger functions
+    let trig = schema(
+        "CREATE TABLE docs (title text, body text, tsv tsvector);\
+         CREATE TRIGGER docs_tsv BEFORE INSERT OR UPDATE ON docs FOR EACH ROW \
+           EXECUTE FUNCTION tsvector_update_trigger(tsv, 'pg_catalog.english', title, body);\
+         CREATE TRIGGER docs_col BEFORE INSERT OR UPDATE ON docs FOR EACH ROW \
+           EXECUTE FUNCTION tsvector_update_trigger_column(tsv, title, body);\
+         CREATE TRIGGER docs_min BEFORE UPDATE ON docs FOR EACH ROW \
+           EXECUTE FUNCTION suppress_redundant_updates_trigger();\
+         CREATE TRIGGER docs_cat BEFORE UPDATE ON docs FOR EACH ROW \
+           EXECUTE FUNCTION pg_catalog.suppress_redundant_updates_trigger();",
+    );
+    assert_eq!(trig.triggers.len(), 4);
+}

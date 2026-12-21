@@ -1302,3 +1302,37 @@ CREATE RECURSIVE VIEW seq_nums (n) AS VALUES (1) UNION ALL SELECT n + 1 FROM seq
     );
     check_pair(to, from);
 }
+
+#[test]
+fn bpchar_unnamed_expression_indexes_cross_table_unique_and_builtin_triggers_match_postgres() {
+    let from = r#"
+CREATE TABLE bp (a bpchar, b char, c char(3), d character);
+CREATE TABLE a_b (c integer UNIQUE);
+CREATE TABLE a (b integer, c integer, UNIQUE (b, c));
+CREATE TABLE idx_t (a text, b text, c integer, d integer, tsv tsvector);
+CREATE UNIQUE INDEX idx_t_a_key ON idx_t (a);
+ALTER TABLE idx_t ADD UNIQUE (a);
+CREATE INDEX ON idx_t (lower(a), lower(b));
+CREATE INDEX ON idx_t (coalesce(c, 0));
+CREATE INDEX ON idx_t (nullif(c, 0));
+CREATE INDEX ON idx_t (greatest(c, d));
+CREATE INDEX ON idx_t ((CASE WHEN c > 0 THEN 1 ELSE 0 END));
+CREATE INDEX ON idx_t ((CASE WHEN a IS NULL THEN b ELSE a END));
+CREATE INDEX ON idx_t (((c + d)::text));
+CREATE INDEX ON idx_t ((a::varchar(5)));
+CREATE INDEX ON idx_t ((ARRAY[a, b]));
+CREATE TRIGGER trg_tsv BEFORE INSERT OR UPDATE ON idx_t FOR EACH ROW
+  EXECUTE FUNCTION tsvector_update_trigger(tsv, 'pg_catalog.english', a, b);
+CREATE TRIGGER trg_min BEFORE UPDATE ON idx_t FOR EACH ROW
+  EXECUTE FUNCTION suppress_redundant_updates_trigger();
+"#;
+    let to = r#"
+CREATE TABLE bp (a bpchar, b char(3));
+CREATE TABLE a_b (c integer);
+CREATE TABLE a (b integer, c integer);
+CREATE TABLE idx_t (a text, b text, c integer, d integer, tsv tsvector);
+"#;
+    check_pair("", from);
+    check_pair(from, to);
+    check_pair(to, from);
+}

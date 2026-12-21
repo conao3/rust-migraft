@@ -91,9 +91,10 @@ impl Builder {
                     t.schema, t.table
                 )));
             }
-            if !functions
-                .iter()
-                .any(|f| f.schema == t.function[0] && f.name == t.function[1] && f.args.is_empty())
+            if t.function[0] != "pg_catalog"
+                && !functions.iter().any(|f| {
+                    f.schema == t.function[0] && f.name == t.function[1] && f.args.is_empty()
+                })
             {
                 return Err(Error::Invalid(format!(
                     "function {}.{}() does not exist",
@@ -115,21 +116,32 @@ impl Builder {
     }
 
     fn relation_taken(&self, schema: &str, name: &str) -> bool {
-        self.tables
+        pg_class_taken_in(
+            self.tables.iter(),
+            &self.sequences,
+            &self.views,
+            &self.indexes,
+            schema,
+            name,
+        )
+    }
+
+    fn type_taken(&self, schema: &str, name: &str) -> bool {
+        self.enums
             .iter()
-            .any(|t| t.schema == schema && t.name == name)
+            .any(|e| e.schema == schema && e.name == name)
             || self
-                .sequences
+                .tables
                 .iter()
-                .any(|q| q.schema == schema && q.name == name)
+                .any(|t| t.schema == schema && t.name == name)
             || self
                 .views
                 .iter()
                 .any(|v| v.schema == schema && v.name == name)
             || self
-                .indexes
+                .sequences
                 .iter()
-                .any(|i| i.schema == schema && i.name == name)
+                .any(|q| q.schema == schema && q.name == name)
     }
 
     fn create_sequence(&mut self, stmt: &protobuf::CreateSeqStmt) -> Result<(), Error> {
@@ -150,6 +162,11 @@ impl Builder {
             }
             return Err(Error::Invalid(format!(
                 "relation \"{schema}.{name}\" already exists"
+            )));
+        }
+        if self.type_taken(&schema, &name) {
+            return Err(Error::Invalid(format!(
+                "type \"{schema}.{name}\" already exists"
             )));
         }
         let options = sequence_options(&stmt.options)?;
@@ -196,6 +213,16 @@ impl Builder {
         let mut full = stmt.clone();
         full.funcname = vec![name_node(&schema), name_node(&name)];
         full.replace = true;
+        for p in &mut full.parameters {
+            if let Some(NodeEnum::FunctionParameter(fp)) = p.node.as_mut()
+                && let Some(t) = fp.arg_type.as_mut()
+            {
+                normalize_public_type(t);
+            }
+        }
+        if let Some(t) = full.return_type.as_mut() {
+            normalize_public_type(t);
+        }
         let definition = deparse(NodeEnum::CreateFunctionStmt(Box::new(full.clone())))?;
         let mut head = full;
         head.replace = false;
@@ -279,6 +306,12 @@ impl Builder {
                 view.schema, view.name
             )));
         }
+        if self.type_taken(&view.schema, &view.name) {
+            return Err(Error::Invalid(format!(
+                "type \"{}.{}\" already exists",
+                view.schema, view.name
+            )));
+        }
         self.views.push(view);
         Ok(())
     }
@@ -292,7 +325,10 @@ impl Builder {
             .as_ref()
             .ok_or_else(|| Error::Syntax("CREATE TRIGGER without a table".into()))?;
         let (schema, table) = range_name(relation);
-        let (fschema, fname) = qualified_name(&stmt.funcname)?;
+        let (mut fschema, fname) = qualified_name(&stmt.funcname)?;
+        if stmt.funcname.len() == 1 && is_builtin_trigger_function(&fname) {
+            fschema = "pg_catalog".to_string();
+        }
         let mut full = stmt.clone();
         full.replace = false;
         full.relation = Some(protobuf::RangeVar {
@@ -375,11 +411,7 @@ impl Builder {
             }
             values.push(value);
         }
-        if self
-            .enums
-            .iter()
-            .any(|e| e.schema == schema && e.name == name)
-        {
+        if self.type_taken(&schema, &name) {
             return Err(Error::Invalid(format!(
                 "type \"{schema}.{name}\" already exists"
             )));
@@ -428,12 +460,17 @@ impl Builder {
             other => return Err(Error::Unsupported(format!("relpersistence {other}"))),
         }
         let (schema, name) = range_name(relation);
-        if self.find_table(&schema, &name).is_some() {
+        if self.relation_taken(&schema, &name) {
             if stmt.if_not_exists {
                 return Ok(());
             }
             return Err(Error::Invalid(format!(
                 "relation \"{schema}.{name}\" already exists"
+            )));
+        }
+        if self.type_taken(&schema, &name) {
+            return Err(Error::Invalid(format!(
+                "type \"{schema}.{name}\" already exists"
             )));
         }
         let mut table = TableDef {
@@ -469,16 +506,12 @@ impl Builder {
             }
         }
         for (column, c) in pending {
-            add_constraint(&mut table, column.as_deref(), &c)?;
+            add_constraint(&mut table, column.as_deref(), &c, |cand, tbl| {
+                table_holds_pg_class(tbl, cand) || self.relation_taken(&tbl.schema, cand)
+            })?;
         }
         self.tables.push(table);
         Ok(())
-    }
-
-    fn find_table(&mut self, schema: &str, name: &str) -> Option<&mut TableDef> {
-        self.tables
-            .iter_mut()
-            .find(|t| t.schema == schema && t.name == name)
     }
 
     fn alter_table(&mut self, stmt: &protobuf::AlterTableStmt) -> Result<(), Error> {
@@ -490,19 +523,49 @@ impl Builder {
             .as_ref()
             .ok_or_else(|| Error::Syntax("ALTER TABLE without a name".into()))?;
         let (schema, name) = range_name(relation);
-        let enums = &self.enums;
-        let table = self
+        let Some(idx) = self
             .tables
-            .iter_mut()
-            .find(|t| t.schema == schema && t.name == name)
-            .ok_or_else(|| {
-                Error::Invalid(format!("relation \"{schema}.{name}\" does not exist"))
-            })?;
+            .iter()
+            .position(|t| t.schema == schema && t.name == name)
+        else {
+            if stmt.missing_ok && !self.relation_taken(&schema, &name) {
+                for cmd in &stmt.cmds {
+                    if let Some(NodeEnum::AlterTableCmd(cmd)) = cmd.node.as_ref() {
+                        check_supported_alter_table_cmd(cmd)?;
+                    }
+                }
+                return Ok(());
+            }
+            if self.relation_taken(&schema, &name) {
+                return Err(Error::Invalid(format!(
+                    "\"{schema}.{name}\" is not a table"
+                )));
+            }
+            return Err(Error::Invalid(format!(
+                "relation \"{schema}.{name}\" does not exist"
+            )));
+        };
+        let (left, right) = self.tables.split_at_mut(idx);
+        let (table, rest) = right.split_first_mut().expect("table index is valid");
+        let enums = &self.enums;
+        let sequences = &self.sequences;
+        let views = &self.views;
+        let indexes = &self.indexes;
         for cmd in &stmt.cmds {
             let Some(NodeEnum::AlterTableCmd(cmd)) = cmd.node.as_ref() else {
                 continue;
             };
-            alter_table_cmd(table, cmd, enums)?;
+            alter_table_cmd(table, cmd, enums, |cand, tbl| {
+                table_holds_pg_class(tbl, cand)
+                    || pg_class_taken_in(
+                        left.iter().chain(rest.iter()),
+                        sequences,
+                        views,
+                        indexes,
+                        &tbl.schema,
+                        cand,
+                    )
+            })?;
         }
         Ok(())
     }
@@ -527,40 +590,43 @@ impl Builder {
             return Err(Error::Unsupported("CREATE INDEX ... TABLESPACE".into()));
         }
         let (schema, table) = range_name(relation);
-        if self.find_table(&schema, &table).is_none() {
-            return Err(Error::Invalid(format!(
-                "relation \"{schema}.{table}\" does not exist"
-            )));
-        }
+        let table_def = self
+            .tables
+            .iter()
+            .find(|t| t.schema == schema && t.name == table)
+            .ok_or_else(|| {
+                Error::Invalid(format!("relation \"{schema}.{table}\" does not exist"))
+            })?;
         let mut items = Vec::new();
-        let mut columns = Vec::new();
+        let mut columns: Vec<String> = Vec::new();
         for p in &stmt.index_params {
             let Some(NodeEnum::IndexElem(elem)) = p.node.as_ref() else {
                 return Err(Error::Unsupported("index parameter".into()));
             };
-            let (item, column) = index_item(elem)?;
+            if !elem.name.is_empty() && !table_def.columns.iter().any(|c| c.name == elem.name) {
+                return Err(Error::Invalid(format!(
+                    "column \"{}\" does not exist",
+                    elem.name
+                )));
+            }
+            let (item, raw_col) = index_item(elem)?;
             items.push(item);
-            columns.push(column);
+            let mut col = raw_col.clone();
+            let mut pass = 0usize;
+            while columns.contains(&col) {
+                pass += 1;
+                col = format!("{raw_col}{pass}");
+            }
+            columns.push(col);
         }
         let name = if stmt.idxname.is_empty() {
-            let taken = |n: &str| {
-                self.indexes
-                    .iter()
-                    .any(|i| i.schema == schema && i.name == n)
-                    || self
-                        .tables
-                        .iter()
-                        .any(|t| t.schema == schema && t.name == n)
-            };
-            choose_name(&table, &columns.join("_"), "idx", taken)
+            choose_name(&table, &columns.join("_"), "idx", |n| {
+                self.relation_taken(&schema, n)
+            })
         } else {
             stmt.idxname.clone()
         };
-        if self
-            .indexes
-            .iter()
-            .any(|i| i.schema == schema && i.name == name)
-        {
+        if self.relation_taken(&schema, &name) {
             if stmt.if_not_exists {
                 return Ok(());
             }
@@ -738,10 +804,72 @@ fn range_vars(node: &protobuf::Node) -> Vec<Name> {
     crate::ast::collect_range_vars(node)
 }
 
+fn is_index_backed_constraint(kind: &ConstraintKind) -> bool {
+    matches!(
+        kind,
+        ConstraintKind::PrimaryKey { .. } | ConstraintKind::Unique { .. }
+    )
+}
+
+fn table_holds_pg_class(table: &TableDef, name: &str) -> bool {
+    table.name == name
+        || table
+            .constraints
+            .iter()
+            .any(|c| is_index_backed_constraint(&c.kind) && c.name == name)
+}
+
+fn pg_class_taken_in<'a>(
+    mut tables: impl Iterator<Item = &'a TableDef>,
+    sequences: &[SequenceDef],
+    views: &[PendingView],
+    indexes: &[IndexDef],
+    schema: &str,
+    name: &str,
+) -> bool {
+    tables.any(|t| t.schema == schema && table_holds_pg_class(t, name))
+        || sequences
+            .iter()
+            .any(|q| q.schema == schema && q.name == name)
+        || views.iter().any(|v| v.schema == schema && v.name == name)
+        || indexes.iter().any(|i| i.schema == schema && i.name == name)
+}
+
+fn normalize_public_type(t: &mut protobuf::TypeName) {
+    if t.names.len() == 2 && string_value(&t.names[0]).ok().as_deref() == Some("public") {
+        t.names.remove(0);
+    }
+}
+
+fn is_builtin_trigger_function(name: &str) -> bool {
+    matches!(
+        name,
+        "tsvector_update_trigger"
+            | "tsvector_update_trigger_column"
+            | "suppress_redundant_updates_trigger"
+    )
+}
+
+fn check_supported_alter_table_cmd(cmd: &protobuf::AlterTableCmd) -> Result<(), Error> {
+    let subtype = AlterTableType::try_from(cmd.subtype).unwrap_or(AlterTableType::Undefined);
+    match subtype {
+        AlterTableType::AtAddConstraint
+        | AlterTableType::AtAddColumn
+        | AlterTableType::AtColumnDefault
+        | AlterTableType::AtSetNotNull
+        | AlterTableType::AtDropNotNull => Ok(()),
+        other => Err(Error::Unsupported(format!(
+            "ALTER TABLE {}",
+            other.as_str_name()
+        ))),
+    }
+}
+
 fn alter_table_cmd(
     table: &mut TableDef,
     cmd: &protobuf::AlterTableCmd,
     enums: &[EnumDef],
+    rel_taken: impl Fn(&str, &TableDef) -> bool,
 ) -> Result<(), Error> {
     let subtype = AlterTableType::try_from(cmd.subtype).unwrap_or(AlterTableType::Undefined);
     let column = |table: &mut TableDef, name: &str| -> Result<usize, Error> {
@@ -753,13 +881,16 @@ fn alter_table_cmd(
     };
     match subtype {
         AlterTableType::AtAddConstraint => match cmd.def.as_ref().and_then(|d| d.node.as_ref()) {
-            Some(NodeEnum::Constraint(c)) => add_constraint(table, None, c),
+            Some(NodeEnum::Constraint(c)) => add_constraint(table, None, c, &rel_taken),
             _ => Err(Error::Syntax("ADD CONSTRAINT without a definition".into())),
         },
         AlterTableType::AtAddColumn => match cmd.def.as_ref().and_then(|d| d.node.as_ref()) {
             Some(NodeEnum::ColumnDef(col)) => {
                 let (column, constraints) = column_def(col, enums)?;
                 if table.columns.iter().any(|c| c.name == column.name) {
+                    if cmd.missing_ok {
+                        return Ok(());
+                    }
                     return Err(Error::Invalid(format!(
                         "column \"{}\" already exists",
                         column.name
@@ -768,7 +899,7 @@ fn alter_table_cmd(
                 let name = column.name.clone();
                 table.columns.push(column);
                 for c in constraints {
-                    add_constraint(table, Some(&name), &c)?;
+                    add_constraint(table, Some(&name), &c, &rel_taken)?;
                 }
                 Ok(())
             }
@@ -789,6 +920,18 @@ fn alter_table_cmd(
         }
         AlterTableType::AtDropNotNull => {
             let i = column(table, &cmd.name)?;
+            let in_pk = table.constraints.iter().any(|c| {
+                matches!(
+                    &c.kind,
+                    ConstraintKind::PrimaryKey { columns } if columns.contains(&cmd.name)
+                )
+            });
+            if in_pk {
+                return Err(Error::Invalid(format!(
+                    "column \"{}\" is in a primary key",
+                    cmd.name
+                )));
+            }
             table.columns[i].nullable = true;
             Ok(())
         }
@@ -910,6 +1053,7 @@ fn add_constraint(
     table: &mut TableDef,
     column: Option<&str>,
     c: &protobuf::Constraint,
+    rel_taken: impl Fn(&str, &TableDef) -> bool,
 ) -> Result<(), Error> {
     if c.deferrable || c.initdeferred {
         return Err(Error::Unsupported("DEFERRABLE constraints".into()));
@@ -961,6 +1105,13 @@ fn add_constraint(
                 return Err(Error::Unsupported("UNIQUE options".into()));
             }
             let cols = keys(&c.keys)?;
+            for name in &cols {
+                if !table.columns.iter().any(|x| &x.name == name) {
+                    return Err(Error::Invalid(format!(
+                        "column \"{name}\" named in key does not exist"
+                    )));
+                }
+            }
             let joined = cols.join("_");
             (ConstraintKind::Unique { columns: cols }, "key", joined)
         }
@@ -979,6 +1130,13 @@ fn add_constraint(
                 return Err(Error::Unsupported("ON DELETE SET NULL (columns)".into()));
             }
             let cols = keys(&c.fk_attrs)?;
+            for name in &cols {
+                if !table.columns.iter().any(|x| &x.name == name) {
+                    return Err(Error::Invalid(format!(
+                        "column \"{name}\" referenced in foreign key constraint does not exist"
+                    )));
+                }
+            }
             let (ref_schema, ref_table) = range_name(pk);
             let ref_columns = c
                 .pk_attrs
@@ -1053,8 +1211,11 @@ fn add_constraint(
     if c.skip_validation {
         return Err(Error::Unsupported("constraints declared NOT VALID".into()));
     }
+    let index_backed = is_index_backed_constraint(&kind);
     let name = if c.conname.is_empty() {
-        let taken = |n: &str| table.constraints.iter().any(|x| x.name == n);
+        let taken = |n: &str| {
+            table.constraints.iter().any(|x| x.name == n) || (index_backed && rel_taken(n, table))
+        };
         choose_name(&table.name, &cols, label, taken)
     } else {
         c.conname.clone()
@@ -1063,6 +1224,12 @@ fn add_constraint(
         return Err(Error::Invalid(format!(
             "constraint \"{name}\" for relation \"{}\" already exists",
             table.name
+        )));
+    }
+    if index_backed && rel_taken(&name, table) {
+        return Err(Error::Invalid(format!(
+            "relation \"{}.{name}\" already exists",
+            table.schema
         )));
     }
     if matches!(kind, ConstraintKind::PrimaryKey { .. })
@@ -1342,7 +1509,13 @@ fn type_sql(t: &protobuf::TypeName) -> Result<(String, bool), Error> {
                 "smallserial".to_string()
             }
             ("varchar", _) => with_mod("character varying"),
-            ("bpchar", _) => with_mod("character"),
+            ("bpchar", _) => {
+                if raw_mods.is_empty() {
+                    "bpchar".to_string()
+                } else {
+                    with_mod("character")
+                }
+            }
             ("bit", _) => with_mod("bit"),
             ("varbit", _) => with_mod("bit varying"),
             ("timestamptz", _) => format!("timestamp{modifier} with time zone"),
@@ -1404,11 +1577,173 @@ fn check_variable_set(stmt: &protobuf::VariableSetStmt) -> Result<(), Error> {
 }
 
 fn index_expr_colname(node: &protobuf::Node) -> Option<String> {
-    match node.node.as_ref()? {
-        NodeEnum::FuncCall(fc) => fc.funcname.last().and_then(|n| string_value(n).ok()),
-        NodeEnum::ColumnRef(cr) => cr.fields.last().and_then(|n| string_value(n).ok()),
-        NodeEnum::TypeCast(tc) => tc.arg.as_deref().and_then(index_expr_colname),
-        _ => None,
+    let (name, strength) = figure_colname_internal(node);
+    if strength > 0 { name } else { None }
+}
+
+fn figure_colname_internal(node: &protobuf::Node) -> (Option<String>, u8) {
+    let Some(inner) = node.node.as_ref() else {
+        return (None, 0);
+    };
+    match inner {
+        NodeEnum::ColumnRef(cr) => cr
+            .fields
+            .last()
+            .and_then(|n| string_value(n).ok())
+            .map_or((None, 0), |s| (Some(s), 2)),
+        NodeEnum::AIndirection(ind) => {
+            if let Some(last) = ind.indirection.last()
+                && let Ok(s) = string_value(last)
+            {
+                (Some(s), 2)
+            } else {
+                ind.arg
+                    .as_deref()
+                    .map_or((None, 0), figure_colname_internal)
+            }
+        }
+        NodeEnum::FuncCall(fc) => fc
+            .funcname
+            .last()
+            .and_then(|n| string_value(n).ok())
+            .map_or((None, 0), |s| (Some(s), 2)),
+        NodeEnum::AExpr(ae) => {
+            if protobuf::AExprKind::try_from(ae.kind) == Ok(protobuf::AExprKind::AexprNullif) {
+                (Some("nullif".into()), 2)
+            } else {
+                (None, 0)
+            }
+        }
+        NodeEnum::NullIfExpr(_) => (Some("nullif".into()), 2),
+        NodeEnum::TypeCast(tc) => {
+            let (name, strength) = tc.arg.as_deref().map_or((None, 0), figure_colname_internal);
+            if strength <= 1
+                && let Some(tn) = &tc.type_name
+                && let Some(last) = tn.names.last().and_then(|n| string_value(n).ok())
+            {
+                (Some(last), 1)
+            } else {
+                (name, strength)
+            }
+        }
+        NodeEnum::CollateClause(cc) => cc.arg.as_deref().map_or((None, 0), figure_colname_internal),
+        NodeEnum::GroupingFunc(_) => (Some("grouping".into()), 2),
+        NodeEnum::SubLink(sl) => match protobuf::SubLinkType::try_from(sl.sub_link_type) {
+            Ok(protobuf::SubLinkType::ExistsSublink) => (Some("exists".into()), 2),
+            Ok(protobuf::SubLinkType::ArraySublink) => (Some("array".into()), 2),
+            Ok(protobuf::SubLinkType::ExprSublink) => {
+                if let Some(NodeEnum::SelectStmt(s)) =
+                    sl.subselect.as_deref().and_then(|n| n.node.as_ref())
+                    && s.target_list.len() == 1
+                    && let Some(NodeEnum::ResTarget(rt)) = s.target_list[0].node.as_ref()
+                {
+                    if !rt.name.is_empty() {
+                        (Some(rt.name.clone()), 2)
+                    } else {
+                        rt.val.as_deref().map_or((None, 0), figure_colname_internal)
+                    }
+                } else {
+                    (None, 0)
+                }
+            }
+            _ => (None, 0),
+        },
+        NodeEnum::CaseExpr(ce) => {
+            let (name, strength) = ce
+                .defresult
+                .as_deref()
+                .map_or((None, 0), figure_colname_internal);
+            if strength >= 1 {
+                (name, strength)
+            } else {
+                (Some("case".into()), 1)
+            }
+        }
+        NodeEnum::AArrayExpr(_) | NodeEnum::ArrayExpr(_) => (Some("array".into()), 2),
+        NodeEnum::RowExpr(_) => (Some("row".into()), 2),
+        NodeEnum::CoalesceExpr(_) => (Some("coalesce".into()), 2),
+        NodeEnum::MinMaxExpr(mm) => match protobuf::MinMaxOp::try_from(mm.op) {
+            Ok(protobuf::MinMaxOp::IsGreatest) => (Some("greatest".into()), 2),
+            Ok(protobuf::MinMaxOp::IsLeast) => (Some("least".into()), 2),
+            _ => (None, 0),
+        },
+        NodeEnum::SqlvalueFunction(svf) => {
+            let name = match protobuf::SqlValueFunctionOp::try_from(svf.op) {
+                Ok(protobuf::SqlValueFunctionOp::SvfopCurrentDate) => Some("current_date"),
+                Ok(
+                    protobuf::SqlValueFunctionOp::SvfopCurrentTime
+                    | protobuf::SqlValueFunctionOp::SvfopCurrentTimeN,
+                ) => Some("current_time"),
+                Ok(
+                    protobuf::SqlValueFunctionOp::SvfopCurrentTimestamp
+                    | protobuf::SqlValueFunctionOp::SvfopCurrentTimestampN,
+                ) => Some("current_timestamp"),
+                Ok(
+                    protobuf::SqlValueFunctionOp::SvfopLocaltime
+                    | protobuf::SqlValueFunctionOp::SvfopLocaltimeN,
+                ) => Some("localtime"),
+                Ok(
+                    protobuf::SqlValueFunctionOp::SvfopLocaltimestamp
+                    | protobuf::SqlValueFunctionOp::SvfopLocaltimestampN,
+                ) => Some("localtimestamp"),
+                Ok(protobuf::SqlValueFunctionOp::SvfopCurrentRole) => Some("current_role"),
+                Ok(
+                    protobuf::SqlValueFunctionOp::SvfopCurrentUser
+                    | protobuf::SqlValueFunctionOp::SvfopUser,
+                ) => Some("current_user"),
+                Ok(protobuf::SqlValueFunctionOp::SvfopSessionUser) => Some("session_user"),
+                Ok(protobuf::SqlValueFunctionOp::SvfopCurrentCatalog) => Some("current_catalog"),
+                Ok(protobuf::SqlValueFunctionOp::SvfopCurrentSchema) => Some("current_schema"),
+                _ => None,
+            };
+            name.map_or((None, 0), |s| (Some(s.into()), 2))
+        }
+        NodeEnum::XmlExpr(xe) => {
+            let name = match protobuf::XmlExprOp::try_from(xe.op) {
+                Ok(protobuf::XmlExprOp::IsXmlconcat) => Some("xmlconcat"),
+                Ok(protobuf::XmlExprOp::IsXmlelement) => Some("xmlelement"),
+                Ok(protobuf::XmlExprOp::IsXmlforest) => Some("xmlforest"),
+                Ok(protobuf::XmlExprOp::IsXmlparse) => Some("xmlparse"),
+                Ok(protobuf::XmlExprOp::IsXmlpi) => Some("xmlpi"),
+                Ok(protobuf::XmlExprOp::IsXmlroot) => Some("xmlroot"),
+                Ok(protobuf::XmlExprOp::IsXmlserialize) => Some("xmlserialize"),
+                _ => None,
+            };
+            name.map_or((None, 0), |s| (Some(s.into()), 2))
+        }
+        NodeEnum::XmlSerialize(_) => (Some("xmlserialize".into()), 2),
+        NodeEnum::JsonObjectConstructor(_) => (Some("json_object".into()), 2),
+        NodeEnum::JsonArrayConstructor(_) | NodeEnum::JsonArrayQueryConstructor(_) => {
+            (Some("json_array".into()), 2)
+        }
+        NodeEnum::JsonObjectAgg(_) => (Some("json_objectagg".into()), 2),
+        NodeEnum::JsonArrayAgg(_) => (Some("json_arrayagg".into()), 2),
+        NodeEnum::JsonParseExpr(_) => (Some("json".into()), 2),
+        NodeEnum::JsonScalarExpr(_) => (Some("json_scalar".into()), 2),
+        NodeEnum::JsonSerializeExpr(_) => (Some("json_serialize".into()), 2),
+        NodeEnum::JsonFuncExpr(jf) => {
+            let name = match protobuf::JsonExprOp::try_from(jf.op) {
+                Ok(protobuf::JsonExprOp::JsonExistsOp) => Some("json_exists"),
+                Ok(protobuf::JsonExprOp::JsonQueryOp) => Some("json_query"),
+                Ok(protobuf::JsonExprOp::JsonValueOp) => Some("json_value"),
+                _ => None,
+            };
+            name.map_or((None, 0), |s| (Some(s.into()), 2))
+        }
+        NodeEnum::JsonConstructorExpr(jc) => {
+            let name = match protobuf::JsonConstructorType::try_from(jc.r#type) {
+                Ok(protobuf::JsonConstructorType::JsctorJsonObject) => Some("json_object"),
+                Ok(protobuf::JsonConstructorType::JsctorJsonArray) => Some("json_array"),
+                Ok(protobuf::JsonConstructorType::JsctorJsonObjectagg) => Some("json_objectagg"),
+                Ok(protobuf::JsonConstructorType::JsctorJsonArrayagg) => Some("json_arrayagg"),
+                Ok(protobuf::JsonConstructorType::JsctorJsonParse) => Some("json"),
+                Ok(protobuf::JsonConstructorType::JsctorJsonScalar) => Some("json_scalar"),
+                Ok(protobuf::JsonConstructorType::JsctorJsonSerialize) => Some("json_serialize"),
+                _ => None,
+            };
+            name.map_or((None, 0), |s| (Some(s.into()), 2))
+        }
+        _ => (None, 0),
     }
 }
 
