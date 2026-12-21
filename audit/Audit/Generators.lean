@@ -1,4 +1,4 @@
-import Assay
+import Leanassay
 import LeanRustGen.Embed.migraft.h6bd13171e8498a8a.model
 
 open Plausible model
