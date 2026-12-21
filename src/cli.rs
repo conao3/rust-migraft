@@ -1,5 +1,5 @@
 use crate::error::Error;
-use crate::model::model::LockLevel;
+use crate::model::model::{LockLevel, Schema};
 use crate::output;
 use crate::parser::parse_schema;
 use crate::plan::{Plan, creation_ops, lock_level_name, plan_between, trace_plan};
@@ -246,6 +246,49 @@ pub fn run(
     }
 }
 
+fn should_suggest_file_url(raw_value: &str) -> bool {
+    if raw_value.starts_with("file://") {
+        return false;
+    }
+    let trimmed = raw_value.trim();
+    !trimmed.is_empty()
+        && !trimmed.contains('\n')
+        && !trimmed.contains('\r')
+        && (trimmed.ends_with(".sql") || std::path::Path::new(trimmed).exists())
+}
+
+fn annotate_input_error(err: Error, flag: &str, raw_value: &str) -> Error {
+    let label = match raw_value.strip_prefix("file://") {
+        Some(path) => format!("{flag} ({path})"),
+        None => flag.to_string(),
+    };
+    let hint = if matches!(err, Error::Syntax(_)) && should_suggest_file_url(raw_value) {
+        format!(" (hint: use file://{} to read a file)", raw_value.trim())
+    } else {
+        String::new()
+    };
+    match err {
+        Error::Syntax(m) => Error::Syntax(format!("{label}: {m}{hint}")),
+        Error::Unsupported(m) => Error::Unsupported(format!("{label}: {m}")),
+        Error::Invalid(m) => Error::Invalid(format!("{label}: {m}")),
+        other => other,
+    }
+}
+
+fn schema_summary(label: &str, schema: &Schema) -> String {
+    format!(
+        "{label}: {} schemas, {} enums, {} sequences, {} functions, {} tables, {} indexes, {} views, {} triggers",
+        schema.schemas.len(),
+        schema.enums.len(),
+        schema.sequences.len(),
+        schema.functions.len(),
+        schema.tables.len(),
+        schema.indexes.len(),
+        schema.views.len(),
+        schema.triggers.len()
+    )
+}
+
 fn execute(cli: &Cli, stdin: &mut dyn Read, stderr: &mut dyn Write) -> Result<String, Error> {
     let debug = |stderr: &mut dyn Write, line: String| {
         if cli.debug {
@@ -267,28 +310,12 @@ fn execute(cli: &Cli, stdin: &mut dyn Read, stderr: &mut dyn Write) -> Result<St
                 let online = *online && !*no_online;
                 let from_sql = load(from, stdin)?;
                 let to_sql = load(to, stdin)?;
-                let before = parse_schema(&from_sql)?;
-                let after = parse_schema(&to_sql)?;
-                debug(
-                    stderr,
-                    format!(
-                        "from: {} schemas, {} enums, {} tables, {} indexes",
-                        before.schemas.len(),
-                        before.enums.len(),
-                        before.tables.len(),
-                        before.indexes.len()
-                    ),
-                );
-                debug(
-                    stderr,
-                    format!(
-                        "to: {} schemas, {} enums, {} tables, {} indexes",
-                        after.schemas.len(),
-                        after.enums.len(),
-                        after.tables.len(),
-                        after.indexes.len()
-                    ),
-                );
+                let before =
+                    parse_schema(&from_sql).map_err(|e| annotate_input_error(e, "--from", from))?;
+                let after =
+                    parse_schema(&to_sql).map_err(|e| annotate_input_error(e, "--to", to))?;
+                debug(stderr, schema_summary("from", &before));
+                debug(stderr, schema_summary("to", &after));
                 let plan = plan_between(&before, &after, online)?;
                 if cli.debug {
                     for line in trace_plan(&before, &plan.steps) {
@@ -305,7 +332,9 @@ fn execute(cli: &Cli, stdin: &mut dyn Read, stderr: &mut dyn Write) -> Result<St
             MigrationCommand::InspectSchema { source, dialect } => {
                 check_dialect(dialect)?;
                 let sql = load(source, stdin)?;
-                let schema = parse_schema(&sql)?;
+                let schema =
+                    parse_schema(&sql).map_err(|e| annotate_input_error(e, "--source", source))?;
+                debug(stderr, schema_summary("source", &schema));
                 Ok(match cli.output {
                     OutputFormat::Json => output::schema_json(&schema),
                     OutputFormat::Text => output::schema_text(&creation_ops(&schema)),

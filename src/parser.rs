@@ -12,15 +12,121 @@ use pg_query::protobuf::{
 const MAX_IDENTIFIER: usize = 63;
 
 pub fn parse_schema(sql: &str) -> Result<Schema, Error> {
-    let parsed = pg_query::parse(sql, 0).map_err(|e| Error::Syntax(e.to_string()))?;
+    let parsed = pg_query::parse(sql, 0).map_err(|e| {
+        let msg = e.to_string();
+        let line = syntax_error_line(sql, &msg);
+        Error::Syntax(format!("line {line}: {msg}"))
+    })?;
     let mut builder = Builder::default();
     for raw in &parsed.protobuf.stmts {
         let Some(node) = raw.stmt.as_ref().and_then(|n| n.node.as_ref()) else {
             continue;
         };
-        builder.statement(node)?;
+        let line = first_token_line(sql, raw.stmt_location);
+        builder.current_line = line;
+        builder.statement(node).map_err(|e| with_line(e, line))?;
     }
     builder.finish()
+}
+
+fn with_line(err: Error, line: usize) -> Error {
+    if line == 0 {
+        return err;
+    }
+    let prefix = |m: String| {
+        if m.starts_with("line ") {
+            m
+        } else {
+            format!("line {line}: {m}")
+        }
+    };
+    match err {
+        Error::Syntax(m) => Error::Syntax(prefix(m)),
+        Error::Unsupported(m) => Error::Unsupported(prefix(m)),
+        Error::Invalid(m) => Error::Invalid(prefix(m)),
+        other => other,
+    }
+}
+
+fn line_at_byte(sql: &str, byte_offset: usize) -> usize {
+    let end = byte_offset.min(sql.len());
+    sql.as_bytes()[..end]
+        .iter()
+        .filter(|&&b| b == b'\n')
+        .count()
+        + 1
+}
+
+fn first_token_line(sql: &str, start_offset: i32) -> usize {
+    let bytes = sql.as_bytes();
+    let mut i = (start_offset.max(0) as usize).min(bytes.len());
+    while i < bytes.len() {
+        match bytes[i] {
+            b' ' | b'\t' | b'\r' | b'\n' | 0x0c => i += 1,
+            b'-' if i + 1 < bytes.len() && bytes[i + 1] == b'-' => {
+                i += 2;
+                while i < bytes.len() && bytes[i] != b'\n' {
+                    i += 1;
+                }
+            }
+            b'/' if i + 1 < bytes.len() && bytes[i + 1] == b'*' => {
+                i += 2;
+                let mut depth = 1usize;
+                while i < bytes.len() && depth > 0 {
+                    if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'*' {
+                        depth += 1;
+                        i += 2;
+                    } else if i + 1 < bytes.len() && bytes[i] == b'*' && bytes[i + 1] == b'/' {
+                        depth -= 1;
+                        i += 2;
+                    } else {
+                        i += 1;
+                    }
+                }
+            }
+            _ => break,
+        }
+    }
+    line_at_byte(sql, i)
+}
+
+fn syntax_error_line(sql: &str, err_msg: &str) -> usize {
+    if let Ok(tokens) = pg_query::scan_tokens(sql) {
+        if tokens.is_empty() {
+            return 1;
+        }
+        if err_msg.ends_with("at end of input") {
+            let last = tokens.last().expect("tokens is non-empty");
+            return line_at_byte(sql, (last.end.max(0) as usize).min(sql.len()));
+        }
+        let mut lo = 0usize;
+        let mut hi = tokens.len() - 1;
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            let end = (tokens[mid].end.max(0) as usize).min(sql.len());
+            match pg_query::parse(&sql[..end], 0) {
+                Ok(_) => lo = mid + 1,
+                Err(pg_query::Error::Parse(m)) if m.ends_with("at end of input") => {
+                    lo = mid + 1;
+                }
+                Err(_) => hi = mid,
+            }
+        }
+        let offset = (tokens[lo].start.max(0) as usize).min(sql.len());
+        return line_at_byte(sql, offset);
+    }
+    let mut line_starts = vec![0usize];
+    for (idx, b) in sql.bytes().enumerate() {
+        if b == b'\n' {
+            line_starts.push(idx + 1);
+        }
+    }
+    for k in (0..line_starts.len()).rev() {
+        if pg_query::scan_tokens(&sql[..line_starts[k]]).is_ok() {
+            return k + 1;
+        }
+    }
+    1
 }
 
 type Name = (String, String);
@@ -30,6 +136,7 @@ struct PendingFunction {
     def: FunctionDef,
     type_refs: Vec<Name>,
     body_refs: Vec<Name>,
+    line: usize,
 }
 
 struct PendingView {
@@ -37,10 +144,17 @@ struct PendingView {
     name: String,
     definition: String,
     refs: Vec<Name>,
+    line: usize,
+}
+
+struct PendingTrigger {
+    def: TriggerDef,
+    line: usize,
 }
 
 #[derive(Default)]
 struct Builder {
+    current_line: usize,
     schemas: Vec<String>,
     enums: Vec<EnumDef>,
     tables: Vec<TableDef>,
@@ -48,7 +162,7 @@ struct Builder {
     sequences: Vec<SequenceDef>,
     functions: Vec<PendingFunction>,
     views: Vec<PendingView>,
-    triggers: Vec<TriggerDef>,
+    triggers: Vec<PendingTrigger>,
 }
 
 impl Builder {
@@ -66,13 +180,15 @@ impl Builder {
         let mut functions = Vec::new();
         for f in &self.functions {
             if f.type_refs.iter().any(is_view) {
-                return Err(Error::Unsupported(
-                    "a function whose parameters or result name a view".into(),
+                return Err(with_line(
+                    Error::Unsupported("a function whose parameters or result name a view".into()),
+                    f.line,
                 ));
             }
             if f.body_refs.iter().any(is_view) {
-                return Err(Error::Unsupported(
-                    "a function whose SQL body reads a view".into(),
+                return Err(with_line(
+                    Error::Unsupported("a function whose SQL body reads a view".into()),
+                    f.line,
                 ));
             }
             functions.push(FunctionDef {
@@ -80,27 +196,40 @@ impl Builder {
                 ..f.def.clone()
             });
         }
-        for t in &self.triggers {
+        let mut triggers = Vec::new();
+        for pending in self.triggers {
+            let t = pending.def;
+            let line = pending.line;
             let target = (t.schema.clone(), t.table.clone());
             if is_view(&target) {
-                return Err(Error::Unsupported("triggers on views".into()));
+                return Err(with_line(
+                    Error::Unsupported("triggers on views".into()),
+                    line,
+                ));
             }
             if !is_table(&target) {
-                return Err(Error::Invalid(format!(
-                    "relation \"{}.{}\" does not exist",
-                    t.schema, t.table
-                )));
+                return Err(with_line(
+                    Error::Invalid(format!(
+                        "relation \"{}.{}\" does not exist",
+                        t.schema, t.table
+                    )),
+                    line,
+                ));
             }
             if t.function[0] != "pg_catalog"
                 && !functions.iter().any(|f| {
                     f.schema == t.function[0] && f.name == t.function[1] && f.args.is_empty()
                 })
             {
-                return Err(Error::Invalid(format!(
-                    "function {}.{}() does not exist",
-                    t.function[0], t.function[1]
-                )));
+                return Err(with_line(
+                    Error::Invalid(format!(
+                        "function {}.{}() does not exist",
+                        t.function[0], t.function[1]
+                    )),
+                    line,
+                ));
             }
+            triggers.push(t);
         }
         let views = view_ranks(&self.views)?;
         Ok(crate::model::model::normalize_schema(Schema {
@@ -111,7 +240,7 @@ impl Builder {
             indexes: self.indexes,
             functions,
             views,
-            triggers: self.triggers,
+            triggers,
         }))
     }
 
@@ -242,6 +371,7 @@ impl Builder {
             def,
             type_refs,
             body_refs,
+            line: self.current_line,
         };
         if let Some(i) = self.functions.iter().position(|f| {
             f.def.schema == pending.def.schema
@@ -285,6 +415,7 @@ impl Builder {
             name,
             definition,
             refs,
+            line: self.current_line,
         };
         if let Some(i) = self
             .views
@@ -344,18 +475,24 @@ impl Builder {
             function: vec![fschema, fname, String::new()],
             definition,
         };
+        let pending = PendingTrigger {
+            def: trigger,
+            line: self.current_line,
+        };
         if let Some(i) = self.triggers.iter().position(|t| {
-            t.schema == trigger.schema && t.table == trigger.table && t.name == trigger.name
+            t.def.schema == pending.def.schema
+                && t.def.table == pending.def.table
+                && t.def.name == pending.def.name
         }) {
             if !stmt.replace {
                 return Err(Error::Invalid(format!(
                     "trigger \"{}\" for relation \"{}.{}\" already exists",
-                    trigger.name, trigger.schema, trigger.table
+                    pending.def.name, pending.def.schema, pending.def.table
                 )));
             }
-            self.triggers[i] = trigger;
+            self.triggers[i] = pending;
         } else {
-            self.triggers.push(trigger);
+            self.triggers.push(pending);
         }
         Ok(())
     }
@@ -516,7 +653,7 @@ impl Builder {
 
     fn alter_table(&mut self, stmt: &protobuf::AlterTableStmt) -> Result<(), Error> {
         if stmt.objtype != protobuf::ObjectType::ObjectTable as i32 {
-            return Err(Error::Unsupported("ALTER of a non-table relation".into()));
+            return Err(Error::Unsupported(alter_relation_name(stmt.objtype).into()));
         }
         let relation = stmt
             .relation
@@ -668,12 +805,16 @@ fn view_ranks(views: &[PendingView]) -> Result<Vec<ViewDef>, Error> {
         .map(|v| v.refs.iter().filter_map(index).collect())
         .collect();
     let mut level = vec![0usize; views.len()];
+    let mut cycle_line = 0usize;
     for _ in 0..=views.len() {
         let mut changed = false;
         for (i, d) in deps.iter().enumerate() {
             let l = d.iter().map(|&j| level[j] + 1).max().unwrap_or(0);
             if l != level[i] {
                 level[i] = l;
+                if !changed {
+                    cycle_line = views[i].line;
+                }
                 changed = true;
             }
         }
@@ -690,8 +831,9 @@ fn view_ranks(views: &[PendingView]) -> Result<Vec<ViewDef>, Error> {
                 .collect());
         }
     }
-    Err(Error::Invalid(
-        "views that read each other in a cycle".into(),
+    Err(with_line(
+        Error::Invalid("views that read each other in a cycle".into()),
+        cycle_line,
     ))
 }
 
@@ -858,10 +1000,7 @@ fn check_supported_alter_table_cmd(cmd: &protobuf::AlterTableCmd) -> Result<(), 
         | AlterTableType::AtColumnDefault
         | AlterTableType::AtSetNotNull
         | AlterTableType::AtDropNotNull => Ok(()),
-        other => Err(Error::Unsupported(format!(
-            "ALTER TABLE {}",
-            other.as_str_name()
-        ))),
+        other => Err(Error::Unsupported(alter_table_cmd_name(other).into())),
     }
 }
 
@@ -935,10 +1074,7 @@ fn alter_table_cmd(
             table.columns[i].nullable = true;
             Ok(())
         }
-        other => Err(Error::Unsupported(format!(
-            "ALTER TABLE {}",
-            other.as_str_name()
-        ))),
+        other => Err(Error::Unsupported(alter_table_cmd_name(other).into())),
     }
 }
 
@@ -1201,11 +1337,17 @@ fn add_constraint(
         ConstrType::ConstrAttrNotEnforced => {
             return Err(Error::Unsupported("NOT ENFORCED constraints".into()));
         }
-        other => {
-            return Err(Error::Unsupported(format!(
-                "constraint {}",
-                other.as_str_name()
-            )));
+        ConstrType::ConstrIdentity => {
+            return Err(Error::Unsupported("GENERATED ... AS IDENTITY".into()));
+        }
+        ConstrType::ConstrGenerated => {
+            return Err(Error::Unsupported("GENERATED columns".into()));
+        }
+        ConstrType::ConstrNull
+        | ConstrType::ConstrNotnull
+        | ConstrType::ConstrDefault
+        | ConstrType::Undefined => {
+            return Err(Error::Unsupported("table constraint".into()));
         }
     };
     if c.skip_validation {
@@ -1809,32 +1951,231 @@ pub fn quote_ident(name: &str) -> String {
     }
 }
 
-fn statement_name(node: &NodeEnum) -> String {
-    let debug = format!("{node:?}");
-    let name = debug.split('(').next().unwrap_or("statement");
-    match name {
-        "CreateTrigStmt" => "CREATE TRIGGER".into(),
-        "CreateFunctionStmt" => "CREATE FUNCTION".into(),
-        "CreatePolicyStmt" => "CREATE POLICY".into(),
-        "ViewStmt" => "CREATE VIEW".into(),
-        "CreateSeqStmt" => "CREATE SEQUENCE".into(),
-        "CreateExtensionStmt" => "CREATE EXTENSION".into(),
-        "CreateDomainStmt" => "CREATE DOMAIN".into(),
-        "CompositeTypeStmt" => "CREATE TYPE ... AS (composite)".into(),
-        "CreateRangeStmt" => "CREATE TYPE ... AS RANGE".into(),
-        "DropStmt" => "DROP".into(),
-        "InsertStmt" => "INSERT".into(),
-        "UpdateStmt" => "UPDATE".into(),
-        "DeleteStmt" => "DELETE".into(),
-        "SelectStmt" => "SELECT".into(),
-        "CommentStmt" => "COMMENT ON".into(),
-        "GrantStmt" => "GRANT".into(),
-        "AlterOwnerStmt" => "ALTER ... OWNER TO".into(),
-        "CreateTableAsStmt" => "CREATE TABLE AS / CREATE MATERIALIZED VIEW".into(),
-        "AlterEnumStmt" => "ALTER TYPE".into(),
-        "RenameStmt" => "RENAME".into(),
-        "DoStmt" => "DO".into(),
-        "TransactionStmt" => "BEGIN/COMMIT".into(),
-        other => other.to_string(),
+fn alter_relation_name(objtype: i32) -> &'static str {
+    match protobuf::ObjectType::try_from(objtype) {
+        Ok(protobuf::ObjectType::ObjectIndex) => "ALTER INDEX",
+        Ok(protobuf::ObjectType::ObjectSequence) => "ALTER SEQUENCE",
+        Ok(protobuf::ObjectType::ObjectView) => "ALTER VIEW",
+        Ok(protobuf::ObjectType::ObjectMatview) => "ALTER MATERIALIZED VIEW",
+        Ok(protobuf::ObjectType::ObjectForeignTable) => "ALTER FOREIGN TABLE",
+        _ => "ALTER of a non-table relation",
     }
+}
+
+fn alter_table_cmd_name(subtype: AlterTableType) -> &'static str {
+    match subtype {
+        AlterTableType::AtAddColumn => "ALTER TABLE ... ADD COLUMN",
+        AlterTableType::AtAddColumnToView => "ALTER VIEW ... ADD COLUMN",
+        AlterTableType::AtColumnDefault | AlterTableType::AtCookedColumnDefault => {
+            "ALTER TABLE ... ALTER COLUMN ... SET/DROP DEFAULT"
+        }
+        AlterTableType::AtDropNotNull => "ALTER TABLE ... ALTER COLUMN ... DROP NOT NULL",
+        AlterTableType::AtSetNotNull => "ALTER TABLE ... ALTER COLUMN ... SET NOT NULL",
+        AlterTableType::AtSetExpression => "ALTER TABLE ... ALTER COLUMN ... SET EXPRESSION",
+        AlterTableType::AtDropExpression => "ALTER TABLE ... ALTER COLUMN ... DROP EXPRESSION",
+        AlterTableType::AtSetStatistics | AlterTableType::AtReAddStatistics => {
+            "ALTER TABLE ... ALTER COLUMN ... SET STATISTICS"
+        }
+        AlterTableType::AtSetOptions
+        | AlterTableType::AtResetOptions
+        | AlterTableType::AtAlterColumnGenericOptions => {
+            "ALTER TABLE ... ALTER COLUMN ... SET/RESET"
+        }
+        AlterTableType::AtSetStorage => "ALTER TABLE ... ALTER COLUMN ... SET STORAGE",
+        AlterTableType::AtSetCompression => "ALTER TABLE ... ALTER COLUMN ... SET COMPRESSION",
+        AlterTableType::AtDropColumn => "ALTER TABLE ... DROP COLUMN",
+        AlterTableType::AtAddIndex
+        | AlterTableType::AtReAddIndex
+        | AlterTableType::AtAddIndexConstraint => "ALTER TABLE ... ADD CONSTRAINT ... USING INDEX",
+        AlterTableType::AtAddConstraint
+        | AlterTableType::AtReAddConstraint
+        | AlterTableType::AtReAddDomainConstraint => "ALTER TABLE ... ADD CONSTRAINT",
+        AlterTableType::AtAlterConstraint => "ALTER TABLE ... ALTER CONSTRAINT",
+        AlterTableType::AtValidateConstraint => "ALTER TABLE ... VALIDATE CONSTRAINT",
+        AlterTableType::AtDropConstraint => "ALTER TABLE ... DROP CONSTRAINT",
+        AlterTableType::AtReAddComment => "COMMENT ON",
+        AlterTableType::AtAlterColumnType => "ALTER TABLE ... ALTER COLUMN ... TYPE",
+        AlterTableType::AtChangeOwner => "ALTER TABLE ... OWNER TO",
+        AlterTableType::AtClusterOn => "ALTER TABLE ... CLUSTER ON",
+        AlterTableType::AtDropCluster => "ALTER TABLE ... SET WITHOUT CLUSTER",
+        AlterTableType::AtSetLogged => "ALTER TABLE ... SET LOGGED",
+        AlterTableType::AtSetUnLogged => "ALTER TABLE ... SET UNLOGGED",
+        AlterTableType::AtDropOids => "ALTER TABLE ... SET WITHOUT OIDS",
+        AlterTableType::AtSetAccessMethod => "ALTER TABLE ... SET ACCESS METHOD",
+        AlterTableType::AtSetTableSpace => "ALTER TABLE ... SET TABLESPACE",
+        AlterTableType::AtSetRelOptions
+        | AlterTableType::AtResetRelOptions
+        | AlterTableType::AtReplaceRelOptions
+        | AlterTableType::AtGenericOptions => "ALTER TABLE ... SET/RESET (...)",
+        AlterTableType::AtEnableTrig
+        | AlterTableType::AtEnableAlwaysTrig
+        | AlterTableType::AtEnableReplicaTrig
+        | AlterTableType::AtEnableTrigAll
+        | AlterTableType::AtEnableTrigUser => "ALTER TABLE ... ENABLE TRIGGER",
+        AlterTableType::AtDisableTrig
+        | AlterTableType::AtDisableTrigAll
+        | AlterTableType::AtDisableTrigUser => "ALTER TABLE ... DISABLE TRIGGER",
+        AlterTableType::AtEnableRule
+        | AlterTableType::AtEnableAlwaysRule
+        | AlterTableType::AtEnableReplicaRule => "ALTER TABLE ... ENABLE RULE",
+        AlterTableType::AtDisableRule => "ALTER TABLE ... DISABLE RULE",
+        AlterTableType::AtAddInherit => "ALTER TABLE ... INHERIT",
+        AlterTableType::AtDropInherit => "ALTER TABLE ... NO INHERIT",
+        AlterTableType::AtAddOf => "ALTER TABLE ... OF",
+        AlterTableType::AtDropOf => "ALTER TABLE ... NOT OF",
+        AlterTableType::AtReplicaIdentity => "ALTER TABLE ... REPLICA IDENTITY",
+        AlterTableType::AtEnableRowSecurity => "ALTER TABLE ... ENABLE ROW LEVEL SECURITY",
+        AlterTableType::AtDisableRowSecurity => "ALTER TABLE ... DISABLE ROW LEVEL SECURITY",
+        AlterTableType::AtForceRowSecurity => "ALTER TABLE ... FORCE ROW LEVEL SECURITY",
+        AlterTableType::AtNoForceRowSecurity => "ALTER TABLE ... NO FORCE ROW LEVEL SECURITY",
+        AlterTableType::AtAttachPartition => "ALTER TABLE ... ATTACH PARTITION",
+        AlterTableType::AtDetachPartition | AlterTableType::AtDetachPartitionFinalize => {
+            "ALTER TABLE ... DETACH PARTITION"
+        }
+        AlterTableType::AtAddIdentity => {
+            "ALTER TABLE ... ALTER COLUMN ... ADD GENERATED ... AS IDENTITY"
+        }
+        AlterTableType::AtSetIdentity => "ALTER TABLE ... ALTER COLUMN ... SET ...",
+        AlterTableType::AtDropIdentity => "ALTER TABLE ... ALTER COLUMN ... DROP IDENTITY",
+        AlterTableType::Undefined => "ALTER TABLE",
+    }
+}
+
+fn statement_name(node: &NodeEnum) -> String {
+    let label = match node {
+        NodeEnum::CreateTrigStmt(_) => "CREATE TRIGGER",
+        NodeEnum::CreateEventTrigStmt(_) => "CREATE EVENT TRIGGER",
+        NodeEnum::AlterEventTrigStmt(_) => "ALTER EVENT TRIGGER",
+        NodeEnum::CreateFunctionStmt(_) => "CREATE FUNCTION",
+        NodeEnum::AlterFunctionStmt(_) => "ALTER FUNCTION",
+        NodeEnum::CreatePolicyStmt(_) => "CREATE POLICY",
+        NodeEnum::AlterPolicyStmt(_) => "ALTER POLICY",
+        NodeEnum::ViewStmt(_) => "CREATE VIEW",
+        NodeEnum::CreateSeqStmt(_) => "CREATE SEQUENCE",
+        NodeEnum::AlterSeqStmt(_) => "ALTER SEQUENCE",
+        NodeEnum::CreateExtensionStmt(_) => "CREATE EXTENSION",
+        NodeEnum::AlterExtensionStmt(_) | NodeEnum::AlterExtensionContentsStmt(_) => {
+            "ALTER EXTENSION"
+        }
+        NodeEnum::CreateDomainStmt(_) => "CREATE DOMAIN",
+        NodeEnum::AlterDomainStmt(_) => "ALTER DOMAIN",
+        NodeEnum::CompositeTypeStmt(_) => "CREATE TYPE ... AS (composite)",
+        NodeEnum::CreateRangeStmt(_) => "CREATE TYPE ... AS RANGE",
+        NodeEnum::AlterEnumStmt(_) | NodeEnum::AlterTypeStmt(_) => "ALTER TYPE",
+        NodeEnum::TableLikeClause(_) => "CREATE TABLE ... (LIKE ...)",
+        NodeEnum::DropStmt(_) => "DROP",
+        NodeEnum::TruncateStmt(_) => "TRUNCATE",
+        NodeEnum::InsertStmt(_) => "INSERT",
+        NodeEnum::UpdateStmt(_) => "UPDATE",
+        NodeEnum::DeleteStmt(_) => "DELETE",
+        NodeEnum::MergeStmt(_) => "MERGE",
+        NodeEnum::SelectStmt(_) => "SELECT",
+        NodeEnum::CommentStmt(_) => "COMMENT ON",
+        NodeEnum::SecLabelStmt(_) => "SECURITY LABEL",
+        NodeEnum::GrantStmt(s) => {
+            if s.is_grant {
+                "GRANT"
+            } else {
+                "REVOKE"
+            }
+        }
+        NodeEnum::GrantRoleStmt(s) => {
+            if s.is_grant {
+                "GRANT"
+            } else {
+                "REVOKE"
+            }
+        }
+        NodeEnum::AlterDefaultPrivilegesStmt(_) => "ALTER DEFAULT PRIVILEGES",
+        NodeEnum::AlterOwnerStmt(_) => "ALTER ... OWNER TO",
+        NodeEnum::AlterObjectSchemaStmt(_) => "ALTER ... SET SCHEMA",
+        NodeEnum::AlterObjectDependsStmt(_) => "ALTER ... DEPENDS ON EXTENSION",
+        NodeEnum::CreateTableAsStmt(s) => match protobuf::ObjectType::try_from(s.objtype) {
+            Ok(protobuf::ObjectType::ObjectMatview) => "CREATE MATERIALIZED VIEW",
+            _ => "CREATE TABLE AS",
+        },
+        NodeEnum::RefreshMatViewStmt(_) => "REFRESH MATERIALIZED VIEW",
+        NodeEnum::DefineStmt(s) => match protobuf::ObjectType::try_from(s.kind) {
+            Ok(protobuf::ObjectType::ObjectAggregate) => "CREATE AGGREGATE",
+            Ok(protobuf::ObjectType::ObjectOperator) => "CREATE OPERATOR",
+            Ok(protobuf::ObjectType::ObjectCollation) => "CREATE COLLATION",
+            Ok(protobuf::ObjectType::ObjectType) => "CREATE TYPE",
+            Ok(protobuf::ObjectType::ObjectTsdictionary) => "CREATE TEXT SEARCH DICTIONARY",
+            Ok(protobuf::ObjectType::ObjectTsconfiguration) => "CREATE TEXT SEARCH CONFIGURATION",
+            Ok(protobuf::ObjectType::ObjectTsparser) => "CREATE TEXT SEARCH PARSER",
+            Ok(protobuf::ObjectType::ObjectTstemplate) => "CREATE TEXT SEARCH TEMPLATE",
+            _ => "CREATE",
+        },
+        NodeEnum::RuleStmt(_) => "CREATE RULE",
+        NodeEnum::CreateStatsStmt(_) => "CREATE STATISTICS",
+        NodeEnum::AlterStatsStmt(_) => "ALTER STATISTICS",
+        NodeEnum::RenameStmt(_) => "ALTER ... RENAME",
+        NodeEnum::DoStmt(_) => "DO",
+        NodeEnum::CallStmt(_) => "CALL",
+        NodeEnum::TransactionStmt(_) => "BEGIN/COMMIT",
+        NodeEnum::CopyStmt(_) => "COPY",
+        NodeEnum::VariableShowStmt(_) => "SHOW",
+        NodeEnum::ConstraintsSetStmt(_) => "SET CONSTRAINTS",
+        NodeEnum::CreateTableSpaceStmt(_) => "CREATE TABLESPACE",
+        NodeEnum::DropTableSpaceStmt(_) => "DROP TABLESPACE",
+        NodeEnum::AlterTableSpaceOptionsStmt(_) => "ALTER TABLESPACE",
+        NodeEnum::AlterTableMoveAllStmt(_) => "ALTER TABLE ALL IN TABLESPACE",
+        NodeEnum::CreateFdwStmt(_) => "CREATE FOREIGN DATA WRAPPER",
+        NodeEnum::AlterFdwStmt(_) => "ALTER FOREIGN DATA WRAPPER",
+        NodeEnum::CreateForeignServerStmt(_) => "CREATE SERVER",
+        NodeEnum::AlterForeignServerStmt(_) => "ALTER SERVER",
+        NodeEnum::CreateForeignTableStmt(_) => "CREATE FOREIGN TABLE",
+        NodeEnum::CreateUserMappingStmt(_) => "CREATE USER MAPPING",
+        NodeEnum::AlterUserMappingStmt(_) => "ALTER USER MAPPING",
+        NodeEnum::DropUserMappingStmt(_) => "DROP USER MAPPING",
+        NodeEnum::ImportForeignSchemaStmt(_) => "IMPORT FOREIGN SCHEMA",
+        NodeEnum::CreateAmStmt(_) => "CREATE ACCESS METHOD",
+        NodeEnum::CreatePlangStmt(_) => "CREATE LANGUAGE",
+        NodeEnum::CreateRoleStmt(_) => "CREATE ROLE",
+        NodeEnum::AlterRoleStmt(_) | NodeEnum::AlterRoleSetStmt(_) => "ALTER ROLE",
+        NodeEnum::DropRoleStmt(_) => "DROP ROLE",
+        NodeEnum::CreateOpClassStmt(_) => "CREATE OPERATOR CLASS",
+        NodeEnum::CreateOpFamilyStmt(_) => "CREATE OPERATOR FAMILY",
+        NodeEnum::AlterOpFamilyStmt(_) => "ALTER OPERATOR FAMILY",
+        NodeEnum::AlterOperatorStmt(_) => "ALTER OPERATOR",
+        NodeEnum::AlterCollationStmt(_) => "ALTER COLLATION",
+        NodeEnum::AlterTsdictionaryStmt(_) => "ALTER TEXT SEARCH DICTIONARY",
+        NodeEnum::AlterTsconfigurationStmt(_) => "ALTER TEXT SEARCH CONFIGURATION",
+        NodeEnum::DeclareCursorStmt(_) => "DECLARE CURSOR",
+        NodeEnum::ClosePortalStmt(_) => "CLOSE",
+        NodeEnum::FetchStmt(_) => "FETCH",
+        NodeEnum::NotifyStmt(_) => "NOTIFY",
+        NodeEnum::ListenStmt(_) => "LISTEN",
+        NodeEnum::UnlistenStmt(_) => "UNLISTEN",
+        NodeEnum::LoadStmt(_) => "LOAD",
+        NodeEnum::CreatedbStmt(_) => "CREATE DATABASE",
+        NodeEnum::AlterDatabaseStmt(_)
+        | NodeEnum::AlterDatabaseRefreshCollStmt(_)
+        | NodeEnum::AlterDatabaseSetStmt(_) => "ALTER DATABASE",
+        NodeEnum::DropdbStmt(_) => "DROP DATABASE",
+        NodeEnum::AlterSystemStmt(_) => "ALTER SYSTEM",
+        NodeEnum::ClusterStmt(_) => "CLUSTER",
+        NodeEnum::VacuumStmt(_) => "VACUUM",
+        NodeEnum::ExplainStmt(_) => "EXPLAIN",
+        NodeEnum::CheckPointStmt(_) => "CHECKPOINT",
+        NodeEnum::DiscardStmt(_) => "DISCARD",
+        NodeEnum::LockStmt(_) => "LOCK TABLE",
+        NodeEnum::ReindexStmt(_) => "REINDEX",
+        NodeEnum::CreateConversionStmt(_) => "CREATE CONVERSION",
+        NodeEnum::CreateCastStmt(_) => "CREATE CAST",
+        NodeEnum::CreateTransformStmt(_) => "CREATE TRANSFORM",
+        NodeEnum::PrepareStmt(_) => "PREPARE",
+        NodeEnum::ExecuteStmt(_) => "EXECUTE",
+        NodeEnum::DeallocateStmt(_) => "DEALLOCATE",
+        NodeEnum::DropOwnedStmt(_) => "DROP OWNED",
+        NodeEnum::ReassignOwnedStmt(_) => "REASSIGN OWNED",
+        NodeEnum::CreatePublicationStmt(_) => "CREATE PUBLICATION",
+        NodeEnum::AlterPublicationStmt(_) => "ALTER PUBLICATION",
+        NodeEnum::CreateSubscriptionStmt(_) => "CREATE SUBSCRIPTION",
+        NodeEnum::AlterSubscriptionStmt(_) => "ALTER SUBSCRIPTION",
+        NodeEnum::DropSubscriptionStmt(_) => "DROP SUBSCRIPTION",
+        NodeEnum::ReplicaIdentityStmt(_) => "ALTER TABLE ... REPLICA IDENTITY",
+        _ => "SQL statement",
+    };
+    label.into()
 }

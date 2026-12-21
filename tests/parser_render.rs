@@ -1012,3 +1012,111 @@ fn expression_index_default_names_if_exists_function_public_types_and_builtin_tr
     );
     assert_eq!(trig.triggers.len(), 4);
 }
+
+#[test]
+fn unsupported_ddl_uses_human_readable_sql_names_and_reports_line_numbers() {
+    for (sql, expected, forbidden) in [
+        (
+            "CREATE TABLE t (id int); ALTER TABLE t OWNER TO me;",
+            "ALTER TABLE ... OWNER TO",
+            "AT_ChangeOwner",
+        ),
+        (
+            "CREATE TABLE t (id int); ALTER TABLE t ENABLE ROW LEVEL SECURITY;",
+            "ENABLE ROW LEVEL SECURITY",
+            "AT_EnableRowSecurity",
+        ),
+        (
+            "CREATE TABLE t (id int); ALTER TABLE t DROP COLUMN id;",
+            "DROP COLUMN",
+            "AT_DropColumn",
+        ),
+        (
+            "CREATE TABLE t (id int); ALTER TABLE t ALTER COLUMN id TYPE bigint;",
+            "ALTER COLUMN ... TYPE",
+            "AT_AlterColumnType",
+        ),
+        (
+            "CREATE TABLE t (id int); CREATE TABLE u (LIKE t);",
+            "LIKE",
+            "TableLikeClause",
+        ),
+        (
+            "CREATE TABLE t (id int); CREATE SEQUENCE s; ALTER SEQUENCE s OWNED BY t.id;",
+            "ALTER SEQUENCE",
+            "AlterSeqStmt",
+        ),
+        (
+            "CREATE TABLE t (id int); GRANT SELECT ON t TO public;",
+            "GRANT",
+            "GrantStmt",
+        ),
+        (
+            "CREATE TABLE t (id int); REVOKE SELECT ON t FROM public;",
+            "REVOKE",
+            "GrantStmt",
+        ),
+        (
+            "CREATE TABLE t AS SELECT 1 AS id;",
+            "CREATE TABLE AS",
+            "CreateTableAsStmt",
+        ),
+        (
+            "CREATE MATERIALIZED VIEW m AS SELECT 1 AS id;",
+            "CREATE MATERIALIZED VIEW",
+            "CreateTableAsStmt",
+        ),
+        (
+            "CREATE COLLATION c (LOCALE = 'C');",
+            "CREATE COLLATION",
+            "DefineStmt",
+        ),
+        (
+            "CREATE AGGREGATE agg (int) (SFUNC = int4pl, STYPE = int);",
+            "CREATE AGGREGATE",
+            "DefineStmt",
+        ),
+        (
+            "CREATE TABLE t (id int); CREATE RULE r AS ON INSERT TO t DO NOTHING;",
+            "CREATE RULE",
+            "RuleStmt",
+        ),
+        (
+            "CREATE TABLE t (a int, b int); CREATE STATISTICS st ON a, b FROM t;",
+            "CREATE STATISTICS",
+            "CreateStatsStmt",
+        ),
+        (
+            "CREATE TABLE t (id int); TRUNCATE t;",
+            "TRUNCATE",
+            "TruncateStmt",
+        ),
+    ] {
+        match parse_schema(sql) {
+            Err(e @ Error::Unsupported(_)) => {
+                let text = e.to_string();
+                assert!(
+                    text.contains(expected),
+                    "{sql}: expected {expected} in {text}"
+                );
+                assert!(
+                    !text.contains(forbidden),
+                    "{sql}: leaked internal name {forbidden} in {text}"
+                );
+                assert_eq!(e.exit_code(), 254);
+            }
+            other => panic!("{sql}: expected Unsupported, got {other:?}"),
+        }
+    }
+
+    // Multi-line statement error reports exact 1-based line number
+    let multiline =
+        "CREATE TABLE a (id int);\n-- comment line\nCREATE SEQUENCE s;\nALTER SEQUENCE s RESTART;";
+    match parse_schema(multiline) {
+        Err(e @ Error::Unsupported(_)) => {
+            assert!(e.to_string().contains("line 4:"), "{e}");
+            assert!(e.to_string().contains("ALTER SEQUENCE"), "{e}");
+        }
+        other => panic!("expected Unsupported on line 4, got {other:?}"),
+    }
+}

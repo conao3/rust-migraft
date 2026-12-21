@@ -536,3 +536,151 @@ fn cli_rejects_serial_null_and_serial_type_changes_with_254() {
         assert!(out.stderr.contains("public.t.id"), "{}", out.stderr);
     }
 }
+
+#[test]
+fn error_diagnostics_report_input_label_line_number_and_file_url_hint() {
+    let dir = tempfile::tempdir().unwrap();
+    let before = dir.path().join("before.sql");
+    let bad = dir.path().join("bad.sql");
+    std::fs::write(&before, "CREATE TABLE users (id int PRIMARY KEY);\n").unwrap();
+    std::fs::write(
+        &bad,
+        "CREATE TABLE users (id int PRIMARY KEY);\nCREATE TABLE broken (id int;\n",
+    )
+    .unwrap();
+
+    // --to syntax error on line 2 reports --to and line 2
+    let out = run(&[
+        "migration",
+        "compute-diff",
+        "--from",
+        &format!("file://{}", before.display()),
+        "--to",
+        &format!("file://{}", bad.display()),
+    ]);
+    assert_eq!(out.code, 254);
+    assert!(out.stderr.contains("--to"), "{}", out.stderr);
+    assert!(out.stderr.contains("line 2"), "{}", out.stderr);
+
+    // Unsupported statement on line 3 in --source reports --source and line 3
+    let unsupported = run(&[
+        "migration",
+        "inspect-schema",
+        "--source",
+        "CREATE TABLE t (\n  id int\n);\nCREATE POLICY p ON t USING (true);",
+    ]);
+    assert_eq!(unsupported.code, 254);
+    assert!(
+        unsupported.stderr.contains("--source"),
+        "{}",
+        unsupported.stderr
+    );
+    assert!(
+        unsupported.stderr.contains("line 4"),
+        "{}",
+        unsupported.stderr
+    );
+    assert!(
+        unsupported.stderr.contains("CREATE POLICY"),
+        "{}",
+        unsupported.stderr
+    );
+
+    // Existing file passed without file:// prefix gets a file:// hint
+    let before_str = before.to_str().unwrap();
+    let missing_prefix = run(&[
+        "migration",
+        "compute-diff",
+        "--from",
+        before_str,
+        "--to",
+        TO,
+    ]);
+    assert_eq!(missing_prefix.code, 254);
+    assert!(
+        missing_prefix.stderr.contains("--from"),
+        "{}",
+        missing_prefix.stderr
+    );
+    assert!(
+        missing_prefix
+            .stderr
+            .contains(&format!("hint: use file://{before_str} to read a file")),
+        "{}",
+        missing_prefix.stderr
+    );
+
+    // Non-existent .sql filename without file:// also gets a file:// hint
+    let sql_name = run(&[
+        "migration",
+        "inspect-schema",
+        "--source",
+        "schema_before.sql",
+    ]);
+    assert_eq!(sql_name.code, 254);
+    assert!(
+        sql_name
+            .stderr
+            .contains("hint: use file://schema_before.sql to read a file"),
+        "{}",
+        sql_name.stderr
+    );
+}
+
+#[test]
+fn debug_reports_all_eight_object_kinds_for_compute_diff_and_inspect_schema() {
+    let ddl = "CREATE SCHEMA app;\
+               CREATE TYPE mood AS ENUM ('a');\
+               CREATE SEQUENCE q;\
+               CREATE FUNCTION tg() RETURNS trigger LANGUAGE plpgsql AS 'begin return new; end';\
+               CREATE TABLE t (id int PRIMARY KEY, m mood);\
+               CREATE INDEX t_m_idx ON t (m);\
+               CREATE VIEW v AS SELECT id FROM t;\
+               CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW EXECUTE FUNCTION tg();";
+    let diff = run(&[
+        "--debug",
+        "migration",
+        "compute-diff",
+        "--from",
+        "",
+        "--to",
+        ddl,
+    ]);
+    assert_eq!(diff.code, 0, "{}", diff.stderr);
+    for kind in [
+        "1 schemas",
+        "1 enums",
+        "1 sequences",
+        "1 functions",
+        "1 tables",
+        "1 indexes",
+        "1 views",
+        "1 triggers",
+    ] {
+        assert!(
+            diff.stderr.contains(kind),
+            "{kind} missing in {}",
+            diff.stderr
+        );
+    }
+
+    let inspect = run(&["--debug", "migration", "inspect-schema", "--source", ddl]);
+    assert_eq!(inspect.code, 0, "{}", inspect.stderr);
+    for kind in [
+        "[debug] source:",
+        "1 schemas",
+        "1 enums",
+        "1 sequences",
+        "1 functions",
+        "1 tables",
+        "1 indexes",
+        "1 views",
+        "1 triggers",
+    ] {
+        assert!(
+            inspect.stderr.contains(kind),
+            "{kind} missing in {}",
+            inspect.stderr
+        );
+    }
+}
