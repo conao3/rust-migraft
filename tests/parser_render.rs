@@ -715,3 +715,103 @@ fn default_expressions_preserve_b_expr_parentheses_and_reparse_idempotently() {
         ["ALTER TABLE public.t ALTER COLUMN flag SET DEFAULT (NOT false);"]
     );
 }
+
+#[test]
+fn full_ast_walk_tracks_return_functions_and_all_view_subquery_constructs() {
+    let s = schema(
+        "CREATE TABLE t (id int, x int);\
+         CREATE FUNCTION ret_count() RETURNS bigint LANGUAGE sql RETURN (SELECT count(*) FROM t);\
+         CREATE FUNCTION lim_rows() RETURNS SETOF int LANGUAGE sql BEGIN ATOMIC SELECT 1 LIMIT (SELECT count(*) FROM t); END;",
+    );
+    for name in ["ret_count", "lim_rows"] {
+        let f = s.functions.iter().find(|f| f.name == name).unwrap();
+        assert!(f.after_tables, "{name} must come after tables");
+    }
+    match parse_schema(
+        "CREATE TABLE t (id int); CREATE VIEW v AS SELECT id FROM t;\
+         CREATE FUNCTION bad() RETURNS bigint LANGUAGE sql RETURN (SELECT count(*) FROM v);",
+    ) {
+        Err(e @ Error::Unsupported(_)) => assert!(e.to_string().contains("reads a view"), "{e}"),
+        other => panic!("expected view-reading RETURN function rejection, got {other:?}"),
+    }
+
+    let queries = [
+        "SELECT ARRAY[(SELECT count(*) FROM zz_base)] AS v",
+        "SELECT (ARRAY(SELECT id FROM zz_base))[1] AS v",
+        "SELECT count(*) OVER (ORDER BY (SELECT count(*) FROM zz_base)) AS v FROM t",
+        "SELECT count(*) OVER w AS v FROM t WINDOW w AS (PARTITION BY (SELECT count(*) FROM zz_base))",
+        "SELECT id AS v FROM t LIMIT (SELECT count(*) FROM zz_base)",
+        "SELECT count(*) AS v FROM t GROUP BY GROUPING SETS (((SELECT count(*) FROM zz_base)))",
+        "SELECT DISTINCT ON ((SELECT count(*) FROM zz_base)) id AS v FROM t",
+        "SELECT count(*) FILTER (WHERE EXISTS (SELECT 1 FROM zz_base)) AS v FROM t",
+        "VALUES ((SELECT count(*) FROM zz_base))",
+        "SELECT sub.column1 AS v FROM t, LATERAL (VALUES ((SELECT count(*) FROM zz_base))) AS sub",
+        "SELECT json_object('n': (SELECT count(*) FROM zz_base)) AS v",
+        "SELECT json_arrayagg((SELECT count(*) FROM zz_base)) AS v FROM t",
+        "SELECT xmlelement(NAME item, (SELECT count(*) FROM zz_base)) AS v",
+        "SELECT id AS v FROM t TABLESAMPLE system ((SELECT 50 FROM zz_base LIMIT 1))",
+        "SELECT CASE (SELECT count(*) FROM zz_base) WHEN 0 THEN 0 ELSE 1 END AS v",
+    ];
+    for q in queries {
+        let ddl = format!(
+            "CREATE TABLE t (id int); CREATE VIEW zz_base AS SELECT id FROM t; CREATE VIEW aa AS {q};"
+        );
+        let parsed = schema(&ddl);
+        let ranks: Vec<(&str, &str)> = parsed
+            .views
+            .iter()
+            .map(|v| (v.rank.as_str(), v.name.as_str()))
+            .collect();
+        assert_eq!(ranks, [("0000", "zz_base"), ("0001", "aa")], "{q}");
+    }
+
+    // collect_columns also walks constructs skipped by NodeEnum::nodes()
+    let check_s =
+        schema("CREATE TABLE t (qty int, CHECK (CASE qty WHEN 0 THEN false ELSE true END));");
+    constraint(table(&check_s, "public", "t"), "t_qty_check");
+}
+
+#[test]
+fn cte_lexical_scopes_do_not_trigger_false_cycles_or_view_rejections() {
+    // View with a same-named CTE
+    let same = schema(
+        "CREATE TABLE items (id int);\
+         CREATE VIEW active_items AS WITH active_items AS (SELECT id FROM items) SELECT id FROM active_items;",
+    );
+    assert_eq!(same.views[0].rank, "0000");
+
+    // Two views using each other's names as local CTEs
+    let mutual = schema(
+        "CREATE TABLE items (id int);\
+         CREATE VIEW alpha AS WITH beta AS (SELECT id FROM items) SELECT id FROM beta;\
+         CREATE VIEW beta AS WITH alpha AS (SELECT id FROM items) SELECT id FROM alpha;",
+    );
+    assert!(mutual.views.iter().all(|v| v.rank == "0000"));
+
+    // Recursive view (desugared by PostgreSQL to WITH RECURSIVE)
+    let rec = schema(
+        "CREATE RECURSIVE VIEW nums (n) AS VALUES (1) UNION ALL SELECT n + 1 FROM nums WHERE n < 5;",
+    );
+    assert_eq!(rec.views[0].rank, "0000");
+
+    // Non-recursive CTE reading an actual view of the same name in its own body
+    let non_rec_dep = schema(
+        "CREATE VIEW zz_v AS SELECT 1 AS id;\
+         CREATE VIEW aa_v AS WITH zz_v AS (SELECT id FROM zz_v) SELECT id FROM zz_v;",
+    );
+    let ranks: Vec<(&str, &str)> = non_rec_dep
+        .views
+        .iter()
+        .map(|v| (v.rank.as_str(), v.name.as_str()))
+        .collect();
+    assert_eq!(ranks, [("0000", "zz_v"), ("0001", "aa_v")]);
+
+    // BEGIN ATOMIC function with a CTE shadowing an existing view name
+    let fn_cte = schema(
+        "CREATE TABLE t (id int);\
+         CREATE VIEW summary AS SELECT id FROM t;\
+         CREATE FUNCTION count_local() RETURNS bigint LANGUAGE sql \
+           BEGIN ATOMIC WITH summary AS (SELECT id FROM t) SELECT count(*) FROM summary; END;",
+    );
+    assert!(fn_cte.functions[0].after_tables);
+}

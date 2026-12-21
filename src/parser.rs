@@ -733,20 +733,9 @@ fn type_ref(t: &protobuf::TypeName) -> Option<Name> {
     }
 }
 
-/// Every relation a statement names.
+/// Every external relation a statement names, excluding unqualified CTE references in scope.
 fn range_vars(node: &protobuf::Node) -> Vec<Name> {
-    let mut out = Vec::new();
-    if let Some(inner) = node.node.as_ref() {
-        if let NodeEnum::RangeVar(r) = inner {
-            out.push(range_name(r));
-        }
-        for (child, _, _, _) in inner.nodes() {
-            if let pg_query::NodeRef::RangeVar(r) = child {
-                out.push(range_name(r));
-            }
-        }
-    }
-    out
+    crate::ast::collect_range_vars(node)
 }
 
 fn alter_table_cmd(
@@ -1140,25 +1129,7 @@ pub(crate) fn choose_name(
 }
 
 fn collect_columns(node: &protobuf::Node, out: &mut Vec<String>) {
-    let Some(inner) = node.node.as_ref() else {
-        return;
-    };
-    if let NodeEnum::ColumnRef(cr) = inner {
-        if let Some(last) = cr.fields.last()
-            && let Some(NodeEnum::String(s)) = last.node.as_ref()
-        {
-            out.push(s.sval.clone());
-        }
-        return;
-    }
-    for (child, _, _, _) in inner.nodes() {
-        if let pg_query::NodeRef::ColumnRef(cr) = child
-            && let Some(last) = cr.fields.last()
-            && let Some(NodeEnum::String(s)) = last.node.as_ref()
-        {
-            out.push(s.sval.clone());
-        }
-    }
+    crate::ast::collect_column_refs(node, out);
 }
 
 fn index_item(elem: &protobuf::IndexElem) -> Result<(String, String), Error> {

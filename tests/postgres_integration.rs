@@ -1274,3 +1274,31 @@ CREATE TABLE t (
     );
     check_pair(to, from);
 }
+
+#[test]
+fn return_functions_subquery_views_and_cte_shadowing_migrate_in_postgres() {
+    let from = r#"
+CREATE TABLE t (id integer PRIMARY KEY, x integer NOT NULL);
+CREATE FUNCTION ret_sum() RETURNS bigint LANGUAGE sql RETURN (SELECT sum(x) FROM t);
+CREATE VIEW summary AS SELECT id, x FROM t;
+"#;
+    let to = r#"
+CREATE TABLE t (id integer PRIMARY KEY);
+CREATE FUNCTION ret_sum() RETURNS bigint LANGUAGE sql RETURN (SELECT count(*) FROM t);
+CREATE FUNCTION fn_cte() RETURNS bigint LANGUAGE sql
+  BEGIN ATOMIC WITH summary AS (SELECT id FROM t) SELECT count(*) FROM summary; END;
+CREATE VIEW zz_base AS SELECT id FROM t;
+CREATE VIEW aa_lim AS SELECT id FROM t LIMIT (SELECT count(*) FROM zz_base);
+CREATE VIEW aa_arr AS SELECT (ARRAY(SELECT id FROM zz_base ORDER BY id))[1] AS first_id;
+CREATE VIEW summary AS WITH summary AS (SELECT id FROM t) SELECT id FROM summary;
+CREATE RECURSIVE VIEW seq_nums (n) AS VALUES (1) UNION ALL SELECT n + 1 FROM seq_nums WHERE n < 4;
+"#;
+    check_pair("", to);
+    check_pair_seeded(
+        from,
+        to,
+        "INSERT INTO t VALUES (1, 10), (2, 20);",
+        Some("SELECT string_agg(id::text, ',' ORDER BY id) FROM t"),
+    );
+    check_pair(to, from);
+}
