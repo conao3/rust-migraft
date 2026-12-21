@@ -32,6 +32,38 @@ jobs:
           key: ${{ hashFiles('flake.lock') }}
           cmd-format: nix develop --command {0}
       - run: nix develop --command make check
+      - name: Verify offline packaged tarball build without Lean or leanfran
+        run: |
+          nix develop --command bash -euo pipefail -c '
+            cargo package --locked --no-verify
+            tmpdir="$(mktemp -d)"
+            trap "rm -rf \"$tmpdir\" target/package" EXIT
+            tar -xzf target/package/migraft-*.crate -C "$tmpdir"
+            clean_bin="$tmpdir/bin"
+            mkdir -p "$clean_bin"
+            clean_path=""
+            IFS=: read -ra dirs <<< "$PATH"
+            for d in "${dirs[@]}"; do
+              [ -d "$d" ] || continue
+              if [ -x "$d/lean" ] || [ -x "$d/leanfran" ]; then
+                for exe in "$d"/*; do
+                  [ -e "$exe" ] || continue
+                  base="$(basename "$exe")"
+                  case "$base" in
+                    lean|lake|leanfran) ;;
+                    *) [ -e "$clean_bin/$base" ] || ln -s "$exe" "$clean_bin/$base" ;;
+                  esac
+                done
+              else
+                clean_path="${clean_path:+$clean_path:}$d"
+              fi
+            done
+            cd "$tmpdir"/migraft-*
+            export PATH="$clean_bin:$clean_path"
+            ! command -v lean
+            ! command -v leanfran
+            LEANFRAN_OFFLINE=1 LEANFRAN_CLI= cargo build --offline --locked --bin migraft
+          '
 
   package:
     name: Nix package

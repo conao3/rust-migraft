@@ -9,7 +9,7 @@ readme = "README.md"
 description = "Offline DDL-to-migration SQL generator with static lock/hazard checks and a Lean 4 verified diff core"
 keywords = ["postgresql", "ddl", "migration", "sql", "lean"]
 categories = ["database", "command-line-utilities"]
-include = ["/src", "/build.rs", "/.leanfran/rust/cache", "/LICENSE", "/README.md"]
+include = ["/src", "/build.rs", "/.leanfran/rust/cache", "/leanfran.manifest.json", "/LICENSE", "/README.md"]
 
 [profile.dev]
 debug = "line-tables-only"
