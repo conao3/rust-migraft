@@ -684,3 +684,98 @@ fn debug_reports_all_eight_object_kinds_for_compute_diff_and_inspect_schema() {
         );
     }
 }
+
+fn assert_each_box_has_uniform_display_width(output: &str) {
+    // Multiple stacked boxes (e.g. ComputeDiff + Statements) each start with "+---...---+"
+    // without internal '+' column separators on the title border, and end at the final rule
+    // before the next title box.
+    let lines: Vec<&str> = output.lines().collect();
+    assert!(!lines.is_empty());
+    let mut i = 0;
+    while i < lines.len() {
+        let top_width = migraft::output::display_width(lines[i]);
+        assert!(lines[i].starts_with('+') && lines[i].ends_with('+'));
+        // Title row, header top rule, header row, header bottom rule, 0+ data rows, bottom rule
+        i += 1;
+        let mut rules_seen = 0usize;
+        while i < lines.len() {
+            assert_eq!(
+                migraft::output::display_width(lines[i]),
+                top_width,
+                "misaligned table line: {}\nfull output:\n{output}",
+                lines[i]
+            );
+            if lines[i].starts_with('+') {
+                rules_seen += 1;
+                // After header top rule (1) and header bottom rule (2), rule (3) closes the box
+                if rules_seen == 3 {
+                    i += 1;
+                    break;
+                }
+            }
+            i += 1;
+        }
+        assert_eq!(rules_seen, 3, "incomplete table box in:\n{output}");
+    }
+}
+
+#[test]
+fn table_output_handles_newlines_multiline_sql_east_asian_width_and_narrow_columns() {
+    // Empty schema table
+    let empty_inspect = run(&[
+        "--output",
+        "table",
+        "migration",
+        "inspect-schema",
+        "--source",
+        "",
+    ]);
+    assert_eq!(empty_inspect.code, 0);
+    assert_each_box_has_uniform_display_width(&empty_inspect.stdout);
+
+    // Quoted identifiers with newlines/tabs, East Asian wide names/enum values, and multiline CREATE TABLE
+    let complex = "CREATE TYPE \"状態\" AS ENUM ('待機中', '完了');\
+                   CREATE TABLE \"first\r\nsecond\tthird\" (\
+                     id integer PRIMARY KEY,\
+                     \"顧客名\" text NOT NULL DEFAULT '名無し',\
+                     \"ステータス\" \"状態\" NOT NULL DEFAULT '待機中',\
+                     extra_column_one character varying(128),\
+                     extra_column_two timestamp with time zone\
+                   );";
+    let inspect = run(&[
+        "--output",
+        "table",
+        "migration",
+        "inspect-schema",
+        "--source",
+        complex,
+    ]);
+    assert_eq!(inspect.code, 0, "{}", inspect.stderr);
+    assert!(
+        inspect.stdout.contains("first\\r\\nsecond\\tthird"),
+        "{}",
+        inspect.stdout
+    );
+    assert_each_box_has_uniform_display_width(&inspect.stdout);
+
+    let diff = run(&[
+        "--output",
+        "table",
+        "migration",
+        "compute-diff",
+        "--from",
+        "",
+        "--to",
+        complex,
+    ]);
+    assert_eq!(diff.code, 0, "{}", diff.stderr);
+    assert_each_box_has_uniform_display_width(&diff.stdout);
+    // Multiline CREATE TABLE SQL is normalized onto one line (includes column definitions) and truncated with ...
+    assert!(
+        diff.stdout
+            .contains("CREATE TABLE public.\"first\\r\\nsecond\\tthird\" (")
+            && diff.stdout.contains("..."),
+        "{}",
+        diff.stdout
+    );
+}

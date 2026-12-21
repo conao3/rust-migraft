@@ -103,8 +103,167 @@ pub fn diff_text(plan: &Plan) -> String {
     }
 }
 
+const MAX_TABLE_SQL_WIDTH: usize = 80;
+
 fn single_line(text: &str) -> String {
-    text.replace('\r', "\\r").replace('\n', "\\n")
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '\r' => out.push_str("\\r"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => out.push_str(&format!("\\u{{{:04x}}}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn char_display_width(c: char) -> usize {
+    if c.is_control() {
+        return 0;
+    }
+    match c {
+        '\u{0300}'..='\u{036F}'
+        | '\u{0483}'..='\u{0489}'
+        | '\u{0591}'..='\u{05BD}'
+        | '\u{05BF}'
+        | '\u{05C1}'..='\u{05C2}'
+        | '\u{05C4}'..='\u{05C5}'
+        | '\u{05C7}'
+        | '\u{0610}'..='\u{061A}'
+        | '\u{064B}'..='\u{065F}'
+        | '\u{0670}'
+        | '\u{06D6}'..='\u{06DC}'
+        | '\u{06DF}'..='\u{06E4}'
+        | '\u{06E7}'..='\u{06E8}'
+        | '\u{06EA}'..='\u{06ED}'
+        | '\u{1AB0}'..='\u{1AFF}'
+        | '\u{1DC0}'..='\u{1DFF}'
+        | '\u{200B}'..='\u{200F}'
+        | '\u{202A}'..='\u{202E}'
+        | '\u{2060}'..='\u{2064}'
+        | '\u{206A}'..='\u{206F}'
+        | '\u{20D0}'..='\u{20FF}'
+        | '\u{3099}'..='\u{309A}'
+        | '\u{FE00}'..='\u{FE0F}'
+        | '\u{FE20}'..='\u{FE2F}'
+        | '\u{FEFF}'
+        | '\u{FFF9}'..='\u{FFFB}' => 0,
+        '\u{1100}'..='\u{115F}'
+        | '\u{2329}'..='\u{232A}'
+        | '\u{2E80}'..='\u{303E}'
+        | '\u{3041}'..='\u{3096}'
+        | '\u{309B}'..='\u{30FF}'
+        | '\u{3105}'..='\u{33FF}'
+        | '\u{3400}'..='\u{4DBF}'
+        | '\u{4E00}'..='\u{A4CF}'
+        | '\u{A960}'..='\u{A97C}'
+        | '\u{AC00}'..='\u{D7A3}'
+        | '\u{F900}'..='\u{FAFF}'
+        | '\u{FE10}'..='\u{FE19}'
+        | '\u{FE30}'..='\u{FE6F}'
+        | '\u{FF01}'..='\u{FF60}'
+        | '\u{FFE0}'..='\u{FFE6}'
+        | '\u{1B000}'..='\u{1B2FF}'
+        | '\u{1F004}'
+        | '\u{1F0CF}'
+        | '\u{1F18E}'
+        | '\u{1F191}'..='\u{1F19A}'
+        | '\u{1F200}'..='\u{1F251}'
+        | '\u{1F300}'..='\u{1F64F}'
+        | '\u{1F680}'..='\u{1F6FF}'
+        | '\u{1F900}'..='\u{1FAFF}'
+        | '\u{20000}'..='\u{3FFFD}' => 2,
+        _ => 1,
+    }
+}
+
+pub fn display_width(text: &str) -> usize {
+    text.chars().map(char_display_width).sum()
+}
+
+fn compact_sql_statement(sql: &str) -> String {
+    let mut out = String::with_capacity(sql.len());
+    let mut chars = sql.chars().peekable();
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut pending_space = false;
+    let mut saw_newline = false;
+    while let Some(c) = chars.next() {
+        if in_single {
+            out.push(c);
+            if c == '\'' {
+                if chars.peek() == Some(&'\'') {
+                    out.push(chars.next().unwrap());
+                } else {
+                    in_single = false;
+                }
+            }
+        } else if in_double {
+            out.push(c);
+            if c == '"' {
+                if chars.peek() == Some(&'"') {
+                    out.push(chars.next().unwrap());
+                } else {
+                    in_double = false;
+                }
+            }
+        } else if c.is_ascii_whitespace() {
+            pending_space = true;
+            if c == '\n' || c == '\r' {
+                saw_newline = true;
+            }
+        } else {
+            if pending_space {
+                let tight_paren = saw_newline && (out.ends_with('(') || c == ')' || c == ';');
+                if !out.is_empty() && !tight_paren {
+                    out.push(' ');
+                }
+                pending_space = false;
+                saw_newline = false;
+            }
+            if c == '\'' {
+                in_single = true;
+            } else if c == '"' {
+                in_double = true;
+            }
+            out.push(c);
+        }
+    }
+    out
+}
+
+fn truncate_display_width(text: &str, max_width: usize) -> String {
+    if display_width(text) <= max_width {
+        return text.to_string();
+    }
+    if max_width <= 3 {
+        return ".".repeat(max_width);
+    }
+    let limit = max_width - 3;
+    let mut out = String::new();
+    let mut used = 0usize;
+    for c in text.chars() {
+        let w = char_display_width(c);
+        if used + w > limit {
+            break;
+        }
+        out.push(c);
+        used += w;
+    }
+    out.push_str("...");
+    out
+}
+
+fn compact_sql(statements: &[String], max_width: usize) -> String {
+    let joined = statements
+        .iter()
+        .map(|q| compact_sql_statement(q))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let sanitized = single_line(&joined);
+    truncate_display_width(&sanitized, max_width)
 }
 
 pub fn diff_table(plan: &Plan) -> String {
@@ -150,11 +309,7 @@ pub fn diff_table(plan: &Plan) -> String {
                         .collect::<Vec<_>>()
                         .join(", ")
                 },
-                s.statements
-                    .iter()
-                    .map(|q| q.lines().next().unwrap_or("").to_string())
-                    .collect::<Vec<_>>()
-                    .join(" "),
+                compact_sql(&s.statements, MAX_TABLE_SQL_WIDTH),
             ]
         })
         .collect();
@@ -169,14 +324,31 @@ pub fn diff_table(plan: &Plan) -> String {
 }
 
 fn table(title: &str, headers: &[&str], rows: &[Vec<String>]) -> String {
-    let mut widths: Vec<usize> = headers.iter().map(|h| h.chars().count()).collect();
-    for row in rows {
+    let title = single_line(title);
+    let headers: Vec<String> = headers.iter().map(|h| single_line(h)).collect();
+    let rows: Vec<Vec<String>> = rows
+        .iter()
+        .map(|r| r.iter().map(|c| single_line(c)).collect())
+        .collect();
+    let mut widths: Vec<usize> = headers.iter().map(|h| display_width(h)).collect();
+    for row in &rows {
         for (i, cell) in row.iter().enumerate() {
-            widths[i] = widths[i].max(cell.chars().count());
+            widths[i] = widths[i].max(display_width(cell));
         }
     }
-    let inner: usize = widths.iter().map(|w| w + 3).sum::<usize>() - 1;
-    let pad = |s: &str, w: usize| format!("{s}{}", " ".repeat(w - s.chars().count()));
+    let mut inner: usize = widths
+        .iter()
+        .map(|w| w + 3)
+        .sum::<usize>()
+        .saturating_sub(1);
+    let title_width = display_width(&title);
+    if title_width > inner
+        && let Some(last) = widths.last_mut()
+    {
+        *last += title_width - inner;
+        inner = title_width;
+    }
+    let pad = |s: &str, w: usize| format!("{s}{}", " ".repeat(w - display_width(s)));
     let rule = format!(
         "+{}+",
         widths
@@ -185,7 +357,7 @@ fn table(title: &str, headers: &[&str], rows: &[Vec<String>]) -> String {
             .collect::<Vec<_>>()
             .join("+")
     );
-    let line = |cells: Vec<String>| {
+    let line = |cells: &[String]| {
         format!(
             "| {} |",
             cells
@@ -196,7 +368,6 @@ fn table(title: &str, headers: &[&str], rows: &[Vec<String>]) -> String {
                 .join(" | ")
         )
     };
-    let title_width = title.chars().count();
     let width = inner.max(title_width);
     let left = (width - title_width) / 2;
     let mut out = vec![
@@ -208,11 +379,11 @@ fn table(title: &str, headers: &[&str], rows: &[Vec<String>]) -> String {
             " ".repeat(width - title_width - left)
         ),
         rule.clone(),
-        line(headers.iter().map(|h| h.to_string()).collect()),
+        line(&headers),
         rule.clone(),
     ];
-    for row in rows {
-        out.push(line(row.clone()));
+    for row in &rows {
+        out.push(line(row));
     }
     out.push(rule);
     let mut text = out.join("\n");
@@ -543,4 +714,21 @@ pub fn schema_table(schema: &Schema) -> String {
         ]);
     }
     table("InspectSchema", &["Kind", "Name", "Detail"], &rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{display_width, table};
+
+    #[test]
+    fn title_wider_than_columns_expands_last_column_to_keep_borders_aligned() {
+        let rendered = table(
+            "WideTitleExceedingNarrowColumns",
+            &["A", "B"],
+            &[vec!["1".into(), "日本語\n行".into()]],
+        );
+        let widths: Vec<usize> = rendered.lines().map(display_width).collect();
+        assert_eq!(widths.len(), 7);
+        assert!(widths.iter().all(|&w| w == widths[0]), "{rendered}");
+    }
 }
