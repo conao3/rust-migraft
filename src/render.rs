@@ -170,8 +170,10 @@ fn recreate_enum_sql(e: &EnumDef, columns: &[EnumColumn], schemas: &[&Schema]) -
         if c.drop_default {
             sql.push(alter("DROP DEFAULT".into()));
         }
-        let using = if c.data_type == "text" {
-            format!("{}::text", quote_ident(&c.column))
+        let using = if c.data_type == "text" || c.data_type == "text[]" {
+            format!("{}::{}", quote_ident(&c.column), c.data_type)
+        } else if c.data_type.ends_with("[]") {
+            format!("{}::text[]::{}", quote_ident(&c.column), c.data_type)
         } else {
             format!("{}::text::{}", quote_ident(&c.column), c.data_type)
         };
@@ -258,15 +260,25 @@ pub(crate) fn render_op_in(op: &MigrationOp, schemas: &[&Schema]) -> Vec<String>
             schema,
             table,
             column,
-        } => vec![alter(
-            schema,
-            table,
-            format!(
-                "ALTER COLUMN {c} TYPE {t} USING {c}::{t}",
-                c = quote_ident(&column.name),
-                t = column.data_type
-            ),
-        )],
+            via_text,
+        } => {
+            let c = quote_ident(&column.name);
+            let t = &column.data_type;
+            let using = if *via_text {
+                if t.ends_with("[]") {
+                    format!("{c}::text[]::{t}")
+                } else {
+                    format!("{c}::text::{t}")
+                }
+            } else {
+                format!("{c}::{t}")
+            };
+            vec![alter(
+                schema,
+                table,
+                format!("ALTER COLUMN {c} TYPE {t} USING {using}"),
+            )]
+        }
         MigrationOp::SetColumnDefault {
             schema,
             table,
@@ -417,11 +429,28 @@ pub(crate) fn render_op_in(op: &MigrationOp, schemas: &[&Schema]) -> Vec<String>
             function_sql(function)
         }
         MigrationOp::DropFunction {
-            schema, name, args, ..
-        } => vec![format!(
-            "DROP FUNCTION {}({args});",
-            qualified(schema, name)
-        )],
+            schema,
+            name,
+            args,
+            defaults,
+            ..
+        } => {
+            let mut sql: Vec<String> = defaults
+                .iter()
+                .map(|d| {
+                    alter(
+                        &d.schema,
+                        &d.table,
+                        format!("ALTER COLUMN {} DROP DEFAULT", quote_ident(&d.column)),
+                    )
+                })
+                .collect();
+            sql.push(format!(
+                "DROP FUNCTION {}({args});",
+                qualified(schema, name)
+            ));
+            sql
+        }
         MigrationOp::CreateView { view } => vec![format!("{};", view.definition)],
         MigrationOp::DropViews { views } => vec![format!(
             "DROP VIEW {};",

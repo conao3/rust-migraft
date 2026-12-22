@@ -90,8 +90,17 @@ fn first_token_line(sql: &str, start_offset: i32) -> usize {
     line_at_byte(sql, i)
 }
 
+fn scan_tokens(
+    sql: &str,
+) -> std::result::Result<Vec<pg_query::protobuf::ScanToken>, pg_query::Error> {
+    if sql.bytes().all(|b| b.is_ascii_whitespace()) {
+        return Ok(Vec::new());
+    }
+    pg_query::scan(sql).map(|r| r.tokens)
+}
+
 fn syntax_error_line(sql: &str, err_msg: &str) -> usize {
-    if let Ok(tokens) = pg_query::scan_tokens(sql) {
+    if let Ok(tokens) = scan_tokens(sql) {
         if tokens.is_empty() {
             return 1;
         }
@@ -122,7 +131,7 @@ fn syntax_error_line(sql: &str, err_msg: &str) -> usize {
         }
     }
     for k in (0..line_starts.len()).rev() {
-        if pg_query::scan_tokens(&sql[..line_starts[k]]).is_ok() {
+        if scan_tokens(&sql[..line_starts[k]]).is_ok() {
             return k + 1;
         }
     }
@@ -131,11 +140,15 @@ fn syntax_error_line(sql: &str, err_msg: &str) -> usize {
 
 type Name = (String, String);
 
-/// A function as parsed; whether it comes after the tables is decided once every table is known.
+/// A function as parsed; its phase, dependency rank and enum references are resolved once every object is known.
 struct PendingFunction {
     def: FunctionDef,
+    min_args: usize,
+    max_args: usize,
     type_refs: Vec<Name>,
+    body_type_refs: Vec<Name>,
     body_refs: Vec<Name>,
+    body_calls: Vec<(String, String, usize)>,
     line: usize,
 }
 
@@ -177,7 +190,11 @@ impl Builder {
                 .iter()
                 .any(|v| &v.schema == schema && &v.name == name)
         };
-        let mut functions = Vec::new();
+        let is_enum = |(schema, name): &Name| {
+            self.enums
+                .iter()
+                .any(|e| &e.schema == schema && &e.name == name)
+        };
         for f in &self.functions {
             if f.type_refs.iter().any(is_view) {
                 return Err(with_line(
@@ -185,17 +202,14 @@ impl Builder {
                     f.line,
                 ));
             }
-            if f.body_refs.iter().any(is_view) {
+            if f.body_refs.iter().any(is_view) || f.body_type_refs.iter().any(is_view) {
                 return Err(with_line(
                     Error::Unsupported("a function whose SQL body reads a view".into()),
                     f.line,
                 ));
             }
-            functions.push(FunctionDef {
-                after_tables: f.type_refs.iter().any(is_table) || !f.body_refs.is_empty(),
-                ..f.def.clone()
-            });
         }
+        let functions = resolve_functions(&self.functions, is_table, is_enum)?;
         let mut triggers = Vec::new();
         for pending in self.triggers {
             let t = pending.def;
@@ -314,6 +328,9 @@ impl Builder {
         let (schema, name) = qualified_name(&stmt.funcname)?;
         let mut args = Vec::new();
         let mut type_refs = Vec::new();
+        let mut min_args = 0usize;
+        let mut max_args = 0usize;
+        let mut variadic = false;
         for p in &stmt.parameters {
             let Some(NodeEnum::FunctionParameter(p)) = p.node.as_ref() else {
                 return Err(Error::Syntax("function parameter".into()));
@@ -333,12 +350,33 @@ impl Builder {
                     | FunctionParameterMode::FuncParamDefault
             ) {
                 args.push(type_sql(t)?.0);
+                if mode == FunctionParameterMode::FuncParamVariadic {
+                    variadic = true;
+                } else {
+                    max_args += 1;
+                    if p.defexpr.is_none() {
+                        min_args += 1;
+                    }
+                }
             }
+        }
+        if variadic {
+            max_args = usize::MAX;
         }
         if let Some(t) = &stmt.return_type {
             type_refs.extend(type_ref(t));
         }
         let body_refs = stmt.sql_body.as_deref().map(range_vars).unwrap_or_default();
+        let body_type_refs = stmt
+            .sql_body
+            .as_deref()
+            .map(crate::ast::collect_type_names)
+            .unwrap_or_default();
+        let body_calls = stmt
+            .sql_body
+            .as_deref()
+            .map(crate::ast::collect_func_calls)
+            .unwrap_or_default();
         let mut full = stmt.clone();
         full.funcname = vec![name_node(&schema), name_node(&name)];
         full.replace = true;
@@ -366,11 +404,18 @@ impl Builder {
             signature,
             definition,
             after_tables: false,
+            rank: "0000".to_string(),
+            enum_refs: Vec::new(),
+            call_refs: Vec::new(),
         };
         let pending = PendingFunction {
             def,
+            min_args,
+            max_args,
             type_refs,
+            body_type_refs,
             body_refs,
+            body_calls,
             line: self.current_line,
         };
         if let Some(i) = self.functions.iter().position(|f| {
@@ -791,6 +836,114 @@ impl Builder {
         });
         Ok(())
     }
+}
+
+/// Resolves SQL-body function call ranks, transitive table dependencies, and referenced enum keys.
+fn resolve_functions(
+    functions: &[PendingFunction],
+    is_table: impl Fn(&Name) -> bool,
+    is_enum: impl Fn(&Name) -> bool,
+) -> Result<Vec<FunctionDef>, Error> {
+    let deps: Vec<Vec<usize>> = functions
+        .iter()
+        .enumerate()
+        .map(|(i, f)| {
+            let mut edges = Vec::new();
+            for (cschema, cname, nargs) in &f.body_calls {
+                let candidates: Vec<usize> = functions
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(j, g)| {
+                        (&g.def.schema == cschema
+                            && &g.def.name == cname
+                            && (g.min_args..=g.max_args).contains(nargs))
+                        .then_some(j)
+                    })
+                    .collect();
+                if candidates.iter().any(|&j| j != i) {
+                    edges.extend(candidates.into_iter().filter(|&j| j != i));
+                } else {
+                    edges.extend(candidates);
+                }
+            }
+            edges.sort_unstable();
+            edges.dedup();
+            edges
+        })
+        .collect();
+    let mut after_tables: Vec<bool> = functions
+        .iter()
+        .map(|f| {
+            f.type_refs.iter().any(&is_table)
+                || f.body_type_refs.iter().any(&is_table)
+                || !f.body_refs.is_empty()
+        })
+        .collect();
+    let mut level = vec![0usize; functions.len()];
+    let mut cycle_line = 0usize;
+    for _ in 0..=functions.len() {
+        let mut level_changed = false;
+        for (i, d) in deps.iter().enumerate() {
+            if !after_tables[i] && d.iter().any(|&j| after_tables[j]) {
+                after_tables[i] = true;
+            }
+            let l = d.iter().map(|&j| level[j] + 1).max().unwrap_or(0);
+            if l != level[i] {
+                level[i] = l;
+                if !level_changed {
+                    cycle_line = functions[i].line;
+                }
+                level_changed = true;
+            }
+        }
+        if !level_changed {
+            for _ in 0..functions.len() {
+                let mut prop = false;
+                for (i, d) in deps.iter().enumerate() {
+                    if !after_tables[i] && d.iter().any(|&j| after_tables[j]) {
+                        after_tables[i] = true;
+                        prop = true;
+                    }
+                }
+                if !prop {
+                    break;
+                }
+            }
+            return Ok(functions
+                .iter()
+                .enumerate()
+                .map(|(i, f)| {
+                    let mut enum_refs: Vec<Vec<String>> = f
+                        .type_refs
+                        .iter()
+                        .chain(f.body_type_refs.iter())
+                        .filter(|n| is_enum(n))
+                        .map(|(s, n)| vec![s.clone(), n.clone()])
+                        .collect();
+                    enum_refs.sort();
+                    enum_refs.dedup();
+                    let mut call_refs: Vec<Vec<String>> = f
+                        .body_calls
+                        .iter()
+                        .map(|(s, n, _)| vec![s.clone(), n.clone()])
+                        .collect();
+                    call_refs.sort();
+                    call_refs.dedup();
+                    FunctionDef {
+                        after_tables: after_tables[i],
+                        rank: format!("{:04}", level[i]),
+                        enum_refs,
+                        call_refs,
+                        ..f.def.clone()
+                    }
+                })
+                .collect());
+        }
+    }
+    Err(with_line(
+        Error::Invalid("functions that call each other in a cycle".into()),
+        cycle_line,
+    ))
 }
 
 /// Views ranked by how deep they read other views, so a view is created after the views it reads.
@@ -1385,7 +1538,11 @@ fn add_constraint(
             table.name
         )));
     }
-    table.constraints.push(ConstraintDef { name, kind });
+    table.constraints.push(ConstraintDef {
+        name,
+        kind,
+        validated: true,
+    });
     Ok(())
 }
 

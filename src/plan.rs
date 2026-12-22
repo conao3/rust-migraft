@@ -43,7 +43,16 @@ fn is_serial_type(data_type: &str) -> bool {
     matches!(data_type, "serial" | "bigserial" | "smallserial")
 }
 
-fn check_serial_type_changes(before: &Schema, after: &Schema) -> Result<(), Error> {
+fn array_dims(mut data_type: &str) -> usize {
+    let mut dims = 0;
+    while let Some(rest) = data_type.strip_suffix("[]") {
+        dims += 1;
+        data_type = rest;
+    }
+    dims
+}
+
+fn check_supported_type_changes(before: &Schema, after: &Schema) -> Result<(), Error> {
     for bt in &before.tables {
         let Some(at) = after
             .tables
@@ -64,13 +73,21 @@ fn check_serial_type_changes(before: &Schema, after: &Schema) -> Result<(), Erro
                     bt.schema, bt.name, bc.name, bc.data_type, ac.data_type
                 )));
             }
+            if (!bc.type_ref.is_empty() || !ac.type_ref.is_empty())
+                && array_dims(&bc.data_type) != array_dims(&ac.data_type)
+            {
+                return Err(Error::Unsupported(format!(
+                    "changing column \"{}.{}.{}\" type from {} to {}",
+                    bt.schema, bt.name, bc.name, bc.data_type, ac.data_type
+                )));
+            }
         }
     }
     Ok(())
 }
 
 pub fn plan_between(before: &Schema, after: &Schema, online: bool) -> Result<Plan, Error> {
-    check_serial_type_changes(before, after)?;
+    check_supported_type_changes(before, after)?;
     let planned = model::plan_migration(before.clone(), after.clone(), online);
     let ops: Vec<MigrationOp> = planned.iter().map(|s| s.op.clone()).collect();
     match model::apply_plan(before.clone(), ops) {

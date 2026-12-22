@@ -14,9 +14,23 @@ pub(crate) fn collect_column_refs(node: &protobuf::Node, out: &mut Vec<String>) 
     visitor.visit_node(node);
 }
 
+pub(crate) fn collect_func_calls(node: &protobuf::Node) -> Vec<(String, String, usize)> {
+    let mut visitor = FuncCallCollector { out: Vec::new() };
+    visitor.visit_node(node);
+    visitor.out
+}
+
+pub(crate) fn collect_type_names(node: &protobuf::Node) -> Vec<(String, String)> {
+    let mut visitor = TypeNameCollector { out: Vec::new() };
+    visitor.visit_node(node);
+    visitor.out
+}
+
 trait Visitor {
     fn on_range_var(&mut self, _r: &protobuf::RangeVar) {}
     fn on_column_ref(&mut self, _c: &protobuf::ColumnRef) {}
+    fn on_func_call(&mut self, _f: &protobuf::FuncCall) {}
+    fn on_type_name(&mut self, _t: &protobuf::TypeName) {}
     fn push_cte(&mut self, _name: &str) {}
     fn scope_len(&self) -> usize {
         0
@@ -1224,6 +1238,7 @@ trait Visitor {
     }
 
     fn visit_type_name(&mut self, x: &protobuf::TypeName) {
+        self.on_type_name(x);
         let protobuf::TypeName {
             names,
             type_oid: _,
@@ -1309,6 +1324,7 @@ trait Visitor {
     }
 
     fn visit_func_call(&mut self, x: &protobuf::FuncCall) {
+        self.on_func_call(x);
         let protobuf::FuncCall {
             funcname,
             args,
@@ -4007,6 +4023,52 @@ impl Visitor for ColumnRefCollector<'_> {
             && let Some(NodeEnum::String(s)) = last.node.as_ref()
         {
             self.out.push(s.sval.clone());
+        }
+    }
+}
+
+fn string_items(nodes: &[protobuf::Node]) -> Option<Vec<String>> {
+    nodes
+        .iter()
+        .map(|n| match n.node.as_ref() {
+            Some(NodeEnum::String(s)) => Some(s.sval.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+struct FuncCallCollector {
+    out: Vec<(String, String, usize)>,
+}
+
+impl Visitor for FuncCallCollector {
+    fn on_func_call(&mut self, f: &protobuf::FuncCall) {
+        let Some(names) = string_items(&f.funcname) else {
+            return;
+        };
+        match names.as_slice() {
+            [name] => self
+                .out
+                .push(("public".to_string(), name.clone(), f.args.len())),
+            [schema, name] => self.out.push((schema.clone(), name.clone(), f.args.len())),
+            _ => {}
+        }
+    }
+}
+
+struct TypeNameCollector {
+    out: Vec<(String, String)>,
+}
+
+impl Visitor for TypeNameCollector {
+    fn on_type_name(&mut self, t: &protobuf::TypeName) {
+        let Some(names) = string_items(&t.names) else {
+            return;
+        };
+        match names.as_slice() {
+            [name] => self.out.push(("public".to_string(), name.clone())),
+            [schema, name] => self.out.push((schema.clone(), name.clone())),
+            _ => {}
         }
     }
 }
