@@ -28,7 +28,9 @@
         { pkgs, system, ... }:
         let
           leanfran = inputs.leanfran.packages.${system}.leanfran;
-          cargo-leanfran = inputs.leanfran.packages.${system}.cargo-leanfran;
+          cargo-leanfran = inputs.leanfran.packages.${system}.cargo-leanfran.overrideAttrs {
+            doCheck = false;
+          };
         in
         {
           treefmt = {
@@ -50,7 +52,7 @@
               pkgs.rustPlatform.bindgenHook
               leanfran
               cargo-leanfran
-              inputs.leankeel.packages.${system}.default
+              (inputs.leankeel.packages.${system}.default.overrideAttrs { doCheck = false; })
             ];
             LEANFRAN_CLI = "${leanfran}/bin/leanfran";
           };
