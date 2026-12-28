@@ -19,21 +19,23 @@ nix run github:conao3/rust-migraft -- --version
 Compute a migration between two schema files:
 
 ```bash
-migraft migration compute-diff --from old.sql --to new.sql
+migraft migration compute-diff --from file://old.sql --to file://new.sql
 ```
 
 ## Before and after
 
-Given `old.sql` and `new.sql`:
+`old.sql`:
 
 ```sql
--- old.sql
 CREATE TABLE users (
   id BIGINT PRIMARY KEY,
   email TEXT
 );
+```
 
--- new.sql
+`new.sql`:
+
+```sql
 CREATE TABLE users (
   id BIGINT PRIMARY KEY,
   email TEXT NOT NULL,
@@ -42,18 +44,23 @@ CREATE TABLE users (
 CREATE INDEX idx_users_email ON users (email);
 ```
 
-Running `migraft migration compute-diff --from old.sql --to new.sql` produces the migration statements together with static PostgreSQL 17 hazard diagnostics:
+Running `migraft migration compute-diff --from file://old.sql --to file://new.sql --output text` produces executable migration SQL together with static PostgreSQL 17 hazard diagnostics:
 
 ```sql
-ALTER TABLE users ADD COLUMN created_at TIMESTAMPTZ DEFAULT now();
-ALTER TABLE users ALTER COLUMN email SET NOT NULL;
-CREATE INDEX idx_users_email ON users (email);
+ALTER TABLE public.users ADD COLUMN created_at timestamp with time zone DEFAULT now();
+
+-- [NotNullRequiresBackfill] public.users.email: SET NOT NULL fails while the column holds NULL values; backfill them first.
+-- [ConstraintValidationLock] public.users.email: Validates every row while holding the lock; use --online to validate separately.
+ALTER TABLE public.users ALTER COLUMN email SET NOT NULL;
+
+-- [BlockingIndexBuild] public.idx_users_email: Builds the index while blocking writes; use --online for CREATE INDEX CONCURRENTLY.
+CREATE INDEX idx_users_email ON public.users USING btree (email);
 ```
 
 | Statement | Static PostgreSQL 17 check |
 | --- | --- |
-| `ALTER TABLE users ALTER COLUMN email SET NOT NULL` | Warns that `SET NOT NULL` acquires `ACCESS EXCLUSIVE` and scans the table |
-| `CREATE INDEX idx_users_email ON users (email)` | Warns that plain `CREATE INDEX` blocks writes on `users` |
+| `ALTER TABLE public.users ALTER COLUMN email SET NOT NULL` | Warns that `SET NOT NULL` acquires `ACCESS EXCLUSIVE` and scans the table |
+| `CREATE INDEX idx_users_email ON public.users (email)` | Warns that plain `CREATE INDEX` blocks writes on `users` |
 | `DROP TABLE` / `DROP COLUMN` | Flags destructive operations that remove stored data |
 
 ## Capabilities
@@ -62,6 +69,11 @@ CREATE INDEX idx_users_email ON users (email);
 - **PostgreSQL 17 static lock and hazard checks**: Detects write-blocking `CREATE INDEX`, `ACCESS EXCLUSIVE` locks on `SET NOT NULL`, and destructive drop statements before deployment.
 - **Lean 4 verified diff core**: Models schema transformations in Lean 4 and compiles the verified core into `src/model.rs`.
 - **Single-binary CLI**: Fits directly into local pre-commit checks, code reviews, and CI pipelines.
+
+## Documentation
+
+- [CLI policy gates, supported DDL, 11-phase ordering, and known limitations](docs/reference.md)
+- [Lean 4 proofs, leanassay audit, and trusted computing base](docs/proofs.md)
 
 ## License
 

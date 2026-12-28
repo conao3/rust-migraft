@@ -834,44 +834,74 @@ fn extract_fenced_blocks(section: &str, lang: &str) -> Vec<String> {
 fn readme_examples_and_theorem_lists_are_verified() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let readme = std::fs::read_to_string(root.join("README.md")).unwrap();
+    let reference = std::fs::read_to_string(root.join("docs/reference.md")).unwrap();
+    let proofs = std::fs::read_to_string(root.join("docs/proofs.md")).unwrap();
     let agents = std::fs::read_to_string(root.join("AGENTS.md")).unwrap();
     let model = std::fs::read_to_string(root.join("src/model.rs")).unwrap();
 
-    // Problem -> Solution -> Before and after finishes within the first 100 lines.
-    let first_100: String = readme.lines().take(100).collect::<Vec<_>>().join("\n");
-    for heading in ["## Problem", "## Solution", "## Before and after"] {
-        assert!(
-            first_100.contains(heading),
-            "missing {heading} in first 100 lines"
-        );
-    }
-    let before_after_end = readme.find("\n## Install\n").expect("## Install heading");
+    // The Before and after example finishes within the first 100 lines of README.md.
+    let before_after_start = readme
+        .find("## Before and after")
+        .expect("## Before and after heading");
+    let before_after_end = readme
+        .find("\n## Capabilities\n")
+        .expect("## Capabilities heading");
     assert!(
         readme[..before_after_end].lines().count() <= 100,
-        "Problem -> Solution -> Before and after exceeded 100 lines"
+        "README Before and after exceeded 100 lines"
     );
-    let before_after = &readme[readme.find("## Before and after").unwrap()..before_after_end];
+    let before_after = &readme[before_after_start..before_after_end];
     let sql_blocks = extract_fenced_blocks(before_after, "sql");
     assert_eq!(
         sql_blocks.len(),
         3,
-        "expected before.sql, after.sql, and text output"
-    );
-    let json_blocks = extract_fenced_blocks(before_after, "json");
-    assert_eq!(
-        json_blocks.len(),
-        1,
-        "expected 1 JSON block in Before and after"
+        "expected old.sql, new.sql, and text output"
     );
 
-    // Verify every CLI invocation documented in README.md against the real binary.
+    // Verify the README CLI invocations against the real binary.
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("before.sql"), &sql_blocks[0]).unwrap();
-    std::fs::write(dir.path().join("after.sql"), &sql_blocks[1]).unwrap();
+    std::fs::write(dir.path().join("old.sql"), &sql_blocks[0]).unwrap();
+    std::fs::write(dir.path().join("new.sql"), &sql_blocks[1]).unwrap();
     std::fs::write(dir.path().join("schema.sql"), &sql_blocks[1]).unwrap();
 
     let ver = run_bin(dir.path(), &["--version"], None);
     assert_eq!(ver.code, 0, "{}", ver.stderr);
+
+    let json_diff = run_bin(
+        dir.path(),
+        &[
+            "migration",
+            "compute-diff",
+            "--from",
+            "file://old.sql",
+            "--to",
+            "file://new.sql",
+        ],
+        None,
+    );
+    assert_eq!(json_diff.code, 0, "{}", json_diff.stderr);
+    let doc = json(&json_diff.stdout);
+    assert_eq!(doc["Dialect"], "postgres");
+    assert_eq!(doc["Online"], false);
+    assert_eq!(doc["Summary"]["StatementCount"], 3);
+    assert_eq!(doc["Summary"]["HazardCount"], 3);
+    assert_eq!(doc["Summary"]["MaxLockLevel"], "ACCESS EXCLUSIVE");
+    assert_eq!(doc["Summary"]["Destructive"], false);
+    let hazard_codes: Vec<&str> = doc["Statements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|statement| statement["Hazards"].as_array().unwrap())
+        .map(|hazard| hazard["Code"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        hazard_codes,
+        vec![
+            "NotNullRequiresBackfill",
+            "ConstraintValidationLock",
+            "BlockingIndexBuild"
+        ]
+    );
 
     let text_diff = run_bin(
         dir.path(),
@@ -879,10 +909,9 @@ fn readme_examples_and_theorem_lists_are_verified() {
             "migration",
             "compute-diff",
             "--from",
-            "file://before.sql",
+            "file://old.sql",
             "--to",
-            "file://after.sql",
-            "--online",
+            "file://new.sql",
             "--output",
             "text",
         ],
@@ -891,39 +920,22 @@ fn readme_examples_and_theorem_lists_are_verified() {
     assert_eq!(text_diff.code, 0, "{}", text_diff.stderr);
     assert_eq!(text_diff.stdout, sql_blocks[2]);
 
-    let json_diff = run_bin(
-        dir.path(),
-        &[
-            "migration",
-            "compute-diff",
-            "--from",
-            "file://before.sql",
-            "--to",
-            "file://after.sql",
-            "--online",
-        ],
-        None,
-    );
-    assert_eq!(json_diff.code, 0, "{}", json_diff.stderr);
-    assert_eq!(json_diff.stdout, json_blocks[0]);
-
     let explicit_dialect = run_bin(
         dir.path(),
         &[
             "migration",
             "compute-diff",
             "--from",
-            "file://before.sql",
+            "file://old.sql",
             "--to",
-            "file://after.sql",
+            "file://new.sql",
             "--dialect",
             "postgres",
-            "--online",
         ],
         None,
     );
     assert_eq!(explicit_dialect.code, 0, "{}", explicit_dialect.stderr);
-    assert_eq!(explicit_dialect.stdout, json_blocks[0]);
+    assert_eq!(explicit_dialect.stdout, json_diff.stdout);
 
     let stdin_diff = run_bin(
         dir.path(),
@@ -934,7 +946,6 @@ fn readme_examples_and_theorem_lists_are_verified() {
             "file:///dev/stdin",
             "--to",
             "file://schema.sql",
-            "--online",
             "--output",
             "text",
         ],
@@ -949,7 +960,7 @@ fn readme_examples_and_theorem_lists_are_verified() {
             "migration",
             "inspect-schema",
             "--source",
-            "file://after.sql",
+            "file://new.sql",
             "--output",
             "table",
         ],
@@ -958,9 +969,19 @@ fn readme_examples_and_theorem_lists_are_verified() {
     assert_eq!(inspect_table.code, 0, "{}", inspect_table.stderr);
     assert_each_box_has_uniform_display_width(&inspect_table.stdout);
 
-    // CI policy gate examples in README.md: online passes (0), offline rejects (254).
+    // CI policy gate examples in docs/reference.md: online passes (0), offline rejects (254).
     let gate_from = "CREATE TABLE users (id bigint PRIMARY KEY, email text NOT NULL);";
     let gate_to = "CREATE TABLE users (id bigint PRIMARY KEY, email text NOT NULL); CREATE INDEX users_email_idx ON users (email);";
+    assert!(reference.contains(gate_from));
+    assert!(reference.contains(gate_to));
+    assert!(reference.contains(
+        "--online --fail-on-destructive --max-lock-level share-update-exclusive --output text"
+    ));
+    assert!(
+        reference.contains(
+            "--fail-on-destructive --max-lock-level share-update-exclusive --output text"
+        )
+    );
     let gate_pass = run_bin(
         dir.path(),
         &[
@@ -1011,10 +1032,10 @@ fn readme_examples_and_theorem_lists_are_verified() {
         gate_fail.stderr
     );
 
-    // 1-to-1 parity of the 17 specification theorems across README.md, AGENTS.md, and src/model.rs.
-    let proved_section = &readme[readme.find("## What is proved").unwrap()
-        ..readme.find("### Trusted computing base").unwrap()];
-    let readme_theorems: Vec<&str> = proved_section
+    // 1-to-1 parity of the 17 specification theorems across docs/proofs.md, AGENTS.md, and src/model.rs.
+    let proved_section = &proofs[proofs.find("## Specification Theorems").unwrap()
+        ..proofs.find("\n## Mutation Audit").unwrap()];
+    let doc_theorems: Vec<&str> = proved_section
         .lines()
         .filter_map(|line| {
             let rest = line.strip_prefix("| `")?;
@@ -1034,9 +1055,9 @@ fn readme_examples_and_theorem_lists_are_verified() {
         })
         .collect();
 
-    assert_eq!(readme_theorems.len(), 17, "{readme_theorems:?}");
-    assert_eq!(readme_theorems, agents_theorems);
-    for thm in &readme_theorems {
+    assert_eq!(doc_theorems.len(), 17, "{doc_theorems:?}");
+    assert_eq!(doc_theorems, agents_theorems);
+    for thm in &doc_theorems {
         let needle = format!("theorem {thm}");
         assert!(
             model.lines().any(|line| {
