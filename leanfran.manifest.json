@@ -3,15 +3,15 @@
   "version": 1,
   "languages": {
     "rust": {
-      "compiler": "8/4.35.0",
+      "compiler": "8/4.37.1",
       "require": [],
       "inputs": "",
       "blocks": [
         {
           "name": "migraft::model::model",
           "source": "src/model.rs",
-          "hash": "7da37d771093c8e6c933e3ddd6b8852808a1fd79ccb3968878868673409a9e7d",
-          "files": [".leanfran/rust/cache/7da37d771093c8e6c933e3ddd6b8852808a1fd79ccb3968878868673409a9e7d.rs"]
+          "hash": "86187ca85f44db1027bd072e4c406398862a461e034c06f03d4a922d6806d4bc",
+          "files": [".leanfran/rust/cache/86187ca85f44db1027bd072e4c406398862a461e034c06f03d4a922d6806d4bc.rs"]
         }
       ],
       "files": []

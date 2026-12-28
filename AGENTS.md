@@ -9,7 +9,7 @@ A CLI for PostgreSQL developers to generate safe, verified migration SQL and sta
 ## Stack and Layout
 
 - Rust edition 2024 (`rustfmt.toml` `style_edition = "2024"`), Nix flake (`nixpkgs-unstable` + `flake-parts` + `treefmt-nix`).
-- Lean 4 core (`leanprover/lean4:v4.35.0`) embedded via `leanfran` (`=0.17.0`) and audited via `leanassay` in `audit/`.
+- Lean 4 core (`leanprover/lean4:v4.37.1`) embedded via `leanfran` (`=0.31.0`) and audited via `leanassay` in `audit/`.
 - PostgreSQL official parser via `pg_query` (`18.1.0`).
 - CLI follows AWS CLI grammar (`<cli> <command> <subcommand> --kebab-case`, `file://` input loading, default `--output json`, PascalCase JSON keys, exit codes 0 / 252 / 254 / 255).
 

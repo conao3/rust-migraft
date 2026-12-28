@@ -29,8 +29,8 @@ leanfran::lean! {
           by_cases hyz : y = z
           · subst hyz; simp [hxy, h1]
           · simp [hyz] at h2
-            have := String.lt_trans h1 h2
-            have hxz : x ≠ z := fun e => by subst e; exact String.lt_irrefl _ this
+            have := Std.lt_trans h1 h2
+            have hxz : x ≠ z := fun e => by subst e; exact Std.lt_irrefl this
             simp [hxz, this]
 
     theorem keyLt_total : ∀ a b, a ≠ b → keyLt a b = true ∨ keyLt b a = true
